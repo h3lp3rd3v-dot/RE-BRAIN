@@ -163,6 +163,12 @@
                 <span id="sidebar-journal-count" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
               </button>
             </li>
+            <li>
+              <button type="button" data-nav="agenda" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">calendar_month</span>
+                <span class="font-label text-label-lg">Agenda</span>
+              </button>
+            </li>
           </ul>
 
           <!-- Práticas Diárias (Ordem limpa e sem repetições) -->
@@ -1124,6 +1130,104 @@
               </button>
             </div>
           </article>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 3.8: AGENDA (Integração Bidirecional com Google Agenda)     -->
+        <!-- ================================================================ -->
+        <section id="view-agenda" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Connection & Range Header -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-start gap-3">
+              <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined">calendar_month</span>
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-headline text-headline-md">Google Agenda</h2>
+                  <span id="gcal-status-pill" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Desconectado</span>
+                </div>
+                <p id="gcal-status-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Conecte sua conta Google para ver seus compromissos reais e criar novos blocos de estudo direto na sua Google Agenda.
+                </p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="gcal-connect-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]">link</span>
+                <span id="gcal-connect-label">Conectar Google Agenda</span>
+              </button>
+              <button id="gcal-refresh-btn" type="button" hidden class="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">refresh</span>
+                <span>Atualizar</span>
+              </button>
+            </div>
+          </article>
+
+          <p id="gcal-error-banner" hidden class="p-gutter-md rounded-lg bg-light-primary-container/50 dark:bg-dark-primary-container/40 border border-vibrant-rose/40 font-body text-body-md text-light-on-surface dark:text-dark-on-surface"></p>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <!-- Left: Create Event Form -->
+            <article class="lg:col-span-5 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div>
+                <h3 class="font-headline text-headline-md">Agendar Compromisso / Bloco</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Crie direto na sua Google Agenda com 1 clique.</p>
+              </div>
+
+              <!-- Quick study/routine block chips -->
+              <div id="gcal-quick-chips" class="flex flex-wrap gap-1.5"></div>
+
+              <form id="gcal-create-form" class="flex flex-col gap-3">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Título do evento</span>
+                  <input id="gcal-title-input" type="text" required placeholder="Ex.: Aula de Inglês, Leitura, Consulta..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <label class="flex flex-col gap-1">
+                    <span class="font-label text-label-sm">Data</span>
+                    <input id="gcal-date-input" type="date" required class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2.5 py-2">
+                  </label>
+                  <label id="gcal-start-wrap" class="flex flex-col gap-1">
+                    <span class="font-label text-label-sm">Início</span>
+                    <input id="gcal-start-input" type="time" value="09:00" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2.5 py-2">
+                  </label>
+                  <label id="gcal-end-wrap" class="flex flex-col gap-1">
+                    <span class="font-label text-label-sm">Fim</span>
+                    <input id="gcal-end-input" type="time" value="10:00" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2.5 py-2">
+                  </label>
+                </div>
+
+                <label class="inline-flex items-center gap-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+                  <input id="gcal-allday-check" type="checkbox" class="rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+                  <span>Evento o dia inteiro</span>
+                </label>
+
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Descrição / Observações (opcional)</span>
+                  <textarea id="gcal-desc-input" rows="3" placeholder="Detalhes, link de reunião ou metas da sessão..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-3"></textarea>
+                </label>
+
+                <div class="flex flex-wrap gap-2">
+                  <button id="gcal-submit-btn" type="submit" class="flex-1 py-2.5 px-4 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">Salvar na Google Agenda</button>
+                  <button id="gcal-open-template-btn" type="button" title="Abrir preenchido no site do Google Agenda" class="px-3 py-2.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir no Google</button>
+                </div>
+              </form>
+            </article>
+
+            <!-- Right: Upcoming Events List -->
+            <article class="lg:col-span-7 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-headline text-headline-md">Seus Compromissos</h3>
+                <div class="inline-flex p-1 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-1">
+                  <button type="button" data-gcal-range="1" class="gcal-range-btn px-2.5 py-1 rounded-md font-label text-label-sm cursor-pointer">Hoje</button>
+                  <button type="button" data-gcal-range="7" class="gcal-range-btn px-2.5 py-1 rounded-md font-label text-label-sm cursor-pointer">7 dias</button>
+                  <button type="button" data-gcal-range="30" class="gcal-range-btn px-2.5 py-1 rounded-md font-label text-label-sm cursor-pointer">30 dias</button>
+                </div>
+              </div>
+              <div id="gcal-events-container" class="flex flex-col gap-4 max-h-[600px] overflow-y-auto pr-1"></div>
+            </article>
+          </div>
         </section>
 
         <!-- ================================================================ -->
@@ -2598,6 +2702,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=16"></script>
+  <script src="/static/app.js?v=17"></script>
 </body>
 </html>

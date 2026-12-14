@@ -589,9 +589,49 @@
     }
   }
 
+  const GCAL_TOKEN_KEY = "rebrain_gcal_token_v1";
+
+  function saveGoogleCalendarToken(token) {
+    if (!token) return;
+    try {
+      sessionStorage.setItem(
+        GCAL_TOKEN_KEY,
+        JSON.stringify({ token, expiresAt: Date.now() + 52 * 60 * 1000 })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  function getGoogleCalendarToken() {
+    try {
+      const raw = sessionStorage.getItem(GCAL_TOKEN_KEY);
+      if (!raw) return "";
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.token && (!parsed.expiresAt || Date.now() < parsed.expiresAt)) {
+        return parsed.token;
+      }
+      sessionStorage.removeItem(GCAL_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+    return "";
+  }
+
+  function clearGoogleCalendarToken() {
+    try {
+      sessionStorage.removeItem(GCAL_TOKEN_KEY);
+    } catch {
+      // ignore
+    }
+  }
+
   async function handleSignedInSession(session) {
     currentUser = session.user;
     currentAccessToken = session.access_token || "";
+    if (session.provider_token) {
+      saveGoogleCalendarToken(session.provider_token);
+    }
     const overlay = document.getElementById("auth-overlay");
     if (overlay) overlay.hidden = true;
     const userBox = document.getElementById("sidebar-user-box");
@@ -766,12 +806,17 @@
 
           supabaseClient.auth.onAuthStateChange((_event, session) => {
             if (session && session.user) {
+              if (session.provider_token) {
+                saveGoogleCalendarToken(session.provider_token);
+              }
               if (!currentUser || currentUser.id !== session.user.id) {
                 handleSignedInSession(session);
               } else {
                 currentAccessToken = session.access_token || "";
+                if (activeView === "agenda") renderAgendaView();
               }
             } else {
+              clearGoogleCalendarToken();
               showAuthScreen();
             }
           });
@@ -873,6 +918,9 @@
   let activeSkinTab = "all"; // all | manha | noite
   let pendingSkinUpload = null;
   let activeHobbyNotebookId = null;
+  let gcalRangeDays = 7;
+  let gcalEventsCache = [];
+  let gcalLoading = false;
   let pendingUploadedCoverDataUrl = "";
   let oralRecorder = null;
   let oralChunks = [];
@@ -893,6 +941,7 @@
     "temas": { title: () => "Temas & Oratória", subtitle: () => "Em Pauta + Unprompted + seus temas de aprofundamento, com voz integrada." },
     "cadernos": { title: () => "Cadernos de Estudo", subtitle: () => "Anote o que aprendeu, salve links, grave em voz e organize com IA." },
     "diario": { title: () => "Diário & Reflexões", subtitle: () => "Um espaço calmo para registrar seu dia, ideias e responder à sugestão diária." },
+    "agenda": { title: () => "Agenda (Google Calendar)", subtitle: () => "Visualize seus compromissos reais e agende blocos de estudo direto na sua Google Agenda." },
     "idiomas": { title: () => "Idiomas", subtitle: () => "Múltiplos idiomas, testes CEFR, flashcards e prática oral avaliada por IA." },
     "leitura": { title: () => "Leitura & Biblioteca", subtitle: () => "Tempo de leitura, capas, estrelas, ranking e biblioteca de livros lidos." },
     "digitacao": { title: () => "Digitação & VocaType", subtitle: () => "Prática consciente de velocidade, precisão e vocabulário." },
@@ -965,6 +1014,9 @@
     }
     if (view === "hobbies") {
       renderHobbies();
+    }
+    if (view === "agenda") {
+      renderAgendaView();
     }
 
     // Close mobile sidebar
@@ -2944,6 +2996,398 @@
       addXP(15, 0);
       renderJournal();
       showToast("Entrada do diário salva!");
+    }
+  }
+
+  // ==================== AGENDA (GOOGLE CALENDAR API v3 VIA SUPABASE OAUTH) ====================
+  const GCAL_QUICK_BLOCKS = [
+    "Temas & Oratória",
+    "Estudo de Inglês",
+    "Estudo de Francês",
+    "Leitura de Livro",
+    "Prática de Canto",
+    "Estudo de Tarot",
+    "Bíblia & Devocional",
+    "Exercício Físico"
+  ];
+
+  function showGcalError(msg) {
+    const el = document.getElementById("gcal-error-banner");
+    if (!el) return;
+    if (!msg) {
+      el.hidden = true;
+      el.innerHTML = "";
+    } else {
+      el.hidden = false;
+      el.innerHTML = msg;
+    }
+  }
+
+  function formatLocalIsoWithOffset(dateStr, timeStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const [hh, mm] = (timeStr || "09:00").split(":").map(Number);
+    const dt = new Date(y, m - 1, d, hh, mm, 0);
+    const tzOffsetMin = -dt.getTimezoneOffset();
+    const sign = tzOffsetMin >= 0 ? "+" : "-";
+    const absMin = Math.abs(tzOffsetMin);
+    const offH = String(Math.floor(absMin / 60)).padStart(2, "0");
+    const offM = String(absMin % 60).padStart(2, "0");
+    return `${dateStr}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00${sign}${offH}:${offM}`;
+  }
+
+  function addDaysToDateKey(dateStr, days) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  }
+
+  async function connectGoogleCalendar() {
+    if (!supabaseClient) {
+      showToast("A conexão direta com a Google Agenda funciona na versão web (Vercel + Supabase).");
+      return;
+    }
+    showGcalError("");
+    try {
+      sessionStorage.setItem("rebrain_post_oauth_view", "agenda");
+    } catch {
+      // ignore
+    }
+    const { error } = await supabaseClient.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        scopes: "https://www.googleapis.com/auth/calendar.events",
+        queryParams: { prompt: "consent" },
+        redirectTo: window.location.origin
+      }
+    });
+    if (error) {
+      showGcalError(`Não foi possível iniciar a conexão com o Google: ${escapeHtml(error.message)}`);
+    }
+  }
+
+  function updateGcalStatusUI() {
+    const token = getGoogleCalendarToken();
+    const connected = !!token;
+    const pill = document.getElementById("gcal-status-pill");
+    const desc = document.getElementById("gcal-status-desc");
+    const btnLbl = document.getElementById("gcal-connect-label");
+    const refBtn = document.getElementById("gcal-refresh-btn");
+
+    if (pill) {
+      pill.textContent = connected ? "Conectado ✓" : "Desconectado";
+      pill.className = connected
+        ? "font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+        : "font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant";
+    }
+    if (desc) {
+      desc.textContent = connected
+        ? "Sincronizado com sua Google Agenda principal. Você pode visualizar, criar e remover compromissos direto por aqui."
+        : "Conecte sua conta Google para ver seus compromissos reais e criar novos blocos de estudo direto na sua Google Agenda.";
+    }
+    if (btnLbl) btnLbl.textContent = connected ? "Reconectar Google" : "Conectar Google Agenda";
+    if (refBtn) refBtn.hidden = !connected;
+
+    document.querySelectorAll(".gcal-range-btn").forEach((btn) => {
+      const active = Number(btn.dataset.gcalRange) === gcalRangeDays;
+      btn.className = `gcal-range-btn px-2.5 py-1 rounded-md font-label text-label-sm cursor-pointer ${
+        active
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+          : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+      }`;
+    });
+  }
+
+  function renderGcalEventsList() {
+    const box = document.getElementById("gcal-events-container");
+    if (!box) return;
+    const token = getGoogleCalendarToken();
+
+    if (!token) {
+      box.innerHTML = `<div class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-center flex flex-col items-center gap-2">
+        <span class="material-symbols-outlined text-3xl text-vibrant-rose dark:text-soft-neon-pink">event_available</span>
+        <p class="font-title text-title-md">Google Agenda ainda não conectada nesta sessão</p>
+        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+          Clique em <strong>Conectar Google Agenda</strong> acima para autorizar e carregar seus compromissos reais — ou use o formulário ao lado com o botão <em>Abrir no Google</em>.
+        </p>
+      </div>`;
+      return;
+    }
+
+    if (gcalLoading) {
+      box.innerHTML = `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Carregando compromissos da sua Google Agenda...</p>`;
+      return;
+    }
+
+    if (!gcalEventsCache.length) {
+      box.innerHTML = `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhum compromisso encontrado para este período. Aproveite para agendar um bloco de foco ao lado!</p>`;
+      return;
+    }
+
+    // Group events by local date key
+    const groups = new Map();
+    const today = todayKey();
+    const tomorrow = addDaysToDateKey(today, 1);
+
+    gcalEventsCache.forEach((ev) => {
+      const startRaw = (ev.start && (ev.start.dateTime || ev.start.date)) || "";
+      let key = today;
+      if (startRaw.length === 10) {
+        key = startRaw;
+      } else if (startRaw) {
+        const dt = new Date(startRaw);
+        key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      }
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(ev);
+    });
+
+    const formatTimeRange = (ev) => {
+      if (ev.start && ev.start.date && !ev.start.dateTime) return "Dia inteiro";
+      try {
+        const s = new Date(ev.start.dateTime);
+        const e = ev.end && ev.end.dateTime ? new Date(ev.end.dateTime) : null;
+        const sFmt = s.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+        const eFmt = e ? e.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+        return eFmt ? `${sFmt} – ${eFmt}` : sFmt;
+      } catch {
+        return "";
+      }
+    };
+
+    const formatGroupHeader = (k) => {
+      const pretty = formatPrettyDateKey(k);
+      if (k === today) return `Hoje · ${pretty}`;
+      if (k === tomorrow) return `Amanhã · ${pretty}`;
+      return pretty;
+    };
+
+    box.innerHTML = [...groups.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([dayKey, evs]) => {
+        const cards = evs
+          .map((ev) => {
+            const timeLabel = formatTimeRange(ev);
+            return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">${escapeHtml(timeLabel)}</span>
+                  <span class="font-title text-title-md leading-snug">${escapeHtml(ev.summary || "(Sem título)")}</span>
+                </div>
+                ${ev.location ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">📍 ${escapeHtml(ev.location)}</p>` : ""}
+                ${ev.description ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">${escapeHtml(ev.description)}</p>` : ""}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                ${
+                  ev.htmlLink
+                    ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener" title="Abrir no Google Agenda" class="p-1 rounded-md text-light-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink">
+                        <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                      </a>`
+                    : ""
+                }
+                <button type="button" data-del-gcal="${escapeHtml(ev.id)}" title="Excluir evento da Google Agenda" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>
+            </div>`;
+          })
+          .join("");
+        return `<div class="flex flex-col gap-2">
+          <h4 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase tracking-wide">${escapeHtml(formatGroupHeader(dayKey))}</h4>
+          ${cards}
+        </div>`;
+      })
+      .join("");
+
+    box.querySelectorAll("[data-del-gcal]").forEach((btn) => {
+      btn.addEventListener("click", () => deleteGoogleCalendarEvent(btn.dataset.delGcal));
+    });
+  }
+
+  async function fetchGoogleCalendarEvents() {
+    const token = getGoogleCalendarToken();
+    updateGcalStatusUI();
+    if (!token) {
+      gcalEventsCache = [];
+      renderGcalEventsList();
+      return;
+    }
+
+    gcalLoading = true;
+    showGcalError("");
+    renderGcalEventsList();
+
+    try {
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start);
+      end.setDate(end.getDate() + gcalRangeDays);
+      end.setHours(23, 59, 59, 999);
+
+      const params = new URLSearchParams({
+        singleEvents: "true",
+        orderBy: "startTime",
+        timeMin: start.toISOString(),
+        timeMax: end.toISOString(),
+        maxResults: "60"
+      });
+
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      if (res.status === 401) {
+        clearGoogleCalendarToken();
+        gcalEventsCache = [];
+        gcalLoading = false;
+        updateGcalStatusUI();
+        renderGcalEventsList();
+        showGcalError("Sessão da Google Agenda expirou. Clique em <strong>Conectar Google Agenda</strong> para renovar em 1 clique.");
+        return;
+      }
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const msg = (errData && errData.error && errData.error.message) || `Erro HTTP ${res.status}`;
+        gcalLoading = false;
+        renderGcalEventsList();
+        if (res.status === 403) {
+          showGcalError(
+            `O Google retornou permissão negada (403): ${escapeHtml(msg)}. Confirme que a <strong>Google Calendar API</strong> está ativada no Google Cloud e clique em <strong>Reconectar Google</strong> aceitando o acesso à agenda.`
+          );
+        } else {
+          showGcalError(`Não foi possível carregar os eventos: ${escapeHtml(msg)}`);
+        }
+        return;
+      }
+
+      const data = await res.json();
+      gcalEventsCache = Array.isArray(data.items) ? data.items : [];
+    } catch {
+      showGcalError("Sem conexão com a Google Agenda no momento.");
+    } finally {
+      gcalLoading = false;
+      updateGcalStatusUI();
+      renderGcalEventsList();
+    }
+  }
+
+  async function createGoogleCalendarEvent({ title, date, startTime, endTime, allDay, description }) {
+    const token = getGoogleCalendarToken();
+    if (!token) {
+      showToast("Conecte sua Google Agenda primeiro ou use 'Abrir no Google'.");
+      return false;
+    }
+
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+    const body = {
+      summary: title,
+      description: description || ""
+    };
+
+    if (allDay) {
+      body.start = { date };
+      body.end = { date: addDaysToDateKey(date, 1) };
+    } else {
+      body.start = { dateTime: formatLocalIsoWithOffset(date, startTime), timeZone: tz };
+      const safeEnd = endTime && endTime > startTime ? endTime : startTime;
+      body.end = { dateTime: formatLocalIsoWithOffset(date, safeEnd), timeZone: tz };
+    }
+
+    const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (res.status === 401) {
+      clearGoogleCalendarToken();
+      updateGcalStatusUI();
+      showGcalError("Sessão do Google expirou. Clique em <strong>Conectar Google Agenda</strong> para reconectar.");
+      return false;
+    }
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      const msg = (errData && errData.error && errData.error.message) || `Erro HTTP ${res.status}`;
+      showGcalError(`Não foi possível criar o evento: ${escapeHtml(msg)}`);
+      return false;
+    }
+
+    showToast(`Evento "${title}" salvo na sua Google Agenda!`);
+    await fetchGoogleCalendarEvents();
+    return true;
+  }
+
+  async function deleteGoogleCalendarEvent(eventId) {
+    const token = getGoogleCalendarToken();
+    if (!token || !eventId) return;
+    try {
+      const res = await fetch(
+        `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`,
+        { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res.ok || res.status === 204) {
+        gcalEventsCache = gcalEventsCache.filter((e) => e.id !== eventId);
+        renderGcalEventsList();
+        showToast("Evento removido da Google Agenda.");
+      } else {
+        showToast("Não foi possível excluir este evento.");
+      }
+    } catch {
+      showToast("Erro de conexão ao excluir evento.");
+    }
+  }
+
+  function openGoogleCalendarTemplate() {
+    const title = (document.getElementById("gcal-title-input")?.value || "").trim() || "Bloco de Foco · Re-Brain";
+    const date = document.getElementById("gcal-date-input")?.value || todayKey();
+    const startTime = document.getElementById("gcal-start-input")?.value || "09:00";
+    const endTime = document.getElementById("gcal-end-input")?.value || "10:00";
+    const allDay = !!document.getElementById("gcal-allday-check")?.checked;
+    const desc = (document.getElementById("gcal-desc-input")?.value || "").trim();
+
+    let datesParam = "";
+    if (allDay) {
+      datesParam = `${date.replace(/-/g, "")}/${addDaysToDateKey(date, 1).replace(/-/g, "")}`;
+    } else {
+      const dClean = date.replace(/-/g, "");
+      const sClean = startTime.replace(":", "") + "00";
+      const eClean = endTime.replace(":", "") + "00";
+      datesParam = `${dClean}T${sClean}/${dClean}T${eClean}`;
+    }
+    const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${encodeURIComponent(datesParam)}&details=${encodeURIComponent(desc)}`;
+    window.open(url, "_blank", "noopener");
+  }
+
+  function renderAgendaView() {
+    const chipsEl = document.getElementById("gcal-quick-chips");
+    if (chipsEl && !chipsEl.dataset.ready) {
+      chipsEl.dataset.ready = "1";
+      chipsEl.innerHTML = GCAL_QUICK_BLOCKS.map(
+        (b) => `<button type="button" data-gcal-chip="${escapeHtml(b)}" class="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose font-label text-label-sm cursor-pointer">${escapeHtml(b)}</button>`
+      ).join("");
+      chipsEl.querySelectorAll("[data-gcal-chip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById("gcal-title-input");
+          if (inp) {
+            inp.value = btn.dataset.gcalChip;
+            inp.focus();
+          }
+        });
+      });
+    }
+
+    const dateInp = document.getElementById("gcal-date-input");
+    if (dateInp && !dateInp.value) dateInp.value = todayKey();
+
+    updateGcalStatusUI();
+    if (getGoogleCalendarToken()) {
+      fetchGoogleCalendarEvents();
+    } else {
+      renderGcalEventsList();
     }
   }
 
@@ -7205,6 +7649,66 @@
       };
       reader.readAsText(file);
     });
+
+    // Google Agenda (Calendar API v3) events
+    const gcalConnectBtn = document.getElementById("gcal-connect-btn");
+    if (gcalConnectBtn) gcalConnectBtn.addEventListener("click", connectGoogleCalendar);
+
+    const gcalRefreshBtn = document.getElementById("gcal-refresh-btn");
+    if (gcalRefreshBtn) gcalRefreshBtn.addEventListener("click", fetchGoogleCalendarEvents);
+
+    document.querySelectorAll(".gcal-range-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        gcalRangeDays = Number(btn.dataset.gcalRange) || 7;
+        updateGcalStatusUI();
+        fetchGoogleCalendarEvents();
+      });
+    });
+
+    const gcalAllDayCheck = document.getElementById("gcal-allday-check");
+    if (gcalAllDayCheck) {
+      gcalAllDayCheck.addEventListener("change", () => {
+        const sWrap = document.getElementById("gcal-start-wrap");
+        const eWrap = document.getElementById("gcal-end-wrap");
+        if (sWrap) sWrap.hidden = gcalAllDayCheck.checked;
+        if (eWrap) eWrap.hidden = gcalAllDayCheck.checked;
+      });
+    }
+
+    const gcalCreateForm = document.getElementById("gcal-create-form");
+    if (gcalCreateForm) {
+      gcalCreateForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const title = (document.getElementById("gcal-title-input")?.value || "").trim();
+        const date = document.getElementById("gcal-date-input")?.value || todayKey();
+        const startTime = document.getElementById("gcal-start-input")?.value || "09:00";
+        const endTime = document.getElementById("gcal-end-input")?.value || "10:00";
+        const allDay = !!document.getElementById("gcal-allday-check")?.checked;
+        const description = (document.getElementById("gcal-desc-input")?.value || "").trim();
+        if (!title) return;
+
+        const submitBtn = document.getElementById("gcal-submit-btn");
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Salvando...";
+        }
+        try {
+          const ok = await createGoogleCalendarEvent({ title, date, startTime, endTime, allDay, description });
+          if (ok) {
+            document.getElementById("gcal-title-input").value = "";
+            document.getElementById("gcal-desc-input").value = "";
+          }
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Salvar na Google Agenda";
+          }
+        }
+      });
+    }
+
+    const gcalTemplateBtn = document.getElementById("gcal-open-template-btn");
+    if (gcalTemplateBtn) gcalTemplateBtn.addEventListener("click", openGoogleCalendarTemplate);
   }
 
   function populateCategoryDatalist() {
@@ -7263,6 +7767,16 @@
     const initialHash = (window.location.hash || "").replace(/^#/, "").trim();
     if (initialHash && VIEW_META[initialHash]) {
       activeView = initialHash;
+    } else {
+      try {
+        const postOAuth = sessionStorage.getItem("rebrain_post_oauth_view");
+        if (postOAuth && VIEW_META[postOAuth]) {
+          activeView = postOAuth;
+          sessionStorage.removeItem("rebrain_post_oauth_view");
+        }
+      } catch {
+        // ignore
+      }
     }
     window.addEventListener("hashchange", applyHashRoute);
 
