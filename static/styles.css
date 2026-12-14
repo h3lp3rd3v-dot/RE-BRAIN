@@ -120,6 +120,85 @@
   --c-dark-on-primary-c: 254 226 226;
 }
 
+[data-theme-color="rainbow"] {
+  --c-accent: 147 51 234;           /* #9333EA */
+  --c-accent-dark: 192 132 252;     /* #C084FC */
+  --c-tint: 243 232 255;            /* #F3E8FF */
+  --c-soft: 216 180 254;            /* #D8B4FE */
+  --c-light-bg: 250 245 255;        /* #FAF5FF */
+  --c-light-container: 252 249 255; /* #FCF9FF */
+  --c-light-outline-v: 237 226 252; /* #EDE2FC */
+  --c-light-primary: 126 34 206;    /* #7E22CE */
+  --c-light-on-primary: 255 255 255;
+  --c-light-on-primary-c: 88 28 135;/* #581C87 */
+  --c-dark-bg: 19 15 24;            /* #130F18 */
+  --c-dark-surface: 28 22 36;       /* #1C1624 */
+  --c-dark-container: 38 30 49;     /* #261E31 */
+  --c-dark-outline-v: 56 44 72;     /* #382C48 */
+  --c-dark-on-primary: 34 11 54;
+  --c-dark-primary-c: 55 32 79;
+  --c-dark-on-primary-c: 243 232 255;
+}
+
+/* Calm pastel prism aura & tasteful multi-color accents for Rainbow theme */
+[data-theme-color="rainbow"] body {
+  background-image: linear-gradient(
+    135deg,
+    #FDF2F8 0%,
+    #FFF7ED 20%,
+    #FEFCE8 40%,
+    #F0FDF4 60%,
+    #EFF6FF 80%,
+    #F5F3FF 100%
+  );
+  background-attachment: fixed;
+}
+
+.dark[data-theme-color="rainbow"] body {
+  background-image: linear-gradient(
+    135deg,
+    #1B111A 0%,
+    #1B1612 22%,
+    #171811 42%,
+    #101915 64%,
+    #10151F 82%,
+    #171120 100%
+  );
+  background-attachment: fixed;
+}
+
+/* Soft rainbow gradient on progress bars */
+[data-theme-color="rainbow"] #routine-progress-bar,
+[data-theme-color="rainbow"] #home-lang-bar,
+[data-theme-color="rainbow"] #home-reading-goal-bar,
+[data-theme-color="rainbow"] #reading-view-bar,
+[data-theme-color="rainbow"] #habits-today-bar {
+  background-image: linear-gradient(90deg, #EC4899, #F97316, #EAB308, #22C55E, #3B82F6, #A855F7);
+}
+
+/* 7-day study & reading bars in soft rainbow spectrum */
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(1) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(1) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(1) > div { background-color: #F472B6; }
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(2) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(2) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(2) > div { background-color: #FB923C; }
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(3) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(3) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(3) > div { background-color: #FACC15; }
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(4) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(4) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(4) > div { background-color: #4ADE80; }
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(5) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(5) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(5) > div { background-color: #60A5FA; }
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(6) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(6) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(6) > div { background-color: #818CF8; }
+[data-theme-color="rainbow"] #seven-day-bars > div:nth-child(7) > div,
+[data-theme-color="rainbow"] #reading-seven-day-bars > div:nth-child(7) > div,
+[data-theme-color="rainbow"] #reading-view-bars > div:nth-child(7) > div { background-color: #C084FC; }
+
 .material-symbols-outlined {
   display: inline-block;
   width: 1em;

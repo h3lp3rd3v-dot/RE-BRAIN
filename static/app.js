@@ -19,7 +19,8 @@
     { id: "azul", name: "Azul", swatch: "#2563EB" },
     { id: "amarelo", name: "Amarelo", swatch: "#D97706" },
     { id: "laranja", name: "Laranja", swatch: "#EA580C" },
-    { id: "vermelho", name: "Vermelho", swatch: "#DC2626" }
+    { id: "vermelho", name: "Vermelho", swatch: "#DC2626" },
+    { id: "rainbow", name: "Rainbow", swatch: "conic-gradient(#EC4899, #F97316, #EAB308, #22C55E, #3B82F6, #A855F7, #EC4899)" }
   ];
 
   const ALL_CATEGORIES = [];
@@ -636,32 +637,7 @@
 
   function renderThemeSwatches() {
     const current = state.themeColor || "rosa";
-    const headerContainer = document.getElementById("header-color-swatches");
     const settingsContainer = document.getElementById("settings-color-swatches");
-
-    if (headerContainer) {
-      headerContainer.innerHTML = THEME_PALETTES.map((p) => {
-        const active = p.id === current;
-        return `<button type="button" data-pick-color="${p.id}" class="flex flex-col items-center gap-1 p-1.5 rounded-md border transition-colors cursor-pointer ${
-          active
-            ? "border-vibrant-rose bg-light-primary-container dark:bg-dark-primary-container"
-            : "border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60"
-        }">
-          <span class="w-5 h-5 rounded-full shadow-sm" style="background-color:${p.swatch}"></span>
-          <span class="font-label text-[11px]">${p.name}</span>
-        </button>`;
-      }).join("");
-      headerContainer.querySelectorAll("[data-pick-color]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          applyThemeColor(btn.dataset.pickColor, true);
-          const pop = document.getElementById("color-theme-popover");
-          if (pop) pop.hidden = true;
-          const trig = document.getElementById("color-theme-toggle");
-          if (trig) trig.setAttribute("aria-expanded", "false");
-          showToast(`Tema ${THEME_PALETTES.find((x) => x.id === btn.dataset.pickColor)?.name} aplicado!`);
-        });
-      });
-    }
 
     if (settingsContainer) {
       settingsContainer.innerHTML = THEME_PALETTES.map((p) => {
@@ -671,7 +647,7 @@
             ? "border-vibrant-rose bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
             : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose/60"
         }">
-          <span class="w-4 h-4 rounded-full" style="background-color:${p.swatch}"></span>
+          <span class="w-4 h-4 rounded-full" style="background:${p.swatch}"></span>
           <span>${p.name}</span>
         </button>`;
       }).join("");

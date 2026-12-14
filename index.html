@@ -91,7 +91,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=2">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -259,17 +259,6 @@
               <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">local_fire_department</span>
               <span id="header-xp" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">0 XP</span>
             </span>
-
-            <!-- Color Theme Picker Popover -->
-            <div class="relative">
-              <button id="color-theme-toggle" type="button" aria-label="Escolher cor do tema" aria-expanded="false" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change cursor-pointer">
-                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" aria-hidden="true">palette</span>
-              </button>
-              <div id="color-theme-popover" hidden class="absolute right-0 mt-2 z-50 p-3 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-lg w-56 flex flex-col gap-2">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cor do tema</span>
-                <div id="header-color-swatches" class="grid grid-cols-3 gap-2"></div>
-              </div>
-            </div>
 
             <!-- Theme Toggle -->
             <button id="theme-toggle" type="button" aria-label="Alternar modo escuro" aria-pressed="false" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change cursor-pointer">
@@ -1644,6 +1633,6 @@
 
   <script src="/static/topics.js?v=2"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>
