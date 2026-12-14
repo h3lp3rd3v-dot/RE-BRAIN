@@ -464,6 +464,7 @@
     }
 
     ensureStateIntegrity();
+    updateWhisperBadge();
     renderAll();
     hydrateCloudAudioUrls();
   }
@@ -3219,17 +3220,65 @@
   // ==================== SETTINGS & GOOGLE DRIVE ====================
   function updateWhisperBadge() {
     const badge = document.getElementById("whisper-status-badge");
-    if (!badge) return;
-    if (runtimeMode === "vercel") {
-      badge.textContent = geminiCloudReady ? "Gemini Áudio & IA ativo ✓" : "Configure GEMINI_API_KEY";
+    const isCloud = runtimeMode === "vercel";
+
+    // Adapt Configurações cards cleanly between Cloud (Vercel + Supabase + Gemini) and Local PC mode
+    const voiceTitle = document.getElementById("cfg-voice-title");
+    const voiceDesc = document.getElementById("cfg-voice-desc");
+    const whisperFields = document.getElementById("cfg-whisper-local-fields");
+    const llmDesc = document.getElementById("cfg-llm-desc");
+    const llmLocalFields = document.getElementById("cfg-llm-local-fields");
+    const llmCloudBadge = document.getElementById("cfg-llm-cloud-badge");
+    const storageTitle = document.getElementById("cfg-storage-title");
+    const storageBadge = document.getElementById("cfg-storage-badge");
+    const storageDesc = document.getElementById("cfg-storage-desc");
+    const cloudRow = document.getElementById("cfg-supabase-cloud-row");
+    const driveRow = document.getElementById("cfg-drive-local-row");
+    const saveLocalBtn = document.getElementById("save-settings-btn");
+    const supaAcc = document.getElementById("cfg-supabase-account");
+
+    if (isCloud) {
+      if (badge) badge.textContent = geminiCloudReady ? "Gemini Áudio ativo ✓" : "Configure GEMINI_API_KEY";
+      if (voiceTitle) voiceTitle.textContent = "Transcrição de Voz & Avaliação Oral";
+      if (voiceDesc) {
+        voiceDesc.innerHTML =
+          "Na versão Web, suas gravações de voz são transcritas e avaliadas (pronúncia, entonação, vocabulário e acurácia) diretamente pelo <strong>Google Gemini</strong> configurado na Vercel.";
+      }
+      if (whisperFields) whisperFields.hidden = true;
+
+      if (llmCloudBadge) {
+        llmCloudBadge.hidden = false;
+        llmCloudBadge.textContent = geminiCloudReady ? "Gemini ativo ✓" : "Modo Local";
+      }
+      if (llmDesc) {
+        llmDesc.innerHTML = geminiCloudReady
+          ? "Usando <strong>Google Gemini</strong> na nuvem (protegido pelas variáveis de ambiente da Vercel) para estruturar seus cadernos e avaliar sua prática oral."
+          : "Adicione <code>GEMINI_API_KEY</code> na Vercel para ativar o Google Gemini; enquanto isso, o Organizador Local segue disponível.";
+      }
+      if (llmLocalFields) llmLocalFields.hidden = true;
+
+      if (storageTitle) storageTitle.textContent = "Armazenamento na Nuvem (Supabase)";
+      if (storageBadge) {
+        storageBadge.hidden = false;
+        storageBadge.textContent = supabaseClient ? "Supabase conectado ✓" : "Modo navegador";
+      }
+      if (storageDesc) {
+        storageDesc.innerHTML =
+          "Seus cadernos, hábitos, leituras, capas, imagens e gravações de voz são salvos automaticamente na sua conta privada do <strong>Supabase</strong> (Postgres + Storage, sincronizados entre PC e celular).";
+      }
+      if (cloudRow) cloudRow.hidden = !supabaseClient;
+      if (supaAcc && currentUser) {
+        supaAcc.textContent = `Conta sincronizada: ${currentUser.email} · Banco Postgres + Storage privado.`;
+      }
+      if (driveRow) driveRow.hidden = true;
+      if (saveLocalBtn) saveLocalBtn.hidden = true;
       return;
     }
-    if (!serverOnline) {
-      badge.textContent = "Servidor offline";
-    } else if (whisperAvailable) {
-      badge.textContent = "faster-whisper ativo ✓";
-    } else {
-      badge.textContent = "Instale faster-whisper";
+
+    if (badge) {
+      if (!serverOnline) badge.textContent = "Servidor offline";
+      else if (whisperAvailable) badge.textContent = "faster-whisper ativo ✓";
+      else badge.textContent = "Instale faster-whisper";
     }
   }
 
@@ -4057,6 +4106,23 @@
         showToast("Servidor Python offline.");
       }
     });
+
+    const syncSupaBtn = document.getElementById("sync-supabase-now-btn");
+    if (syncSupaBtn) {
+      syncSupaBtn.addEventListener("click", async () => {
+        if (!supabaseClient || !currentUser) return;
+        updateSaveStatus("Sincronizando...");
+        const { error } = await supabaseClient
+          .from("rebrain_states")
+          .upsert({ user_id: currentUser.id, state, updated_at: new Date().toISOString() });
+        if (!error) {
+          updateSaveStatus("Nuvem (Supabase)");
+          showToast("Sincronizado com o Supabase agora!");
+        } else {
+          showToast("Erro ao sincronizar com Supabase: " + error.message);
+        }
+      });
+    }
 
     document.getElementById("sync-drive-now-btn").addEventListener("click", async () => {
       const folder = document.getElementById("cfg-drive-folder").value.trim();

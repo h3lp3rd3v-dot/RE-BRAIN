@@ -1352,16 +1352,16 @@
             <div id="settings-color-swatches" class="flex flex-wrap gap-3"></div>
           </article>
 
-          <!-- Whisper & Superwhisper -->
+          <!-- Whisper / Gemini Voz -->
           <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-            <div class="flex items-center justify-between">
-              <h2 class="font-headline text-headline-md">Transcrição de Voz (Whisper)</h2>
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="cfg-voice-title" class="font-headline text-headline-md">Transcrição de Voz (Whisper)</h2>
               <span id="whisper-status-badge" class="whitespace-nowrap shrink-0 font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Verificando...</span>
             </div>
-            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <p id="cfg-voice-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Usa o mesmo motor offline <strong>faster-whisper</strong> do seu projeto LMN, rodando localmente sem custo. Você também pode usar o <strong>Superwhisper</strong> em qualquer campo de anotação.
             </p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="cfg-whisper-local-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label class="flex flex-col gap-1">
                 <span class="font-label text-label-sm">Modelo Whisper</span>
                 <select id="cfg-whisper-model" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
@@ -1386,61 +1386,83 @@
 
           <!-- LLM para melhorar transcrições & cadernos -->
           <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-            <h2 class="font-headline text-headline-md">IA para Aprimorar Cadernos (LLM)</h2>
-            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-md">IA para Cadernos &amp; Prática Oral</h2>
+              <span id="cfg-llm-cloud-badge" hidden class="whitespace-nowrap shrink-0 font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Gemini ativo ✓</span>
+            </div>
+            <p id="cfg-llm-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Transforma sua fala transcrita em um caderno limpo com resumo, pontos-chave e perguntas para aprofundar. Chaves ficam salvas apenas localmente.
             </p>
-            <label class="flex flex-col gap-1">
-              <span class="font-label text-label-sm">Provedor de IA</span>
-              <select id="cfg-llm-provider" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-                <option value="local">Organizador Local (offline, sem chave)</option>
-                <option value="gemini">Google Gemini API</option>
-                <option value="openai">OpenAI API</option>
-                <option value="ollama">Ollama Local (100% offline)</option>
-              </select>
-            </label>
+            <div id="cfg-llm-local-fields" class="flex flex-col gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Provedor de IA</span>
+                <select id="cfg-llm-provider" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                  <option value="local">Organizador Local (offline, sem chave)</option>
+                  <option value="gemini">Google Gemini API</option>
+                  <option value="openai">OpenAI API</option>
+                  <option value="ollama">Ollama Local (100% offline)</option>
+                </select>
+              </label>
 
-            <div id="cfg-gemini-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Chave Gemini API <span id="gemini-key-hint" class="opacity-70"></span></span>
-                <input id="cfg-gemini-key" type="password" placeholder="AIza..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Modelo Gemini</span>
-                <input id="cfg-gemini-model" type="text" value="gemini-2.5-flash" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
-            </div>
+              <div id="cfg-gemini-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Chave Gemini API <span id="gemini-key-hint" class="opacity-70"></span></span>
+                  <input id="cfg-gemini-key" type="password" placeholder="AQ... ou AIza..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Modelo Gemini</span>
+                  <input id="cfg-gemini-model" type="text" value="gemini-2.5-flash" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+              </div>
 
-            <div id="cfg-openai-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Chave OpenAI API <span id="openai-key-hint" class="opacity-70"></span></span>
-                <input id="cfg-openai-key" type="password" placeholder="sk-..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Modelo OpenAI</span>
-                <input id="cfg-openai-model" type="text" value="gpt-4o-mini" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
-            </div>
+              <div id="cfg-openai-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Chave OpenAI API <span id="openai-key-hint" class="opacity-70"></span></span>
+                  <input id="cfg-openai-key" type="password" placeholder="sk-..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Modelo OpenAI</span>
+                  <input id="cfg-openai-model" type="text" value="gpt-4o-mini" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+              </div>
 
-            <div id="cfg-ollama-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">URL Ollama</span>
-                <input id="cfg-ollama-url" type="text" value="http://localhost:11434" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Modelo Ollama</span>
-                <input id="cfg-ollama-model" type="text" value="llama3.2" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
+              <div id="cfg-ollama-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">URL Ollama</span>
+                  <input id="cfg-ollama-url" type="text" value="http://localhost:11434" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Modelo Ollama</span>
+                  <input id="cfg-ollama-model" type="text" value="llama3.2" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+              </div>
             </div>
           </article>
 
-          <!-- Backup Local & Google Drive -->
+          <!-- Armazenamento (Supabase na Nuvem OU Local & Google Drive no PC) -->
           <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-            <h2 class="font-headline text-headline-md">Armazenamento Local &amp; Google Drive</h2>
-            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="cfg-storage-title" class="font-headline text-headline-md">Armazenamento Local &amp; Google Drive</h2>
+              <span id="cfg-storage-badge" hidden class="whitespace-nowrap shrink-0 font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Supabase conectado ✓</span>
+            </div>
+            <p id="cfg-storage-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               Todos os seus cadernos são salvos automaticamente na pasta local <code>REBRAIN/data/</code> (em JSON e também em arquivos <code>.md</code> fáceis de ler). Para sincronizar automaticamente com o <strong>Google Drive</strong> sem precisar de login complexo, informe abaixo a pasta do seu Google Drive no Windows (ex.: <code>G:\Meu Drive\REBRAIN</code>):
             </p>
-            <div class="flex flex-col sm:flex-row gap-2">
+
+            <!-- Cloud Supabase Sync Bar (shown only on Vercel) -->
+            <div id="cfg-supabase-cloud-row" hidden class="flex flex-wrap items-center justify-between gap-3 p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">cloud_done</span>
+                <div>
+                  <p class="font-title text-title-md">Sincronização automática no Supabase</p>
+                  <p id="cfg-supabase-account" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Banco Postgres + Storage privado de áudios e imagens.</p>
+                </div>
+              </div>
+              <button id="sync-supabase-now-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">Sincronizar agora</button>
+            </div>
+
+            <!-- Local Drive Folder Row (shown only in Local Python mode) -->
+            <div id="cfg-drive-local-row" class="flex flex-col sm:flex-row gap-2">
               <input id="cfg-drive-folder" type="text" placeholder="Ex.: G:\Meu Drive\REBRAIN ou C:\Users\Helen\Google Drive\REBRAIN" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
               <button id="sync-drive-now-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Sincronizar Drive agora</button>
             </div>
@@ -1622,6 +1644,6 @@
 
   <script src="/static/topics.js?v=2"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>
