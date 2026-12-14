@@ -4513,11 +4513,133 @@
       renderRoutine();
     });
 
+    // ==================== FULLSCREEN FOCUS OVERLAY (FLIP CLOCK) ====================
+    const focusOverlay = document.getElementById("stopwatch-focus-overlay");
+    const focusDateEl = document.getElementById("focus-date-label");
+    const focusModeEl = document.getElementById("focus-mode-badge");
+    const focusNowEl = document.getElementById("focus-clock-now");
+    const flipUnits = {
+      h: { box: document.getElementById("flip-unit-h"), digits: document.getElementById("flip-digits-h"), prev: "" },
+      m: { box: document.getElementById("flip-unit-m"), digits: document.getElementById("flip-digits-m"), prev: "" },
+      s: { box: document.getElementById("flip-unit-s"), digits: document.getElementById("flip-digits-s"), prev: "" }
+    };
+    let focusOverlayKind = null; // "study" | "reading" | null
+    let focusWakeLock = null;
+
+    const formatFlipDate = () => {
+      const now = new Date();
+      const months = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+      const days = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+      const dd = String(now.getDate()).padStart(2, "0");
+      return `${dd}-${months[now.getMonth()]}-${now.getFullYear()} ${days[now.getDay()]}`;
+    };
+
+    const updateFlipUnit = (key, val, animate = true) => {
+      const u = flipUnits[key];
+      if (!u || !u.digits) return;
+      if (u.prev !== val) {
+        u.digits.textContent = val;
+        if (animate && u.prev !== "" && u.box) {
+          u.box.classList.remove("is-flipping");
+          void u.box.offsetWidth;
+          u.box.classList.add("is-flipping");
+        }
+        u.prev = val;
+      }
+    };
+
+    const updateFocusFlipClock = (totalSec, animate = true) => {
+      const hh = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const mm = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const ss = String(totalSec % 60).padStart(2, "0");
+      updateFlipUnit("h", hh, animate);
+      updateFlipUnit("m", mm, animate);
+      updateFlipUnit("s", ss, animate);
+      const now = new Date();
+      if (focusDateEl) focusDateEl.textContent = formatFlipDate();
+      if (focusNowEl) {
+        focusNowEl.textContent = `Agora ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+      }
+    };
+
+    const requestFocusWakeLock = async () => {
+      try {
+        if ("wakeLock" in navigator && !focusWakeLock) {
+          focusWakeLock = await navigator.wakeLock.request("screen");
+          focusWakeLock.addEventListener("release", () => {
+            focusWakeLock = null;
+          });
+        }
+      } catch {
+        // Wake Lock optional
+      }
+    };
+
+    const releaseFocusWakeLock = () => {
+      try {
+        if (focusWakeLock) {
+          focusWakeLock.release();
+          focusWakeLock = null;
+        }
+      } catch {
+        focusWakeLock = null;
+      }
+    };
+
+    const openStopwatchFocus = (kind, totalSec) => {
+      if (!focusOverlay) return;
+      focusOverlayKind = kind;
+      Object.values(flipUnits).forEach((u) => (u.prev = ""));
+      if (focusModeEl) {
+        if (kind === "reading") {
+          const curBook = ((state.reading && state.reading.books) || []).find((b) => b.status === "lendo");
+          focusModeEl.textContent = curBook ? `Leitura · ${curBook.title}` : "Leitura · Cronômetro";
+        } else {
+          focusModeEl.textContent = "Foco · Cronômetro de Estudos";
+        }
+      }
+      updateFocusFlipClock(totalSec, false);
+      focusOverlay.hidden = false;
+      document.body.classList.add("overflow-hidden");
+      requestFocusWakeLock();
+    };
+
+    const closeStopwatchFocusOnly = () => {
+      if (!focusOverlay) return;
+      focusOverlay.hidden = true;
+      focusOverlayKind = null;
+      document.body.classList.remove("overflow-hidden");
+      releaseFocusWakeLock();
+    };
+
     // Stopwatch on Dashboard
     let swSec = 0;
     let swInt = null;
     const fmtSw = (s) =>
       `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+    const pauseStudySw = () => {
+      if (swInt) {
+        clearInterval(swInt);
+        swInt = null;
+      }
+      document.getElementById("stopwatch-toggle-icon").textContent = "play_arrow";
+      document.getElementById("stopwatch-toggle-label").textContent = swSec > 0 ? "Retomar" : "Iniciar";
+    };
+
+    const startStudySw = () => {
+      if (readSwInt) pauseReadSw();
+      if (!swInt) {
+        swInt = setInterval(() => {
+          swSec++;
+          document.getElementById("stopwatch-display").textContent = fmtSw(swSec);
+          if (focusOverlayKind === "study") updateFocusFlipClock(swSec, true);
+        }, 1000);
+      }
+      document.getElementById("stopwatch-toggle-icon").textContent = "pause";
+      document.getElementById("stopwatch-toggle-label").textContent = "Pausar";
+      openStopwatchFocus("study", swSec);
+    };
 
     document.getElementById("add-practice-btn").addEventListener("click", () => {
       addXP(20, 15);
@@ -4525,17 +4647,10 @@
     });
     document.getElementById("stopwatch-toggle").addEventListener("click", () => {
       if (swInt) {
-        clearInterval(swInt);
-        swInt = null;
-        document.getElementById("stopwatch-toggle-icon").textContent = "play_arrow";
-        document.getElementById("stopwatch-toggle-label").textContent = "Retomar";
+        pauseStudySw();
+        closeStopwatchFocusOnly();
       } else {
-        swInt = setInterval(() => {
-          swSec++;
-          document.getElementById("stopwatch-display").textContent = fmtSw(swSec);
-        }, 1000);
-        document.getElementById("stopwatch-toggle-icon").textContent = "pause";
-        document.getElementById("stopwatch-toggle-label").textContent = "Pausar";
+        startStudySw();
       }
     });
     document.getElementById("stopwatch-save").addEventListener("click", () => {
@@ -4544,6 +4659,7 @@
       clearInterval(swInt);
       swInt = null;
       swSec = 0;
+      closeStopwatchFocusOnly();
       document.getElementById("stopwatch-display").textContent = "00:00:00";
       document.getElementById("stopwatch-toggle-icon").textContent = "play_arrow";
       document.getElementById("stopwatch-toggle-label").textContent = "Iniciar";
@@ -4573,18 +4689,51 @@
       });
     };
 
-    const toggleReadSw = () => {
+    const pauseReadSw = () => {
       if (readSwInt) {
         clearInterval(readSwInt);
         readSwInt = null;
-      } else {
-        readSwInt = setInterval(() => {
-          readSwSec++;
-          syncReadSwUI();
-        }, 1000);
       }
       syncReadSwUI();
     };
+
+    const toggleReadSw = () => {
+      if (readSwInt) {
+        pauseReadSw();
+        closeStopwatchFocusOnly();
+      } else {
+        if (swInt) pauseStudySw();
+        readSwInt = setInterval(() => {
+          readSwSec++;
+          syncReadSwUI();
+          if (focusOverlayKind === "reading") updateFocusFlipClock(readSwSec, true);
+        }, 1000);
+        syncReadSwUI();
+        openStopwatchFocus("reading", readSwSec);
+      }
+    };
+
+    // Clicking/tapping anywhere on the fullscreen focus overlay pauses (never resets!) and closes it
+    const pauseActiveAndExitFocus = () => {
+      if (!focusOverlay || focusOverlay.hidden) return;
+      if (focusOverlayKind === "study") {
+        pauseStudySw();
+      } else if (focusOverlayKind === "reading") {
+        pauseReadSw();
+      }
+      closeStopwatchFocusOnly();
+      showToast("Cronômetro pausado. Toque em Retomar para continuar.");
+    };
+
+    if (focusOverlay) {
+      focusOverlay.addEventListener("click", pauseActiveAndExitFocus);
+      document.addEventListener("keydown", (e) => {
+        if (!focusOverlay.hidden && (e.key === "Escape" || e.key === " ")) {
+          e.preventDefault();
+          pauseActiveAndExitFocus();
+        }
+      });
+    }
 
     const saveReadSw = () => {
       if (readSwSec === 0) return;
@@ -4592,6 +4741,7 @@
       clearInterval(readSwInt);
       readSwInt = null;
       readSwSec = 0;
+      closeStopwatchFocusOnly();
       syncReadSwUI();
       addReadingMinutes(mins);
       showToast(`Leitura de ${mins} min registrada!`);

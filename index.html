@@ -95,10 +95,10 @@
       },
     };
   </script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=4">
+  <link rel="stylesheet" href="/static/styles.css?v=5">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -2263,8 +2263,51 @@
     </div>
   </div>
 
+  <!-- ====================================================================== -->
+  <!-- OVERLAY: CRONÔMETRO EM TELA CHEIA (MODO FOCO + FLIP CLOCK)             -->
+  <!-- ====================================================================== -->
+  <div id="stopwatch-focus-overlay" role="dialog" aria-modal="true" aria-label="Modo foco do cronômetro" hidden class="focus-overlay-bg fixed inset-0 z-[70] flex flex-col items-center justify-between px-6 py-8 sm:py-12 cursor-pointer select-none">
+    <!-- Top: Date & Active Session Mode -->
+    <div class="flex flex-col items-center gap-1.5 text-center">
+      <p id="focus-date-label" class="font-headline text-[18px] sm:text-[22px] font-medium tracking-wide text-zinc-400"></p>
+      <span id="focus-mode-badge" class="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">Foco · Cronômetro</span>
+    </div>
+
+    <!-- Center: Gently Animated Floral Re-Brain + Flip Clock Below -->
+    <div class="flex flex-col items-center justify-center gap-7 sm:gap-10 w-full max-w-3xl my-auto">
+      <div class="focus-brain-halo">
+        <picture>
+          <source srcset="/static/focus-brain.webp?v=1" type="image/webp">
+          <img src="/static/focus-brain.png?v=1" alt="Re-Brain em foco" class="focus-brain-art w-56 sm:w-64 md:w-72 h-auto object-contain">
+        </picture>
+      </div>
+
+      <!-- Split-Flap Flip Clock -->
+      <div class="flip-clock-group" aria-live="off">
+        <div id="flip-unit-h" class="flip-unit">
+          <span id="flip-digits-h" class="flip-digits">00</span>
+          <span class="flip-unit-label">h</span>
+        </div>
+        <div id="flip-unit-m" class="flip-unit">
+          <span id="flip-digits-m" class="flip-digits">00</span>
+          <span class="flip-unit-label">m</span>
+        </div>
+        <div id="flip-unit-s" class="flip-unit">
+          <span id="flip-digits-s" class="flip-digits">00</span>
+          <span class="flip-unit-label">s</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: Subtle Current Time + Tap to Pause Hint -->
+    <div class="flex flex-col items-center gap-1 text-center">
+      <p id="focus-clock-now" class="font-mono text-[13px] tracking-[0.18em] uppercase text-zinc-400 tabular-nums"></p>
+      <p class="font-label text-[11px] tracking-[0.22em] uppercase text-zinc-500">Toque na tela para pausar</p>
+    </div>
+  </div>
+
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>
