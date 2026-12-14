@@ -1,0 +1,59 @@
+{
+  "name": "Re-Brain — Espaço Cognitivo & Rotina",
+  "short_name": "Re-Brain",
+  "description": "Seu espaço calmo para treino cognitivo, idiomas, leitura, diário, devocional, exercícios e skincare.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FDF2F8",
+  "theme_color": "#DB2777",
+  "lang": "pt-BR",
+  "categories": ["education", "lifestyle", "productivity", "health"],
+  "icons": [
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Diário",
+      "short_name": "Diário",
+      "url": "/#diario",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Hábitos",
+      "short_name": "Hábitos",
+      "url": "/#habitos",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Skincare",
+      "short_name": "Skincare",
+      "url": "/#skincare",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Bíblia & Devocional",
+      "short_name": "Bíblia",
+      "url": "/#biblia",
+      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

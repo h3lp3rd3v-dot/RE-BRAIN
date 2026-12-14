@@ -2,9 +2,16 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Re-Brain — Espaço Cognitivo & Cadernos</title>
   <link rel="icon" type="image/png" href="/static/favicon.png?v=1">
+  <link rel="manifest" href="/manifest.json">
+  <meta id="meta-theme-color" name="theme-color" content="#DB2777">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Re-Brain">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
     globalThis.tailwind = globalThis.tailwind || {};
@@ -91,7 +98,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <link rel="stylesheet" href="/static/styles.css?v=4">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -256,6 +263,11 @@
           <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 20 min hoje</p>
         </button>
 
+        <button id="sidebar-pwa-install-btn" type="button" hidden class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-left transition-colors duration-state-change cursor-pointer hover:opacity-90">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">install_mobile</span>
+          <span class="font-label text-label-lg">Instalar no celular</span>
+        </button>
+
         <button type="button" data-nav="configuracoes" class="nav-item w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
           <span class="material-symbols-outlined text-headline-md" aria-hidden="true">settings</span>
           <span class="font-label text-label-lg">Configurações</span>
@@ -276,7 +288,7 @@
 
     <!-- Main Workspace -->
     <div class="flex-1 min-w-0 flex flex-col">
-      <div class="w-full max-w-[1180px] mx-auto px-gutter-md sm:px-gutter-lg lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
+      <div class="w-full max-w-[1180px] mx-auto px-gutter-md sm:px-gutter-lg lg:px-gutter-xl pt-gutter-lg pb-24 lg:pb-gutter-lg flex flex-col gap-gutter-lg">
 
         <!-- Calm Top Header -->
         <header class="flex flex-wrap items-center justify-between gap-gutter-md">
@@ -1717,6 +1729,28 @@
             <div id="settings-color-swatches" class="flex flex-wrap gap-3"></div>
           </article>
 
+          <!-- Instalar no Celular (PWA) -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+            <div class="flex items-start gap-3">
+              <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined">install_mobile</span>
+              </span>
+              <div>
+                <h2 class="font-headline text-headline-md">Usar como App no Celular</h2>
+                <p id="cfg-pwa-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Instale o Re-Brain na tela inicial do Android ou iPhone para abrir em tela cheia com ícone próprio e tudo sincronizado com o PC.
+                </p>
+                <p id="cfg-pwa-ios-hint" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
+                  <strong>iPhone (Safari):</strong> toque em <em>Compartilhar</em> → <em>Adicionar à Tela de Início</em>. · <strong>Android (Chrome):</strong> toque no botão ao lado ou em <code>⋮</code> → <em>Instalar app</em>.
+                </p>
+              </div>
+            </div>
+            <button id="cfg-pwa-install-btn" type="button" hidden class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]">download</span>
+              <span>Instalar App</span>
+            </button>
+          </article>
+
           <!-- Whisper / Gemini Voz -->
           <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
             <div class="flex items-center justify-between gap-2">
@@ -1852,6 +1886,42 @@
       </div>
     </div>
   </div>
+
+  <!-- Mobile Bottom Navigation Bar (PWA / Celular) -->
+  <nav id="mobile-bottom-nav" aria-label="Navegação rápida mobile" class="mobile-bottom-nav lg:hidden fixed bottom-0 inset-x-0 z-30 bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+    <div class="grid grid-cols-5 items-center max-w-lg mx-auto px-1 pt-1.5">
+      <button type="button" data-nav="visao-geral" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+        <span class="mobile-nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+        </span>
+        <span class="font-label text-[11px] leading-none">Início</span>
+      </button>
+      <button type="button" data-nav="habitos" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+        <span class="mobile-nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">task_alt</span>
+        </span>
+        <span class="font-label text-[11px] leading-none">Hábitos</span>
+      </button>
+      <button type="button" data-nav="diario" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+        <span class="mobile-nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">edit_calendar</span>
+        </span>
+        <span class="font-label text-[11px] leading-none">Diário</span>
+      </button>
+      <button type="button" data-nav="cadernos" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+        <span class="mobile-nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu_book</span>
+        </span>
+        <span class="font-label text-[11px] leading-none">Cadernos</span>
+      </button>
+      <button id="mobile-bottom-menu-btn" type="button" class="mobile-nav-btn flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+        <span class="mobile-nav-icon-wrap w-10 h-7 rounded-full flex items-center justify-center transition-colors">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">apps</span>
+        </span>
+        <span class="font-label text-[11px] leading-none">Mais</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- ====================================================================== -->
   <!-- MODAL: TIMERS & SONS (Unprompted style Settings)                       -->
@@ -2009,6 +2079,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

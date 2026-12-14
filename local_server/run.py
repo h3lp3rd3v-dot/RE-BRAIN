@@ -164,6 +164,16 @@ def serve_index():
     return send_file(BASE_DIR / "index.html")
 
 
+@app.route("/manifest.json")
+def serve_manifest():
+    return send_file(BASE_DIR / "manifest.json", mimetype="application/manifest+json")
+
+
+@app.route("/sw.js")
+def serve_sw():
+    return send_file(BASE_DIR / "sw.js", mimetype="application/javascript")
+
+
 @app.route("/api/status", methods=["GET"])
 def api_status():
     settings = _load_settings()

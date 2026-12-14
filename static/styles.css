@@ -380,3 +380,34 @@ input[type="checkbox"] {
 .dark .sudoku-border-bottom {
   border-bottom: 2px solid rgb(var(--c-accent-dark) / 0.45) !important;
 }
+
+/* ==================== MOBILE & PWA ERGONOMICS ==================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-bottom-nav {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+.mobile-nav-btn.is-active {
+  color: rgb(var(--c-light-primary));
+}
+
+.dark .mobile-nav-btn.is-active {
+  color: rgb(var(--c-accent-dark));
+}
+
+.mobile-nav-btn.is-active .mobile-nav-icon-wrap {
+  background-color: rgb(var(--c-tint));
+}
+
+.dark .mobile-nav-btn.is-active .mobile-nav-icon-wrap {
+  background-color: rgb(var(--c-dark-primary-c));
+}
+
+@media (max-width: 1023px) {
+  body {
+    overscroll-behavior-y: contain;
+  }
+}

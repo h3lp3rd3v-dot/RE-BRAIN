@@ -678,10 +678,22 @@
     renderAll();
   }
 
+  const THEME_META_HEX = {
+    rosa: "#DB2777",
+    verde: "#15803D",
+    azul: "#1D4ED8",
+    amarelo: "#B45309",
+    laranja: "#C2410C",
+    vermelho: "#B91C1C",
+    rainbow: "#7E22CE"
+  };
+
   function applyThemeColor(colorId, persist = true) {
     const valid = THEME_PALETTES.some((p) => p.id === colorId) ? colorId : "rosa";
     state.themeColor = valid;
     document.documentElement.setAttribute("data-theme-color", valid);
+    const metaTheme = document.getElementById("meta-theme-color");
+    if (metaTheme) metaTheme.setAttribute("content", THEME_META_HEX[valid] || "#DB2777");
     renderThemeSwatches();
     if (persist) scheduleSave();
   }
@@ -777,6 +789,16 @@
       btn.classList.toggle("hover:bg-light-surface-container", !isCurrent);
       btn.classList.toggle("dark:hover:bg-dark-surface-container", !isCurrent);
     });
+
+    // Mobile bottom bar active highlight
+    const mobileQuickViews = new Set(["visao-geral", "habitos", "diario", "cadernos"]);
+    document.querySelectorAll("#mobile-bottom-nav .mobile-nav-btn[data-nav]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.nav === view);
+    });
+    const moreBtn = document.getElementById("mobile-bottom-menu-btn");
+    if (moreBtn) {
+      moreBtn.classList.toggle("is-active", !mobileQuickViews.has(view));
+    }
 
     const meta = VIEW_META[view] || VIEW_META["visao-geral"];
     document.getElementById("page-title").textContent = typeof meta.title === "function" ? meta.title() : meta.title;
@@ -1987,7 +2009,29 @@
     }
   }
 
-  // ==================== VOICE RECORDING + FASTER-WHISPER TRANSCRIPTION ====================
+  // ==================== VOICE RECORDING + TRANSCRIPTION (Desktop, Android & iOS Safari) ====================
+  function getSupportedAudioMimeType() {
+    if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+      return "";
+    }
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/webm",
+      "audio/mp4;codecs=mp4a.40.2",
+      "audio/mp4",
+      "audio/aac",
+      "audio/ogg;codecs=opus"
+    ];
+    return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  }
+
+  function audioExtensionForMime(mime) {
+    const m = (mime || "").toLowerCase();
+    if (m.includes("mp4") || m.includes("m4a") || m.includes("aac")) return "m4a";
+    if (m.includes("ogg")) return "ogg";
+    return "webm";
+  }
+
   async function toggleVoiceRecording(target) {
     if (mediaRecorder && mediaRecorder.state === "recording") {
       stopVoiceRecording();
@@ -2005,11 +2049,7 @@
       recordingTarget = target;
       recordingStartMs = Date.now();
 
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : "";
+      const mimeType = getSupportedAudioMimeType();
       mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
 
       mediaRecorder.ondataavailable = (ev) => {
@@ -2019,13 +2059,14 @@
       mediaRecorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const durationSec = Math.max(1, Math.round((Date.now() - recordingStartMs) / 1000));
-        const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-        setRecordingUI(target, false, "Transcrevendo com Whisper local...");
+        const finalMime = mediaRecorder.mimeType || mimeType || "audio/webm";
+        const blob = new Blob(recordedChunks, { type: finalMime });
+        setRecordingUI(target, false, runtimeMode === "vercel" ? "Transcrevendo áudio com IA..." : "Transcrevendo com Whisper local...");
         await uploadAndTranscribe(blob, target, durationSec);
       };
 
       mediaRecorder.start();
-      setRecordingUI(target, true, "Gravando... clique novamente para encerrar e transcrever.");
+      setRecordingUI(target, true, "Gravando... toque novamente para encerrar e transcrever.");
     } catch (err) {
       showToast("Permita o acesso ao microfone para gravar sua fala.");
       console.error(err);
@@ -2092,7 +2133,8 @@
 
         if (supabaseClient && currentUser) {
           try {
-            const path = `${currentUser.id}/voz_${Date.now()}_${uid().slice(-5)}.webm`;
+            const ext = audioExtensionForMime(blob.type);
+            const path = `${currentUser.id}/voz_${Date.now()}_${uid().slice(-5)}.${ext}`;
             const { error: upErr } = await supabaseClient.storage
               .from("rebrain-audio")
               .upload(path, blob, { contentType: blob.type || "audio/webm" });
@@ -3172,11 +3214,7 @@
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       oralChunks = [];
-      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-        ? "audio/webm;codecs=opus"
-        : MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : "";
+      const mimeType = getSupportedAudioMimeType();
       oralRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
 
       oralRecorder.ondataavailable = (ev) => {
@@ -3191,7 +3229,8 @@
         statusEl.hidden = false;
         statusEl.textContent = "Avaliando pronúncia, entonação, vocabulário e acurácia...";
 
-        const blob = new Blob(oralChunks, { type: oralRecorder.mimeType || "audio/webm" });
+        const finalMime = oralRecorder.mimeType || mimeType || "audio/webm";
+        const blob = new Blob(oralChunks, { type: finalMime });
         await submitOralEvaluation(blob);
       };
 
@@ -3224,7 +3263,8 @@
 
         if (supabaseClient && currentUser) {
           try {
-            const path = `${currentUser.id}/oral_${Date.now()}_${uid().slice(-5)}.webm`;
+            const ext = audioExtensionForMime(blob.type);
+            const path = `${currentUser.id}/oral_${Date.now()}_${uid().slice(-5)}.${ext}`;
             const { error: upErr } = await supabaseClient.storage
               .from("rebrain-audio")
               .upload(path, blob, { contentType: blob.type || "audio/webm" });
@@ -5068,9 +5108,82 @@
     navigateTo(activeView);
   }
 
+  // ==================== PWA (INSTALÁVEL NO CELULAR + ATALHOS + MOBILE NAV) ====================
+  let deferredInstallPrompt = null;
+
+  function initPWA() {
+    // Open view from PWA shortcut hash (e.g. /#diario, /#habitos, /#skincare, /#biblia)
+    const applyHashRoute = () => {
+      const hash = (window.location.hash || "").replace(/^#/, "").trim();
+      if (hash && VIEW_META[hash]) {
+        activeView = hash;
+        navigateTo(hash);
+      }
+    };
+    const initialHash = (window.location.hash || "").replace(/^#/, "").trim();
+    if (initialHash && VIEW_META[initialHash]) {
+      activeView = initialHash;
+    }
+    window.addEventListener("hashchange", applyHashRoute);
+
+    // Mobile bottom bar "Mais" opens the full sidebar drawer
+    const mobileMenuBtn = document.getElementById("mobile-bottom-menu-btn");
+    if (mobileMenuBtn) {
+      mobileMenuBtn.addEventListener("click", () => setMobileSidebar(true));
+    }
+
+    // Register Service Worker for installable PWA
+    if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const sideInstallBtn = document.getElementById("sidebar-pwa-install-btn");
+    const cfgInstallBtn = document.getElementById("cfg-pwa-install-btn");
+    const cfgDesc = document.getElementById("cfg-pwa-desc");
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+
+    if (isStandalone && cfgDesc) {
+      cfgDesc.textContent = "Re-Brain já está instalado como aplicativo neste dispositivo ✓";
+    }
+
+    const triggerInstall = async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try {
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          showToast("Re-Brain instalado na sua tela inicial!");
+        }
+      } catch {
+        // ignore
+      }
+      deferredInstallPrompt = null;
+      if (sideInstallBtn) sideInstallBtn.hidden = true;
+      if (cfgInstallBtn) cfgInstallBtn.hidden = true;
+    };
+
+    if (sideInstallBtn) sideInstallBtn.addEventListener("click", triggerInstall);
+    if (cfgInstallBtn) cfgInstallBtn.addEventListener("click", triggerInstall);
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (sideInstallBtn) sideInstallBtn.hidden = false;
+      if (cfgInstallBtn) cfgInstallBtn.hidden = false;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      if (sideInstallBtn) sideInstallBtn.hidden = true;
+      if (cfgInstallBtn) cfgInstallBtn.hidden = true;
+      if (cfgDesc) cfgDesc.textContent = "Re-Brain instalado como aplicativo neste dispositivo ✓";
+    });
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
+  initPWA();
   initTypingTrainer();
   initSudoku();
   initStroop();
