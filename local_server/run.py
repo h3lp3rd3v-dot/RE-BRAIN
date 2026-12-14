@@ -288,6 +288,20 @@ def api_upload_image():
     return jsonify({"ok": True, "url": f"/api/images/{fname}", "filename": fname})
 
 
+@app.route("/api/upload-audio", methods=["POST"])
+def api_upload_audio():
+    if "audio" not in request.files:
+        return jsonify({"ok": False, "error": "Nenhum arquivo de áudio enviado."}), 400
+    audio_file = request.files["audio"]
+    ext = Path(audio_file.filename or "gravacao.webm").suffix.lower()
+    if ext not in (".webm", ".m4a", ".mp4", ".ogg", ".wav", ".mp3"):
+        ext = ".webm"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    fname = f"hobby_{stamp}_{uuid.uuid4().hex[:6]}{ext}"
+    audio_file.save(AUDIO_DIR / fname)
+    return jsonify({"ok": True, "audioUrl": f"/api/audio/{fname}", "filename": fname})
+
+
 def _get_whisper_model(model_size: str):
     from faster_whisper import WhisperModel
 

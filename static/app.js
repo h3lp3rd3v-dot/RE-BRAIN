@@ -230,7 +230,8 @@
           { id: "h_jogos", name: "Jogo cognitivo do dia", icon: "extension", autoKey: "jogos", nav: "jogos", custom: false },
           { id: "h_biblia", name: "Leitura da Bíblia / Devocional", icon: "volunteer_activism", autoKey: "biblia", nav: "biblia", custom: false },
           { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
-          { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false }
+          { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false },
+          { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false }
         ],
         completions: {},
         activityLog: []
@@ -248,6 +249,27 @@
         products: [],
         logsByDate: {}
       },
+      hobbies: {
+        activeHobbyId: "hobby_canto",
+        items: [
+          {
+            id: "hobby_canto",
+            name: "Canto",
+            icon: "mic",
+            note: "Técnica vocal, aquecimento, repertório e gravações de treino",
+            sessionsThisWeek: 0,
+            minutes: 0
+          },
+          {
+            id: "hobby_tarot",
+            name: "Tarot",
+            icon: "auto_awesome",
+            note: "Tiragens, significados das cartas, fotos de jogos e reflexões",
+            sessionsThisWeek: 0,
+            minutes: 0
+          }
+        ]
+      },
       gamesCompletedByDate: {}
     };
   }
@@ -259,6 +281,16 @@
     return (
       state.languages.profiles.find((p) => p.id === state.languages.activeLanguageId) ||
       state.languages.profiles[0]
+    );
+  }
+
+  function getActiveHobby() {
+    if (!state.hobbies || !Array.isArray(state.hobbies.items) || !state.hobbies.items.length) {
+      state.hobbies = createDefaultState().hobbies;
+    }
+    return (
+      state.hobbies.items.find((h) => h.id === state.hobbies.activeHobbyId) ||
+      state.hobbies.items[0]
     );
   }
 
@@ -335,7 +367,8 @@
       { id: "h_diario", name: "Diário & reflexão do dia", icon: "edit_calendar", autoKey: "diario", nav: "diario", custom: false },
       { id: "h_biblia", name: "Leitura da Bíblia / Devocional", icon: "volunteer_activism", autoKey: "biblia", nav: "biblia", custom: false },
       { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
-      { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false }
+      { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false },
+      { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false }
     ];
     requiredAutoHabits.forEach((h) => {
       if (!state.habits.items.some((x) => x.autoKey === h.autoKey)) {
@@ -347,6 +380,9 @@
     if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
     if (!state.skincare || !Array.isArray(state.skincare.products)) state.skincare = { products: [], logsByDate: {} };
     if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+    if (!state.hobbies || !Array.isArray(state.hobbies.items) || !state.hobbies.items.length) {
+      state.hobbies = createDefaultState().hobbies;
+    }
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
     if (state.darkMode) {
@@ -481,6 +517,9 @@
     }
     if (changed && activeView === "skincare") {
       renderSkincare();
+    }
+    if (changed && activeView === "hobbies") {
+      renderHobbyEditor();
     }
   }
 
@@ -740,6 +779,7 @@
   let journalQuoteOffset = 0;
   let activeSkinTab = "all"; // all | manha | noite
   let pendingSkinUpload = null;
+  let activeHobbyNotebookId = null;
   let pendingUploadedCoverDataUrl = "";
   let oralRecorder = null;
   let oralChunks = [];
@@ -767,6 +807,7 @@
     "biblia": { title: () => "Bíblia & Devocional", subtitle: () => "Registre capítulos, versículos lidos e suas reflexões devocionais." },
     "exercicios": { title: () => "Exercícios", subtitle: () => "Acompanhe seus treinos, duração e constância integrada aos hábitos." },
     "skincare": { title: () => "Skincare", subtitle: () => "Rotina da manhã e da noite com produtos, fotos e composição." },
+    "hobbies": { title: () => "Hobbies & Criatividade", subtitle: () => "Canto, Tarot e seus projetos pessoais — com cadernos, áudios, fotos e links." },
     "financeiro": { title: () => "Registro Financeiro", subtitle: () => "Espaço reservado para seu futuro controle financeiro." },
     "configuracoes": { title: () => "Configurações", subtitle: () => "Perfil, metas diárias e semanais, tema, voz, IA e armazenamento." }
   };
@@ -828,6 +869,9 @@
     }
     if (view === "skincare") {
       renderSkincare();
+    }
+    if (view === "hobbies") {
+      renderHobbies();
     }
 
     // Close mobile sidebar
@@ -2061,12 +2105,21 @@
         const durationSec = Math.max(1, Math.round((Date.now() - recordingStartMs) / 1000));
         const finalMime = mediaRecorder.mimeType || mimeType || "audio/webm";
         const blob = new Blob(recordedChunks, { type: finalMime });
-        setRecordingUI(target, false, runtimeMode === "vercel" ? "Transcrevendo áudio com IA..." : "Transcrevendo com Whisper local...");
+        const skipTranscribe = target === "hobby" && !document.getElementById("hobby-transcribe-toggle")?.checked;
+        setRecordingUI(
+          target,
+          false,
+          skipTranscribe
+            ? "Salvando gravação de áudio..."
+            : runtimeMode === "vercel"
+            ? "Transcrevendo áudio com IA..."
+            : "Transcrevendo com Whisper local..."
+        );
         await uploadAndTranscribe(blob, target, durationSec);
       };
 
       mediaRecorder.start();
-      setRecordingUI(target, true, "Gravando... toque novamente para encerrar e transcrever.");
+      setRecordingUI(target, true, "Gravando... toque novamente para encerrar.");
     } catch (err) {
       showToast("Permita o acesso ao microfone para gravar sua fala.");
       console.error(err);
@@ -2102,17 +2155,31 @@
         st.textContent = statusText || "";
         st.hidden = !statusText;
       }
+    } else if (target === "hobby") {
+      const btn = document.getElementById("hobby-record-btn");
+      const icon = document.getElementById("hobby-record-icon");
+      const lbl = document.getElementById("hobby-record-label");
+      const st = document.getElementById("hobby-voice-status");
+      if (icon) icon.textContent = isRecording ? "stop" : "mic";
+      if (lbl) lbl.textContent = isRecording ? "Parar gravação" : "Gravar áudio";
+      if (btn) btn.classList.toggle("mic-recording", isRecording);
+      if (st) {
+        st.textContent = statusText || "";
+        st.hidden = !statusText;
+      }
     }
   }
 
   async function uploadAndTranscribe(blob, target, durationSec) {
     const isJournal = target === "journal";
-    const nbId = target === "modal" ? modalState.notebookId : activeNotebookId;
+    const isHobby = target === "hobby";
+    const nbId = target === "modal" ? modalState.notebookId : isHobby ? activeHobbyNotebookId : activeNotebookId;
     const nb = isJournal ? null : state.notebooks.find((n) => n.id === nbId);
     if (!isJournal && !nb) return;
 
+    const shouldTranscribe = !isHobby || !!document.getElementById("hobby-transcribe-toggle")?.checked;
     const lang =
-      isJournal
+      isJournal || isHobby
         ? "pt"
         : target === "modal"
         ? document.getElementById("modal-voice-lang").value
@@ -2126,15 +2193,12 @@
       let cloudSignedUrl = null;
 
       if (runtimeMode === "vercel") {
-        // Upload audio to Supabase Storage (if signed in) and transcribe via Gemini API on Vercel
-        const audioBase64 = await blobToBase64(blob);
-        const headers = { "Content-Type": "application/json" };
-        if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
-
+        // Upload audio to Supabase Storage (if signed in)
         if (supabaseClient && currentUser) {
           try {
             const ext = audioExtensionForMime(blob.type);
-            const path = `${currentUser.id}/voz_${Date.now()}_${uid().slice(-5)}.${ext}`;
+            const prefix = isHobby ? "hobby" : "voz";
+            const path = `${currentUser.id}/${prefix}_${Date.now()}_${uid().slice(-5)}.${ext}`;
             const { error: upErr } = await supabaseClient.storage
               .from("rebrain-audio")
               .upload(path, blob, { contentType: blob.type || "audio/webm" });
@@ -2150,20 +2214,52 @@
           }
         }
 
-        const res = await fetch("/api/transcribe", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            audioBase64,
-            mimeType: blob.type || "audio/webm",
-            language: lang
-          })
-        });
-        data = await res.json();
+        if (shouldTranscribe) {
+          const audioBase64 = await blobToBase64(blob);
+          const headers = { "Content-Type": "application/json" };
+          if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+          const res = await fetch("/api/transcribe", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              audioBase64,
+              mimeType: blob.type || "audio/webm",
+              language: lang
+            })
+          });
+          data = await res.json();
+        } else {
+          data = {
+            ok: true,
+            audioUrl: cloudSignedUrl || URL.createObjectURL(blob),
+            transcript: "",
+            model: "áudio",
+            processingSeconds: 0
+          };
+        }
+      } else if (!shouldTranscribe) {
+        // Pure audio save on Local Python server (great for Canto / music practice!)
+        const ext = audioExtensionForMime(blob.type);
+        const form = new FormData();
+        form.append("audio", blob, `hobby.${ext}`);
+        try {
+          const res = await fetch("/api/upload-audio", { method: "POST", body: form });
+          const up = await res.json();
+          data = {
+            ok: true,
+            audioUrl: (up && up.audioUrl) || URL.createObjectURL(blob),
+            transcript: "",
+            model: "áudio",
+            processingSeconds: 0
+          };
+        } catch {
+          data = { ok: true, audioUrl: URL.createObjectURL(blob), transcript: "", model: "áudio", processingSeconds: 0 };
+        }
       } else {
         // Local Python faster-whisper flow
+        const ext = audioExtensionForMime(blob.type);
         const form = new FormData();
-        form.append("audio", blob, "gravacao.webm");
+        form.append("audio", blob, `gravacao.${ext}`);
         form.append("language", lang);
         const res = await fetch("/api/transcribe", { method: "POST", body: form });
         data = await res.json();
@@ -2189,19 +2285,32 @@
           durationLabel: durLabel,
           audioUrl: cloudSignedUrl || data.audioUrl || "",
           storagePath: cloudStoragePath || null,
-          transcript: data.transcript || "(nenhuma fala detectada)",
-          model: data.model || "whisper"
+          transcript: shouldTranscribe ? data.transcript || "(nenhuma fala detectada)" : "",
+          model: data.model || (shouldTranscribe ? "whisper" : "áudio")
         };
         nb.recordings = nb.recordings || [];
         nb.recordings.unshift(rec);
 
-        if (data.transcript) {
+        if (shouldTranscribe && data.transcript) {
           const prefix = nb.notes ? nb.notes.trim() + "\n\n" : "";
           nb.notes = `${prefix}[Fala · ${rec.createdAt}]\n${data.transcript}`;
         }
         nb.updatedAt = new Date().toISOString();
         addXP(30, Math.max(1, Math.round(durationSec / 60)));
         scheduleSave();
+
+        if (isHobby) {
+          const hobby = getActiveHobby();
+          setRecordingUI(
+            "hobby",
+            false,
+            shouldTranscribe ? `Transcrito em ${data.processingSeconds}s (${data.model}).` : `Áudio salvo (${durLabel})!`
+          );
+          showToast(shouldTranscribe ? "Áudio transcrito e salvo no hobby!" : "Gravação de áudio salva no caderno!");
+          completeHabitAuto("hobby", `${hobby.name}: áudio gravado em "${nb.title}"`);
+          renderHobbies();
+          return;
+        }
 
         setRecordingUI(target, false, `Transcrito em ${data.processingSeconds}s (${data.model}).`);
         showToast("Fala transcrita e salva no caderno!");
@@ -2243,6 +2352,7 @@
       if (notebookFilter === "tema" && nb.type !== "tema") return false;
       if (notebookFilter === "idioma" && nb.type !== "idioma") return false;
       if (notebookFilter === "leitura" && nb.type !== "leitura") return false;
+      if (notebookFilter === "hobby" && nb.type !== "hobby") return false;
       if (notebookFilter === "dominado" && nb.status !== "dominado") return false;
       if (!query) return true;
       return (
@@ -2422,7 +2532,9 @@
       return;
     }
     const labelEl = document.getElementById("nb-enhance-label");
-    labelEl.textContent = "Organizando com IA...";
+    const hobbyBtn = document.getElementById("hobby-enhance-ai-btn");
+    if (labelEl) labelEl.textContent = "Organizando com IA...";
+    if (hobbyBtn && activeView === "hobbies") hobbyBtn.disabled = true;
     try {
       const headers = { "Content-Type": "application/json" };
       if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
@@ -2443,15 +2555,17 @@
         nb.updatedAt = new Date().toISOString();
         scheduleSave();
         renderNotebookEditor();
+        if (nb.type === "hobby") renderHobbyEditor();
         showToast(data.warning || `Caderno aprimorado via ${data.provider}!`);
-        completeHabitAuto("caderno", `Caderno "${nb.title}" aprimorado com IA`);
+        completeHabitAuto(nb.type === "hobby" ? "hobby" : "caderno", `Caderno "${nb.title}" aprimorado com IA`);
       } else {
         showToast(data.error || "Não foi possível aprimorar agora.");
       }
     } catch {
-      showToast("Servidor Python offline — inicie iniciar_rebrain.bat para aprimorar com IA.");
+      showToast("Não foi possível conectar à IA agora.");
     } finally {
-      labelEl.textContent = "Melhorar caderno com IA";
+      if (labelEl) labelEl.textContent = "Melhorar caderno com IA";
+      if (hobbyBtn) hobbyBtn.disabled = false;
     }
   }
 
@@ -2944,6 +3058,323 @@
         showToast("Produto removido da rotina.");
       });
     });
+  }
+
+  // ==================== HOBBIES (CANTO, TAROT & OUTROS — CADERNOS, ÁUDIO & FOTOS) ====================
+  function getHobbyNotebooks(hobby) {
+    if (!hobby) return [];
+    return (state.notebooks || []).filter(
+      (nb) => nb.type === "hobby" && (nb.hobbyId === hobby.id || (!nb.hobbyId && nb.category === hobby.name))
+    );
+  }
+
+  function createHobbyNotebook() {
+    const hobby = getActiveHobby();
+    const nb = {
+      id: "nb_" + uid(),
+      title: "",
+      type: "hobby",
+      hobbyId: hobby.id,
+      category: hobby.name,
+      tag: "",
+      status: "em-estudo",
+      notes: "",
+      links: [],
+      images: [],
+      recordings: [],
+      aiSummary: "",
+      aiProvider: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    state.notebooks.unshift(nb);
+    activeHobbyNotebookId = nb.id;
+    scheduleSave();
+    renderHobbies();
+    renderNotebooksView();
+    renderHeaderAndDashboard();
+    const titleEl = document.getElementById("hobby-entry-title");
+    if (titleEl) titleEl.focus();
+  }
+
+  function renderHobbies() {
+    const hobby = getActiveHobby();
+    const items = (state.hobbies && state.hobbies.items) || [];
+
+    const tabsBar = document.getElementById("hobby-tabs-bar");
+    if (tabsBar) {
+      tabsBar.innerHTML = items
+        .map((h) => {
+          const isCur = h.id === hobby.id;
+          return `<div class="inline-flex items-center rounded-full border transition-colors ${
+            isCur
+              ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60"
+          }">
+            <button type="button" data-select-hobby="${h.id}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 font-label text-label-sm cursor-pointer">
+              <span class="material-symbols-outlined text-[16px]">${escapeHtml(h.icon || "palette")}</span>
+              <span>${escapeHtml(h.name)}</span>
+            </button>
+            ${
+              items.length > 1
+                ? `<button type="button" data-del-hobby="${h.id}" title="Remover hobby" class="pr-2.5 text-xs opacity-75 hover:opacity-100 cursor-pointer">×</button>`
+                : ""
+            }
+          </div>`;
+        })
+        .join("");
+
+      tabsBar.querySelectorAll("[data-select-hobby]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.hobbies.activeHobbyId = btn.dataset.selectHobby;
+          activeHobbyNotebookId = null;
+          // Auto-set transcribe default: off for singing/music, on for Tarot/others
+          const nextH = getActiveHobby();
+          const trToggle = document.getElementById("hobby-transcribe-toggle");
+          if (trToggle) {
+            const isMusic = nextH.icon === "mic" || nextH.icon === "music_note" || /canto|m[uú]sica|viol[aã]o|piano/i.test(nextH.name);
+            trToggle.checked = !isMusic;
+          }
+          scheduleSave();
+          renderHobbies();
+        });
+      });
+
+      tabsBar.querySelectorAll("[data-del-hobby]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.delHobby;
+          state.hobbies.items = state.hobbies.items.filter((x) => x.id !== id);
+          if (state.hobbies.activeHobbyId === id) {
+            state.hobbies.activeHobbyId = state.hobbies.items[0]?.id || null;
+            activeHobbyNotebookId = null;
+          }
+          scheduleSave();
+          renderHobbies();
+          showToast("Hobby removido.");
+        });
+      });
+    }
+
+    // Active hobby header
+    const iconEl = document.getElementById("hobby-active-icon");
+    const nameEl = document.getElementById("hobby-active-name");
+    const noteEl = document.getElementById("hobby-active-note");
+    const statsEl = document.getElementById("hobby-week-stats");
+    const emptyIcon = document.getElementById("hobby-empty-icon");
+    const emptyTitle = document.getElementById("hobby-empty-title");
+
+    if (iconEl) iconEl.textContent = hobby.icon || "palette";
+    if (nameEl) nameEl.textContent = hobby.name;
+    if (noteEl) noteEl.textContent = hobby.note || "Cadernos, gravações de áudio, fotos e referências deste hobby.";
+    if (statsEl) statsEl.textContent = `${hobby.sessionsThisWeek || 0} sessões · ${hobby.minutes || 0} min`;
+    if (emptyIcon) emptyIcon.textContent = hobby.icon || "palette";
+    if (emptyTitle) emptyTitle.textContent = `Comece um caderno de ${hobby.name}`;
+
+    // Initialize transcribe toggle default once
+    const trToggle = document.getElementById("hobby-transcribe-toggle");
+    if (trToggle && !trToggle.dataset.init) {
+      trToggle.dataset.init = "1";
+      const isMusic = hobby.icon === "mic" || hobby.icon === "music_note" || /canto|m[uú]sica/i.test(hobby.name);
+      trToggle.checked = !isMusic;
+    }
+
+    // Hobby notebooks list
+    const allEntries = getHobbyNotebooks(hobby);
+    const countEl = document.getElementById("hobby-entries-count");
+    if (countEl) countEl.textContent = String(allEntries.length);
+
+    if (!activeHobbyNotebookId || !allEntries.some((n) => n.id === activeHobbyNotebookId)) {
+      activeHobbyNotebookId = allEntries[0]?.id || null;
+    }
+
+    const query = (document.getElementById("hobby-entries-search")?.value || "").toLowerCase().trim();
+    const filtered = allEntries.filter((nb) => {
+      if (!query) return true;
+      return (
+        (nb.title || "").toLowerCase().includes(query) ||
+        (nb.tag || "").toLowerCase().includes(query) ||
+        (nb.notes || "").toLowerCase().includes(query)
+      );
+    });
+
+    const listEl = document.getElementById("hobby-entries-list");
+    if (listEl) {
+      listEl.innerHTML = filtered.length
+        ? filtered
+            .map((nb) => {
+              const active = nb.id === activeHobbyNotebookId;
+              return `<button type="button" data-open-hobby-nb="${nb.id}" class="w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
+                active
+                  ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose/50"
+                  : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/40"
+              }">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="font-label text-[11px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(nb.tag || hobby.name)}</span>
+                  <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${formatDateBR(nb.updatedAt)}</span>
+                </div>
+                <p class="font-title text-title-md line-clamp-1">${escapeHtml(nb.title || "Sem título")}</p>
+                <div class="flex items-center gap-3 mt-1 text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span>🖼️ ${(nb.images || []).length}</span>
+                  <span>🎙️ ${(nb.recordings || []).length}</span>
+                  <span>🔗 ${(nb.links || []).length}</span>
+                </div>
+              </button>`;
+            })
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhum caderno em ${escapeHtml(hobby.name)} ainda.</p>`;
+
+      listEl.querySelectorAll("[data-open-hobby-nb]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeHobbyNotebookId = btn.dataset.openHobbyNb;
+          renderHobbies();
+        });
+      });
+    }
+
+    renderHobbyEditor();
+  }
+
+  function renderHobbyEditor() {
+    const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+    const emptyEl = document.getElementById("hobby-empty-state");
+    const cardEl = document.getElementById("hobby-editor-card");
+    if (!emptyEl || !cardEl) return;
+
+    if (!nb) {
+      emptyEl.hidden = false;
+      cardEl.hidden = true;
+      return;
+    }
+    emptyEl.hidden = true;
+    cardEl.hidden = false;
+
+    const titleEl = document.getElementById("hobby-entry-title");
+    const tagEl = document.getElementById("hobby-entry-tag");
+    const statusEl = document.getElementById("hobby-entry-status");
+    const notesEl = document.getElementById("hobby-entry-notes");
+
+    if (titleEl && document.activeElement !== titleEl) titleEl.value = nb.title || "";
+    if (tagEl && document.activeElement !== tagEl) tagEl.value = nb.tag || "";
+    if (statusEl) statusEl.value = nb.status || "em-estudo";
+    if (notesEl && document.activeElement !== notesEl) notesEl.value = nb.notes || "";
+
+    const previewEl = document.getElementById("hobby-notes-preview");
+    if (previewEl && !previewEl.hidden) {
+      previewEl.innerHTML = renderMarkdownSimple(nb.notes || "");
+    }
+
+    // AI panel
+    const aiPanel = document.getElementById("hobby-ai-panel");
+    const aiOutput = document.getElementById("hobby-ai-output");
+    if (aiPanel && aiOutput) {
+      if (nb.aiSummary) {
+        aiPanel.hidden = false;
+        aiOutput.innerHTML = renderMarkdownSimple(nb.aiSummary);
+      } else {
+        aiPanel.hidden = true;
+      }
+    }
+
+    // Photos gallery
+    const imgsEl = document.getElementById("hobby-images-list");
+    if (imgsEl) {
+      imgsEl.innerHTML = (nb.images || []).length
+        ? (nb.images || [])
+            .map(
+              (img) => `
+          <div class="group relative rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container">
+            <a href="${escapeHtml(img.url)}" target="_blank" rel="noopener" title="Abrir foto em tamanho real">
+              <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.name || "Foto")}" class="w-full h-36 object-cover">
+            </a>
+            <button type="button" data-del-hobby-img="${img.id}" title="Remover foto" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-dark-background/75 text-white flex items-center justify-center opacity-90 hover:opacity-100 cursor-pointer">
+              <span class="material-symbols-outlined text-[15px]">close</span>
+            </button>
+          </div>`
+            )
+            .join("")
+        : `<p class="col-span-full font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma foto anexada ainda. Clique em "Adicionar foto" para guardar tiragens de tarot, partituras ou registros.</p>`;
+
+      imgsEl.querySelectorAll("[data-del-hobby-img]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          nb.images = (nb.images || []).filter((x) => x.id !== btn.dataset.delHobbyImg);
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderHobbies();
+        });
+      });
+    }
+
+    // Links
+    const linksEl = document.getElementById("hobby-links-list");
+    if (linksEl) {
+      linksEl.innerHTML = (nb.links || []).length
+        ? (nb.links || [])
+            .map(
+              (l) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="text-body-md text-light-primary dark:text-soft-neon-pink hover:underline truncate">${escapeHtml(l.title || l.url)}</a>
+            <button type="button" data-del-hobby-link="${l.id}" class="text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+              <span class="material-symbols-outlined text-[18px]">close</span>
+            </button>
+          </div>`
+            )
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum link salvo ainda (ex.: vocalizes no YouTube, playlists ou guias).</p>`;
+
+      linksEl.querySelectorAll("[data-del-hobby-link]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          nb.links = (nb.links || []).filter((x) => x.id !== btn.dataset.delHobbyLink);
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderHobbies();
+        });
+      });
+    }
+
+    // Audio recordings
+    const recs = nb.recordings || [];
+    const recsCount = document.getElementById("hobby-recordings-count");
+    if (recsCount) recsCount.textContent = `${recs.length} ${recs.length === 1 ? "gravação" : "gravações"}`;
+
+    const recsEl = document.getElementById("hobby-recordings-list");
+    if (recsEl) {
+      recsEl.innerHTML = recs.length
+        ? recs
+            .map(
+              (r) => `
+          <div class="p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">🎙️ ${escapeHtml(r.createdAt)} · ${escapeHtml(r.durationLabel || "")}</span>
+              <div class="flex items-center gap-2">
+                ${r.transcript ? `<button type="button" data-enhance-hobby-rec="${r.id}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Organizar com IA</button>` : ""}
+                <button type="button" data-del-hobby-rec="${r.id}" class="text-light-on-surface-variant hover:text-error cursor-pointer" title="Apagar gravação">
+                  <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
+            </div>
+            ${r.audioUrl ? `<audio controls src="${escapeHtml(r.audioUrl)}" class="w-full h-9"></audio>` : ""}
+            ${r.transcript ? `<p class="font-body text-body-md leading-relaxed">${escapeHtml(r.transcript)}</p>` : ""}
+          </div>`
+            )
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique em "Gravar áudio" acima para registrar um treino de canto, ideia musical ou leitura de tarot falada.</p>`;
+
+      recsEl.querySelectorAll("[data-enhance-hobby-rec]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const rec = (nb.recordings || []).find((x) => x.id === btn.dataset.enhanceHobbyRec);
+          if (rec && rec.transcript) enhanceNotebookWithAI(nb, rec.transcript);
+        });
+      });
+
+      recsEl.querySelectorAll("[data-del-hobby-rec]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          nb.recordings = (nb.recordings || []).filter((x) => x.id !== btn.dataset.delHobbyRec);
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderHobbies();
+        });
+      });
+    }
   }
 
   // ==================== IDIOMAS (MULTI-IDIOMA + FLASHCARDS) ====================
@@ -4891,6 +5322,199 @@
       });
     }
 
+    // Hobbies events
+    const toggleAddHobbyBtn = document.getElementById("toggle-add-hobby-btn");
+    const addHobbyForm = document.getElementById("add-hobby-form");
+    if (toggleAddHobbyBtn && addHobbyForm) {
+      toggleAddHobbyBtn.addEventListener("click", () => {
+        addHobbyForm.hidden = !addHobbyForm.hidden;
+        if (!addHobbyForm.hidden) document.getElementById("new-hobby-name")?.focus();
+      });
+      addHobbyForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = (document.getElementById("new-hobby-name")?.value || "").trim();
+        const icon = document.getElementById("new-hobby-icon")?.value || "palette";
+        const note = (document.getElementById("new-hobby-note")?.value || "").trim();
+        if (!name) return;
+        const newId = "hobby_" + uid();
+        state.hobbies.items.push({
+          id: newId,
+          name,
+          icon,
+          note: note || `Cadernos, áudios e registros de ${name}`,
+          sessionsThisWeek: 0,
+          minutes: 0
+        });
+        state.hobbies.activeHobbyId = newId;
+        activeHobbyNotebookId = null;
+        document.getElementById("new-hobby-name").value = "";
+        document.getElementById("new-hobby-note").value = "";
+        addHobbyForm.hidden = true;
+        scheduleSave();
+        renderHobbies();
+        populateCategoryDatalist();
+        showToast(`Hobby "${name}" adicionado!`);
+      });
+    }
+
+    const hobbyLogBtn = document.getElementById("hobby-log-practice-btn");
+    if (hobbyLogBtn) {
+      hobbyLogBtn.addEventListener("click", () => {
+        const hobby = getActiveHobby();
+        hobby.sessionsThisWeek = (hobby.sessionsThisWeek || 0) + 1;
+        hobby.minutes = (hobby.minutes || 0) + 15;
+        addXP(25, 15);
+        scheduleSave();
+        renderHobbies();
+        completeHabitAuto("hobby", `${hobby.name} (+15 min)`);
+        showToast(`+15 min registrados em ${hobby.name}!`);
+      });
+    }
+
+    const hobbyNewBtn = document.getElementById("hobby-new-entry-btn");
+    const hobbyEmptyNewBtn = document.getElementById("hobby-empty-new-btn");
+    if (hobbyNewBtn) hobbyNewBtn.addEventListener("click", createHobbyNotebook);
+    if (hobbyEmptyNewBtn) hobbyEmptyNewBtn.addEventListener("click", createHobbyNotebook);
+
+    const hobbySearch = document.getElementById("hobby-entries-search");
+    if (hobbySearch) hobbySearch.addEventListener("input", renderHobbies);
+
+    const bindHobbyField = (id, field) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
+        const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+        if (!nb) return;
+        nb[field] = el.value;
+        nb.updatedAt = new Date().toISOString();
+        scheduleSave();
+        if (field === "title" || field === "tag") renderHobbies();
+        if (field === "notes" && nb.notes.trim().length >= 15) {
+          completeHabitAuto("hobby", `${getActiveHobby().name}: notas em "${nb.title || "caderno"}"`);
+        }
+      });
+    };
+    bindHobbyField("hobby-entry-title", "title");
+    bindHobbyField("hobby-entry-tag", "tag");
+    bindHobbyField("hobby-entry-notes", "notes");
+
+    const hobbyStatusSel = document.getElementById("hobby-entry-status");
+    if (hobbyStatusSel) {
+      hobbyStatusSel.addEventListener("change", () => {
+        const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+        if (!nb) return;
+        nb.status = hobbyStatusSel.value;
+        nb.updatedAt = new Date().toISOString();
+        scheduleSave();
+        renderNotebooksView();
+      });
+    }
+
+    const hobbyDelEntryBtn = document.getElementById("hobby-entry-delete-btn");
+    if (hobbyDelEntryBtn) {
+      hobbyDelEntryBtn.addEventListener("click", () => {
+        if (!activeHobbyNotebookId) return;
+        state.notebooks = state.notebooks.filter((n) => n.id !== activeHobbyNotebookId);
+        activeHobbyNotebookId = null;
+        scheduleSave();
+        renderHobbies();
+        renderNotebooksView();
+        renderHeaderAndDashboard();
+        showToast("Caderno de hobby removido.");
+      });
+    }
+
+    const hobbyPreviewToggle = document.getElementById("hobby-preview-toggle");
+    if (hobbyPreviewToggle) {
+      hobbyPreviewToggle.addEventListener("click", () => {
+        const ta = document.getElementById("hobby-entry-notes");
+        const pv = document.getElementById("hobby-notes-preview");
+        if (!ta || !pv) return;
+        const showPreview = pv.hidden;
+        pv.hidden = !showPreview;
+        ta.hidden = showPreview;
+        hobbyPreviewToggle.textContent = showPreview ? "Editar texto" : "Visualizar formatado";
+        if (showPreview) pv.innerHTML = renderMarkdownSimple(ta.value || "");
+      });
+    }
+
+    const hobbyRecBtn = document.getElementById("hobby-record-btn");
+    if (hobbyRecBtn) hobbyRecBtn.addEventListener("click", () => toggleVoiceRecording("hobby"));
+
+    const hobbyEnhanceBtn = document.getElementById("hobby-enhance-ai-btn");
+    if (hobbyEnhanceBtn) {
+      hobbyEnhanceBtn.addEventListener("click", () => {
+        const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+        if (nb) enhanceNotebookWithAI(nb);
+      });
+    }
+
+    const hobbyAiCopyBtn = document.getElementById("hobby-ai-copy-btn");
+    if (hobbyAiCopyBtn) {
+      hobbyAiCopyBtn.addEventListener("click", () => {
+        const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+        if (nb && nb.aiSummary) {
+          nb.notes = (nb.notes ? nb.notes.trim() + "\n\n---\n\n" : "") + nb.aiSummary;
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderHobbyEditor();
+          showToast("Síntese copiada para suas anotações!");
+        }
+      });
+    }
+
+    const hobbyImgInput = document.getElementById("hobby-image-file-input");
+    if (hobbyImgInput) {
+      hobbyImgInput.addEventListener("change", async () => {
+        const file = hobbyImgInput.files?.[0];
+        const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+        if (!file || !nb) return;
+        const lbl = document.getElementById("hobby-image-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          const uploaded = await uploadMediaImage(file, "hobbies");
+          nb.images = nb.images || [];
+          nb.images.unshift({
+            id: uid(),
+            name: file.name,
+            url: uploaded.url,
+            storagePath: uploaded.storagePath,
+            bucket: uploaded.bucket,
+            createdAt: new Date().toISOString()
+          });
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderHobbies();
+          completeHabitAuto("hobby", `${getActiveHobby().name}: foto anexada`);
+          showToast("Foto salva no caderno!");
+        } catch {
+          showToast("Não foi possível enviar a foto.");
+        } finally {
+          if (lbl) lbl.textContent = "Adicionar foto";
+          hobbyImgInput.value = "";
+        }
+      });
+    }
+
+    const hobbyLinkForm = document.getElementById("hobby-add-link-form");
+    if (hobbyLinkForm) {
+      hobbyLinkForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nb = (state.notebooks || []).find((n) => n.id === activeHobbyNotebookId);
+        if (!nb) return;
+        const url = (document.getElementById("hobby-link-url")?.value || "").trim();
+        const title = (document.getElementById("hobby-link-title")?.value || "").trim();
+        if (!url) return;
+        nb.links = nb.links || [];
+        nb.links.unshift({ id: uid(), url, title: title || url, kind: getActiveHobby().name });
+        nb.updatedAt = new Date().toISOString();
+        document.getElementById("hobby-link-url").value = "";
+        document.getElementById("hobby-link-title").value = "";
+        scheduleSave();
+        renderHobbies();
+      });
+    }
+
     // Languages & Typing events
     const toggleAddLangBtn = document.getElementById("toggle-add-lang-btn");
     const addLangForm = document.getElementById("add-language-form");
@@ -5074,6 +5698,7 @@
     const dl = document.getElementById("all-categories-datalist");
     if (!dl) return;
     const langNames = ((state.languages && state.languages.profiles) || []).map((p) => p.name);
+    const hobbyNames = ((state.hobbies && state.hobbies.items) || []).map((h) => h.name);
     const names = [
       ...new Set([
         ...ALL_CATEGORIES.map((c) => c.name),
@@ -5081,6 +5706,7 @@
         "Inglês",
         "Francês",
         ...langNames,
+        ...hobbyNames,
         "Duolingo",
         "Fluency Academy",
         "Open English",
@@ -5102,6 +5728,7 @@
     renderBible();
     renderWorkouts();
     renderSkincare();
+    renderHobbies();
     renderLanguagesView();
     renderReading();
     renderGamesHub();
