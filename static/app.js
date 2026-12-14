@@ -4425,7 +4425,7 @@
     }
   }
 
-  // ==================== IDIOMAS (MULTI-IDIOMA + META SEMANAL + FLASHCARDS) ====================
+  // ==================== IDIOMAS (MULTI-IDIOMA + META SEMANAL + FLASHCARDS + HISTÓRICO) ====================
   function ensureLanguageTracking(lang) {
     if (!lang) return;
     if (!Array.isArray(lang.weeklyMinutes) || lang.weeklyMinutes.length !== 7) {
@@ -4433,6 +4433,9 @@
     }
     if (!lang.weeklyGoalMinutes || Number(lang.weeklyGoalMinutes) < 15) {
       lang.weeklyGoalMinutes = 120;
+    }
+    if (!Array.isArray(lang.sessionHistory)) {
+      lang.sessionHistory = [];
     }
   }
 
@@ -4443,6 +4446,159 @@
     addXP(Math.max(10, mins * 2), mins);
     renderLanguagesView();
     completeHabitAuto("idiomas", detail || `${lang.name} · +${mins} min`);
+  }
+
+  function recordLanguageSession({ mins, sourceType = "free", sourceId = "free", sourceName = "Estudo Livre", note = "" }) {
+    const lang = getActiveLanguage();
+    ensureLanguageTracking(lang);
+    const safeMins = Math.max(1, Number(mins) || 1);
+    const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+    if (sourceType === "platform") {
+      const plat = (lang.platforms || []).find((p) => p.id === sourceId);
+      if (plat) {
+        plat.sessionsThisWeek = (plat.sessionsThisWeek || 0) + 1;
+        plat.minutes = (plat.minutes || 0) + safeMins;
+        sourceName = plat.name;
+      }
+    } else if (sourceType === "flashcard") {
+      const fc = (state.languages.flashcards || []).find((f) => f.id === sourceId);
+      if (fc) {
+        fc.reviewsThisWeek = (fc.reviewsThisWeek || 0) + 1;
+        fc.minutes = (fc.minutes || 0) + safeMins;
+        sourceName = fc.name;
+        completeHabitAuto("flashcards", `Flashcards no ${fc.name} (${lang.name} · ${safeMins} min)`);
+      }
+    }
+
+    lang.sessionHistory.unshift({
+      id: "ls_" + uid(),
+      date: todayKey(),
+      time: nowTime,
+      minutes: safeMins,
+      sourceType,
+      sourceId,
+      sourceName,
+      note: String(note || "").trim()
+    });
+    lang.sessionHistory = lang.sessionHistory.slice(0, 60);
+
+    addLanguageMinutes(safeMins, `${lang.name} · ${sourceName} (${safeMins} min)`);
+    showToast(`${safeMins} min salvos em ${sourceName} (${lang.name})!`);
+  }
+
+  function deleteLanguageSession(sessionId) {
+    const lang = getActiveLanguage();
+    ensureLanguageTracking(lang);
+    const idx = lang.sessionHistory.findIndex((s) => s.id === sessionId);
+    if (idx < 0) return;
+    const item = lang.sessionHistory[idx];
+    lang.sessionHistory.splice(idx, 1);
+
+    const mins = Number(item.minutes) || 0;
+    if (item.sourceType === "platform") {
+      const plat = (lang.platforms || []).find((p) => p.id === item.sourceId);
+      if (plat) {
+        plat.sessionsThisWeek = Math.max(0, (plat.sessionsThisWeek || 0) - 1);
+        plat.minutes = Math.max(0, (plat.minutes || 0) - mins);
+      }
+    } else if (item.sourceType === "flashcard") {
+      const fc = (state.languages.flashcards || []).find((f) => f.id === item.sourceId);
+      if (fc) {
+        fc.reviewsThisWeek = Math.max(0, (fc.reviewsThisWeek || 0) - 1);
+        fc.minutes = Math.max(0, (fc.minutes || 0) - mins);
+      }
+    }
+    if (item.date === todayKey() && mins > 0) {
+      lang.weeklyMinutes[6] = Math.max(0, (lang.weeklyMinutes[6] || 0) - mins);
+    }
+    scheduleSave();
+    renderLanguagesView();
+    renderHeaderAndDashboard();
+    showToast(`Sessão de ${item.sourceName} removida.`);
+  }
+
+  let langSessionModalCallback = null;
+
+  function openLangSessionModal(defaultMins = 15, onConfirm = null) {
+    const modal = document.getElementById("lang-session-modal");
+    const titleEl = document.getElementById("lang-session-modal-title");
+    const minsInp = document.getElementById("lang-session-mins-input");
+    const noteInp = document.getElementById("lang-session-note-input");
+    const grid = document.getElementById("lang-session-sources-grid");
+    if (!modal || !grid) return;
+
+    const lang = getActiveLanguage();
+    ensureLanguageTracking(lang);
+    langSessionModalCallback = onConfirm;
+
+    if (titleEl) titleEl.textContent = `Onde você praticou ${lang.name}?`;
+    if (minsInp) minsInp.value = String(Math.max(1, Number(defaultMins) || 15));
+    if (noteInp) noteInp.value = "";
+
+    const options = [];
+    (lang.platforms || []).forEach((p) => {
+      options.push({
+        sourceType: "platform",
+        sourceId: p.id,
+        sourceName: p.name,
+        sub: p.note || "Plataforma",
+        icon: "school"
+      });
+    });
+    (state.languages.flashcards || []).forEach((fc) => {
+      options.push({
+        sourceType: "flashcard",
+        sourceId: fc.id,
+        sourceName: fc.name,
+        sub: "Flashcards · +1 revisão",
+        icon: "style"
+      });
+    });
+    options.push({
+      sourceType: "free",
+      sourceId: "speaking",
+      sourceName: "Prática Oral / Estudo Livre",
+      sub: "Conversação, vídeo, podcast ou texto",
+      icon: "record_voice_over"
+    });
+
+    grid.innerHTML = options
+      .map(
+        (opt, i) => `
+      <button type="button" data-pick-lang-src="${i}" class="flex items-start gap-2.5 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink text-left transition-colors cursor-pointer">
+        <span class="material-symbols-outlined text-[20px] text-vibrant-rose dark:text-soft-neon-pink shrink-0 mt-0.5">${escapeHtml(opt.icon)}</span>
+        <span class="min-w-0">
+          <span class="block font-label text-label-sm leading-snug">${escapeHtml(opt.sourceName)}</span>
+          <span class="block font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${escapeHtml(opt.sub)}</span>
+        </span>
+      </button>`
+      )
+      .join("");
+
+    grid.querySelectorAll("[data-pick-lang-src]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const opt = options[Number(btn.dataset.pickLangSrc)];
+        if (!opt) return;
+        const mins = Math.max(1, parseInt(minsInp?.value || "1", 10) || 1);
+        const note = (noteInp?.value || "").trim();
+        modal.hidden = true;
+        if (typeof langSessionModalCallback === "function") {
+          const cb = langSessionModalCallback;
+          langSessionModalCallback = null;
+          cb();
+        }
+        recordLanguageSession({
+          mins,
+          sourceType: opt.sourceType,
+          sourceId: opt.sourceId,
+          sourceName: opt.sourceName,
+          note
+        });
+      });
+    });
+
+    modal.hidden = false;
   }
 
   function getPromptsForLanguage(lang) {
@@ -4572,10 +4728,12 @@
       btn.addEventListener("click", () => {
         const plat = (activeLang.platforms || []).find((x) => x.id === btn.dataset.logPlatform);
         if (plat) {
-          plat.sessionsThisWeek++;
-          plat.minutes += 15;
-          addLanguageMinutes(15, `${activeLang.name} · +15 min em ${plat.name}`);
-          showToast(`+15 min registrados em ${plat.name} (${activeLang.name})!`);
+          recordLanguageSession({
+            mins: 15,
+            sourceType: "platform",
+            sourceId: plat.id,
+            sourceName: plat.name
+          });
         }
       });
     });
@@ -4619,14 +4777,57 @@
         btn.addEventListener("click", () => {
           const fc = state.languages.flashcards.find((x) => x.id === btn.dataset.logFlashcard);
           if (fc) {
-            fc.reviewsThisWeek++;
-            fc.minutes += 10;
-            addXP(20, 10);
-            renderLanguagesView();
-            showToast(`Revisão registrada em ${fc.name}!`);
-            completeHabitAuto("flashcards", `Flashcards no ${fc.name} (${activeLang.name})`);
+            recordLanguageSession({
+              mins: 10,
+              sourceType: "flashcard",
+              sourceId: fc.id,
+              sourceName: fc.name
+            });
           }
         });
+      });
+    }
+
+    // Session History for active language
+    const histHeading = document.getElementById("lang-history-heading");
+    if (histHeading) histHeading.textContent = `Histórico de Sessões · ${activeLang.name}`;
+    const histList = activeLang.sessionHistory || [];
+    const histBadge = document.getElementById("lang-history-badge");
+    if (histBadge) {
+      histBadge.textContent = `${histList.length} ${histList.length === 1 ? "sessão" : "sessões"}`;
+    }
+    const histEl = document.getElementById("lang-session-history-list");
+    if (histEl) {
+      const today = todayKey();
+      histEl.innerHTML = histList.length
+        ? histList
+            .map((s) => {
+              const dateLabel = s.date === today ? "Hoje" : (s.date || "").split("-").reverse().join("/");
+              const icon = s.sourceType === "flashcard" ? "style" : s.sourceType === "platform" ? "school" : "record_voice_over";
+              return `<div class="px-3 py-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  <span class="w-8 h-8 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[17px]">${icon}</span>
+                  </span>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-title text-title-md leading-snug">${escapeHtml(s.sourceName || "Sessão")}</span>
+                      <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${Number(s.minutes) || 0} min</span>
+                      <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(dateLabel)}${s.time ? ` · ${escapeHtml(s.time)}` : ""}</span>
+                    </div>
+                    ${s.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(s.note)}</p>` : ""}
+                  </div>
+                </div>
+                <button type="button" data-del-lang-session="${escapeHtml(s.id)}" title="Remover sessão do histórico" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhuma sessão registrada neste histórico ainda. Ao salvar o cronômetro (ou clicar em +15 min), escolha a plataforma para salvar aqui.</p>`;
+
+      histEl.querySelectorAll("[data-del-lang-session]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteLanguageSession(btn.dataset.delLangSession));
       });
     }
 
@@ -5311,9 +5512,9 @@
               : g.hasNative
               ? `<div class="flex gap-1.5">
                    <button type="button" data-open-embed="sudoku-nativo" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>
-                   <button type="button" data-open-ext="${escapeHtml(g.url)}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>
+                   <button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>
                  </div>`
-              : `<button type="button" data-open-ext="${escapeHtml(g.url)}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir janela ↗</button>`
+              : `<button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir janela ↗</button>`
           }
           <button type="button" data-toggle-done="${g.id}" data-game-xp="${g.xp}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer ${
             isDone
@@ -5331,7 +5532,28 @@
       btn.addEventListener("click", () => setGameSubtab(btn.dataset.openEmbed));
     });
     grid.querySelectorAll("[data-open-ext]").forEach((btn) => {
-      btn.addEventListener("click", () => window.open(btn.dataset.openExt, "_blank", "width=1120,height=820"));
+      btn.addEventListener("click", () => {
+        const gId = btn.dataset.extGameId;
+        const gObj = window.REBRAIN_GAMES.find((x) => x.id === gId);
+        window.open(btn.dataset.openExt, "_blank", "width=1120,height=820");
+        if (gObj && !doneToday.includes(gObj.id)) {
+          const banner = document.getElementById("games-return-banner");
+          const txt = document.getElementById("games-return-text");
+          const confirmBtn = document.getElementById("games-return-confirm-btn");
+          const dismissBtn = document.getElementById("games-return-dismiss-btn");
+          if (banner && txt && confirmBtn) {
+            txt.innerHTML = `Você abriu <strong>${escapeHtml(gObj.name)}</strong> — quando terminar a partida, confirme aqui (+${gObj.xp} XP e marca seu hábito):`;
+            banner.hidden = false;
+            confirmBtn.onclick = () => {
+              banner.hidden = true;
+              if (!(state.gamesCompletedByDate[todayKey()] || []).includes(gObj.id)) {
+                toggleGameDoneToday(gObj.id, gObj.xp);
+              }
+            };
+            if (dismissBtn) dismissBtn.onclick = () => (banner.hidden = true);
+          }
+        }
+      });
     });
     grid.querySelectorAll("[data-toggle-done]").forEach((btn) => {
       btn.addEventListener("click", () => toggleGameDoneToday(btn.dataset.toggleDone, Number(btn.dataset.gameXp)));
@@ -6373,23 +6595,40 @@
       }
     };
 
+    let focusBaseModeTitle = "Foco · Cronômetro";
+    const focusQuickPauseBtn = document.getElementById("focus-quick-pause");
+    const focusQuickPauseIcon = document.getElementById("focus-quick-pause-icon");
+    const focusQuickPauseLabel = document.getElementById("focus-quick-pause-label");
+
+    const syncFocusPauseUI = (isPaused) => {
+      if (focusQuickPauseIcon) focusQuickPauseIcon.textContent = isPaused ? "play_arrow" : "pause";
+      if (focusQuickPauseLabel) focusQuickPauseLabel.textContent = isPaused ? "Retomar" : "Pausar";
+      if (focusQuickPauseBtn) {
+        focusQuickPauseBtn.classList.toggle("bg-vibrant-rose", isPaused);
+        focusQuickPauseBtn.classList.toggle("text-white", isPaused);
+      }
+      if (focusModeEl) {
+        focusModeEl.textContent = isPaused ? `${focusBaseModeTitle} · Pausado` : focusBaseModeTitle;
+      }
+    };
+
     const openStopwatchFocus = (kind, totalSec) => {
       if (!focusOverlay) return;
       focusOverlayKind = kind;
       Object.values(flipUnits).forEach((u) => (u.prev = ""));
-      if (focusModeEl) {
-        if (kind === "reading") {
-          const curBook = ((state.reading && state.reading.books) || []).find((b) => b.status === "lendo");
-          focusModeEl.textContent = curBook ? `Leitura · ${curBook.title}` : "Leitura · Cronômetro";
-        } else if (kind === "language") {
-          const lang = getActiveLanguage();
-          focusModeEl.textContent = `Idiomas · ${lang.name}`;
-        } else if (kind === "universal") {
-          focusModeEl.textContent = "Foco · Sessão Livre";
-        } else {
-          focusModeEl.textContent = "Foco · Temas & Estudos";
-        }
+      if (kind === "reading") {
+        const curBook = ((state.reading && state.reading.books) || []).find((b) => b.status === "lendo");
+        focusBaseModeTitle = curBook ? `Leitura · ${curBook.title}` : "Leitura · Cronômetro";
+      } else if (kind === "language") {
+        const lang = getActiveLanguage();
+        focusBaseModeTitle = `Idiomas · ${lang.name}`;
+      } else if (kind === "universal") {
+        focusBaseModeTitle = "Foco · Sessão Livre";
+      } else {
+        focusBaseModeTitle = "Foco · Temas & Estudos";
       }
+      if (focusModeEl) focusModeEl.textContent = focusBaseModeTitle;
+      syncFocusPauseUI(false);
       syncFocusControlsUI();
       if (focusQuickYtForm) focusQuickYtForm.hidden = true;
       updateFocusFlipClock(totalSec, false);
@@ -6681,28 +6920,40 @@
     const langSwSave = document.getElementById("lang-sw-save");
     if (langSwSave) {
       langSwSave.addEventListener("click", () => {
-        if (langSwSec === 0) return;
+        if (langSwSec === 0) {
+          openLangSessionModal(15);
+          return;
+        }
         const mins = Math.max(1, Math.round(langSwSec / 60));
-        clearInterval(langSwInt);
-        langSwInt = null;
-        langSwSec = 0;
+        if (langSwInt) pauseLangSw();
         closeStopwatchFocusOnly();
-        syncLangSwUI();
-        const lang = getActiveLanguage();
-        addLanguageMinutes(mins, `${lang.name} · sessão de ${mins} min`);
-        showToast(`${mins} min registrados em ${lang.name}!`);
+        openLangSessionModal(mins, () => {
+          clearInterval(langSwInt);
+          langSwInt = null;
+          langSwSec = 0;
+          syncLangSwUI();
+        });
       });
     }
     const langSwReset = document.getElementById("lang-sw-reset");
     if (langSwReset) langSwReset.addEventListener("click", () => resetLangSw(false));
 
+    const langHistoryAddBtn = document.getElementById("lang-history-add-btn");
+    if (langHistoryAddBtn) {
+      langHistoryAddBtn.addEventListener("click", () => openLangSessionModal(15));
+    }
+    const closeLangSessionModalBtn = document.getElementById("close-lang-session-modal-btn");
+    const langSessionModalEl = document.getElementById("lang-session-modal");
+    if (closeLangSessionModalBtn && langSessionModalEl) {
+      closeLangSessionModalBtn.addEventListener("click", () => {
+        langSessionModalEl.hidden = true;
+        langSessionModalCallback = null;
+      });
+    }
+
     const langAdd15 = document.getElementById("lang-view-add15");
     if (langAdd15) {
-      langAdd15.addEventListener("click", () => {
-        const lang = getActiveLanguage();
-        addLanguageMinutes(15, `${lang.name} · +15 min`);
-        showToast(`+15 min registrados em ${lang.name}!`);
-      });
+      langAdd15.addEventListener("click", () => openLangSessionModal(15));
     }
     const langGoalInput = document.getElementById("lang-goal-input");
     if (langGoalInput) {
@@ -6798,9 +7049,7 @@
           completeHabitAuto("temas", `Sessão de foco (${mins} min)`);
           showToast(`${mins} min salvos em Temas & Estudos!`);
         } else if (dest === "idiomas") {
-          const lang = getActiveLanguage();
-          addLanguageMinutes(mins, `${lang.name} · foco (${mins} min)`);
-          showToast(`${mins} min salvos em ${lang.name}!`);
+          openLangSessionModal(mins);
         } else if (dest === "leitura") {
           addReadingMinutes(mins);
           showToast(`${mins} min salvos em Leitura de Livros!`);
@@ -6837,7 +7086,7 @@
       });
     });
 
-    // Clicking/tapping anywhere on the fullscreen focus overlay pauses (never resets!) and closes it
+    // Clicking/tapping anywhere outside the controls pill pauses (never resets!) and closes fullscreen
     const pauseActiveAndExitFocus = () => {
       if (!focusOverlay || focusOverlay.hidden) return;
       if (focusOverlayKind === "study") pauseStudySw();
@@ -6847,6 +7096,75 @@
       closeStopwatchFocusOnly();
       showToast("Cronômetro pausado. Toque em Retomar para continuar.");
     };
+
+    // Pause / Resume right inside fullscreen WITHOUT exiting the focus screen
+    const togglePauseInFocus = () => {
+      if (!focusOverlay || focusOverlay.hidden || !focusOverlayKind) return;
+      if (focusOverlayKind === "study") {
+        if (swInt) {
+          pauseStudySw();
+          syncFocusPauseUI(true);
+        } else {
+          swInt = setInterval(() => {
+            swSec++;
+            const d = document.getElementById("stopwatch-display");
+            if (d) d.textContent = fmtSw(swSec);
+            if (focusOverlayKind === "study") updateFocusFlipClock(swSec, true);
+          }, 1000);
+          const ico = document.getElementById("stopwatch-toggle-icon");
+          const lbl = document.getElementById("stopwatch-toggle-label");
+          if (ico) ico.textContent = "pause";
+          if (lbl) lbl.textContent = "Pausar";
+          syncFocusPauseUI(false);
+        }
+      } else if (focusOverlayKind === "reading") {
+        if (readSwInt) {
+          pauseReadSw();
+          syncFocusPauseUI(true);
+        } else {
+          readSwInt = setInterval(() => {
+            readSwSec++;
+            syncReadSwUI();
+            if (focusOverlayKind === "reading") updateFocusFlipClock(readSwSec, true);
+          }, 1000);
+          syncReadSwUI();
+          syncFocusPauseUI(false);
+        }
+      } else if (focusOverlayKind === "language") {
+        if (langSwInt) {
+          pauseLangSw();
+          syncFocusPauseUI(true);
+        } else {
+          langSwInt = setInterval(() => {
+            langSwSec++;
+            syncLangSwUI();
+            if (focusOverlayKind === "language") updateFocusFlipClock(langSwSec, true);
+          }, 1000);
+          syncLangSwUI();
+          syncFocusPauseUI(false);
+        }
+      } else if (focusOverlayKind === "universal") {
+        if (uniSwInt) {
+          pauseUniSw();
+          syncFocusPauseUI(true);
+        } else {
+          uniSwInt = setInterval(() => {
+            uniSwSec++;
+            syncUniSwUI();
+            if (focusOverlayKind === "universal") updateFocusFlipClock(uniSwSec, true);
+          }, 1000);
+          syncUniSwUI();
+          syncFocusPauseUI(false);
+        }
+      }
+    };
+
+    if (focusQuickPauseBtn) {
+      focusQuickPauseBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        togglePauseInFocus();
+      });
+    }
 
     const focusQuickReset = document.getElementById("focus-quick-reset");
     if (focusQuickReset) {
@@ -6868,9 +7186,12 @@
           if (e.key === "Escape") pauseActiveAndExitFocus();
           return;
         }
-        if (e.key === "Escape" || e.key === " ") {
+        if (e.key === "Escape") {
           e.preventDefault();
           pauseActiveAndExitFocus();
+        } else if (e.key === " ") {
+          e.preventDefault();
+          togglePauseInFocus();
         }
       });
     }

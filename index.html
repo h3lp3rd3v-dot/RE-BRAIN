@@ -1366,6 +1366,24 @@
               <div id="flashcards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
             </article>
 
+            <!-- Histórico de Sessões de Estudo no Idioma -->
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 id="lang-history-heading" class="font-headline text-headline-md">Histórico de Sessões</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Salve quantas sessões quiser por dia — cada salvamento soma na plataforma escolhida e libera o cronômetro para a próxima.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="lang-history-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">0 sessões</span>
+                  <button id="lang-history-add-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">add</span>
+                    <span>Registrar sessão</span>
+                  </button>
+                </div>
+              </div>
+              <div id="lang-session-history-list" class="flex flex-col gap-2 max-h-[340px] overflow-y-auto pr-1"></div>
+            </article>
+
             <!-- Skills + Speaking Prompt Practice -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
               <!-- Skill sliders -->
@@ -1633,6 +1651,21 @@
             <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
               <strong>Murdoku</strong> roda embutido direto aqui dentro. Os demais sites bloqueiam iframe por segurança do navegador, então abrem em janela limpa ao lado — marque cada um como concluído ao terminar para acompanhar sua constância cognitiva.
             </p>
+            <div id="games-return-banner" hidden class="p-3.5 rounded-lg bg-light-primary-container/70 dark:bg-dark-primary-container/70 border border-vibrant-rose/40 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">sports_esports</span>
+                <p id="games-return-text" class="font-body text-body-md text-light-on-primary-container dark:text-dark-on-primary-container"></p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="games-return-confirm-btn" type="button" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">check_circle</span>
+                  <span>Marcar como concluído</span>
+                </button>
+                <button id="games-return-dismiss-btn" type="button" title="Fechar aviso" class="p-1 rounded-md text-light-on-primary-container dark:text-dark-on-primary-container hover:opacity-75 cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+              </div>
+            </div>
             <div id="games-hub-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md"></div>
           </div>
 
@@ -2604,6 +2637,33 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: SALVAR SESSÃO DE IDIOMA (ESCOLHER PLATAFORMA / FLASHCARD)       -->
+  <!-- ====================================================================== -->
+  <div id="lang-session-modal" role="dialog" aria-modal="true" aria-label="Registrar sessão de idioma" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 id="lang-session-modal-title" class="font-headline text-headline-md">Onde você praticou?</h2>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Escolha a plataforma ou atividade — ela será somada no card, na meta semanal e no histórico.</p>
+        </div>
+        <button id="close-lang-session-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <label class="flex items-center justify-between gap-3 p-3 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="font-label text-label-lg">Duração da sessão (min)</span>
+          <input id="lang-session-mins-input" type="number" min="1" max="600" value="15" class="w-24 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-headline-md text-center px-2 py-1">
+        </label>
+        <input id="lang-session-note-input" type="text" placeholder="Nota opcional (ex.: Aula 12, Speaking, Phrasal Verbs...)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+      </div>
+
+      <div id="lang-session-sources-grid" class="grid grid-cols-2 gap-2"></div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL: AJUSTAR / LIMPAR MINUTOS (ESPECÍFICO, HOJE OU SEMANA)           -->
   <!-- ====================================================================== -->
   <div id="adjust-time-modal" role="dialog" aria-modal="true" aria-label="Ajustar ou limpar minutos registrados" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2701,6 +2761,10 @@
         </select>
         <input id="focus-quick-volume" type="range" min="5" max="100" value="45" aria-label="Volume do som ambiente" class="w-14 accent-vibrant-rose cursor-pointer">
         <span class="w-px h-4 bg-current opacity-20"></span>
+        <button id="focus-quick-pause" type="button" title="Pausar ou retomar sem sair da tela" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer transition-colors">
+          <span id="focus-quick-pause-icon" class="material-symbols-outlined text-[14px]">pause</span>
+          <span id="focus-quick-pause-label">Pausar</span>
+        </button>
         <button id="focus-quick-reset" type="button" title="Reiniciar cronômetro (00:00:00)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer">
           <span class="material-symbols-outlined text-[14px]">restart_alt</span>
           <span>Reiniciar</span>
@@ -2724,6 +2788,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=19"></script>
+  <script src="/static/app.js?v=20"></script>
 </body>
 </html>
