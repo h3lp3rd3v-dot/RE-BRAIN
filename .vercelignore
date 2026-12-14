@@ -1,0 +1,13 @@
+# Ignora arquivos do modo local Python (faster-whisper) no deploy da Vercel
+server.py
+requirements.txt
+requirements-local.txt
+iniciar_rebrain.bat
+vis_o_geral.html
+data/
+supabase/
+DEPLOY_VERCEL_SUPABASE.md
+.env
+.env.*
+__pycache__/
+*.pyc

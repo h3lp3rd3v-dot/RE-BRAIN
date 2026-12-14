@@ -17,7 +17,7 @@ Aplicação local-first e calma para treino cognitivo, aprofundamento em temas v
 ## Como executar localmente
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 python server.py
 ```
 
