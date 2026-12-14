@@ -12,6 +12,7 @@ create table if not exists public.rebrain_states (
 
 -- Ativa proteção por usuário (RLS): apenas a própria conta logada acessa seus dados
 alter table public.rebrain_states enable row level security;
+grant select, insert, update, delete on public.rebrain_states to authenticated;
 
 drop policy if exists "rebrain_select_own" on public.rebrain_states;
 create policy "rebrain_select_own"
@@ -38,6 +39,13 @@ create policy "rebrain_delete_own"
   for delete
   using (auth.uid() = user_id);
 
+-- Atualiza o cache da API REST do Supabase imediatamente
+notify pgrst, 'reload schema';
+
+-- ============================================================================
+-- PARTE 2 (OPCIONAL VIA SQL — se der erro de permissão em storage.objects,
+-- crie os buckets privados 'rebrain-audio' e 'rebrain-media' pela aba Storage)
+-- ============================================================================
 -- 2. Bucket privado de Storage para gravações de voz (cada usuário só acessa a própria pasta)
 insert into storage.buckets (id, name, public)
 values ('rebrain-audio', 'rebrain-audio', false)
