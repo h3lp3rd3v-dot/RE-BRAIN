@@ -385,6 +385,31 @@
             </article>
           </section>
 
+          <!-- Cronômetro de Foco Universal (ao salvar, escolha para qual atividade direcionar!) -->
+          <section aria-label="Cronômetro de foco rápido">
+            <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined">timer</span>
+                </span>
+                <div>
+                  <span class="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cronômetro de Foco · ao salvar, escolha a atividade</span>
+                  <span id="uni-sw-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="uni-sw-toggle" type="button" class="inline-flex items-center gap-1 px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span id="uni-sw-toggle-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
+                  <span id="uni-sw-toggle-label">Iniciar Foco</span>
+                </button>
+                <button id="uni-sw-save" type="button" class="px-3.5 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                <button id="uni-sw-reset" type="button" title="Reiniciar cronômetro" class="p-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                </button>
+              </div>
+            </article>
+          </section>
+
           <!-- Evolução Cognitiva Semanal + Atalhos Calmos -->
           <section>
             <article class="p-gutter-lg lg:p-gutter-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-gutter-lg">
@@ -1135,6 +1160,67 @@
                 <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-1.5 hover:opacity-90 cursor-pointer">Criar</button>
               </form>
             </article>
+
+            <!-- Meta Semanal de Idiomas + Cronômetro + Consistência 7 dias -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-stretch">
+              <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 id="lang-goal-heading" class="font-headline text-headline-md">Meta Semanal de Idiomas</h2>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe seu tempo de estudo no idioma selecionado.</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta:</span>
+                    <input id="lang-goal-input" type="number" min="15" max="2000" step="15" value="120" class="w-20 rounded-full border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm px-2.5 py-1 text-center">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">min</span>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <p id="lang-view-week-mins" class="font-display text-display-md-mobile tabular-nums">0 min</p>
+                    <span id="lang-view-goal-pct" class="font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0% da meta</span>
+                  </div>
+                  <div class="w-full h-2.5 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+                    <div id="lang-view-bar" class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width: 0%;"></div>
+                  </div>
+                </div>
+
+                <!-- Cronômetro de Idiomas -->
+                <div class="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">timer</span>
+                    <div>
+                      <span id="lang-sw-title" class="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cronômetro de idioma</span>
+                      <span id="lang-sw-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button id="lang-sw-toggle" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                      <span id="lang-sw-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
+                      <span id="lang-sw-label">Iniciar</span>
+                    </button>
+                    <button id="lang-sw-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                    <button id="lang-sw-reset" type="button" title="Reiniciar cronômetro" class="p-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                      <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                    </button>
+                    <button id="lang-view-add15" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15m</button>
+                    <button id="lang-view-adjust-time" type="button" title="Ajustar ou remover minutos" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error hover:border-error/50 font-label text-label-sm cursor-pointer">
+                      <span class="material-symbols-outlined text-[15px]">tune</span>
+                      <span>Ajustar</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+
+              <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <header>
+                  <h2 class="font-headline text-headline-md">Consistência nos últimos 7 dias</h2>
+                  <p id="lang-view-week-sub" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Minutos praticados por dia neste idioma.</p>
+                </header>
+                <div id="lang-view-bars" class="grid grid-cols-7 gap-2 items-end h-36 pt-2"></div>
+              </article>
+            </div>
 
             <!-- Active Language Platforms -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md" id="language-platforms-grid"></div>
@@ -2339,6 +2425,92 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: DIRECIONAR TEMPO DO CRONÔMETRO UNIVERSAL                        -->
+  <!-- ====================================================================== -->
+  <div id="save-timer-dest-modal" role="dialog" aria-modal="true" aria-label="Escolher atividade do cronômetro" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="font-headline text-headline-md">Para qual atividade foi esse tempo?</h2>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">O tempo será somado na meta e marcará o hábito automaticamente.</p>
+        </div>
+        <button id="close-dest-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <label class="flex items-center justify-between gap-3 p-3 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+        <span class="font-label text-label-lg">Tempo a registrar (min)</span>
+        <input id="dest-minutes-input" type="number" min="1" max="600" value="15" class="w-24 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-headline-md text-center px-2 py-1">
+      </label>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" data-save-dest="temas" class="flex items-center gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-left cursor-pointer">
+          <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">record_voice_over</span>
+          <span class="font-label text-label-sm">Temas &amp; Estudos</span>
+        </button>
+        <button type="button" data-save-dest="idiomas" class="flex items-center gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-left cursor-pointer">
+          <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">translate</span>
+          <span id="dest-lang-label" class="font-label text-label-sm">Idiomas</span>
+        </button>
+        <button type="button" data-save-dest="leitura" class="flex items-center gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-left cursor-pointer">
+          <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">auto_stories</span>
+          <span class="font-label text-label-sm">Leitura de Livros</span>
+        </button>
+        <button type="button" data-save-dest="hobbies" class="flex items-center gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-left cursor-pointer">
+          <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">palette</span>
+          <span id="dest-hobby-label" class="font-label text-label-sm">Hobbies</span>
+        </button>
+        <button type="button" data-save-dest="digitacao" class="flex items-center gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-left cursor-pointer">
+          <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">keyboard</span>
+          <span class="font-label text-label-sm">Digitação</span>
+        </button>
+        <button type="button" data-save-dest="exercicios" class="flex items-center gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-left cursor-pointer">
+          <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">fitness_center</span>
+          <span class="font-label text-label-sm">Exercícios</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: AJUSTAR / LIMPAR MINUTOS (ESPECÍFICO, HOJE OU SEMANA)           -->
+  <!-- ====================================================================== -->
+  <div id="adjust-time-modal" role="dialog" aria-modal="true" aria-label="Ajustar ou limpar minutos registrados" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 id="adjust-time-title" class="font-headline text-headline-md">Ajustar Tempo Registrado</h2>
+          <p id="adjust-time-summary" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Hoje: 0 min · Semana: 0 min</p>
+        </div>
+        <button id="close-adjust-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- 1. Remover quantidade exata -->
+      <form id="adjust-remove-form" class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+        <span class="font-label text-label-sm">Remover quantidade específica (ex.: desfazer um +15m)</span>
+        <div class="flex items-center gap-2">
+          <input id="adjust-remove-mins" type="number" min="1" max="2000" value="15" class="w-24 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-3 py-1.5 text-center">
+          <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">min</span>
+          <button type="submit" class="ml-auto px-3.5 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Remover</button>
+        </div>
+      </form>
+
+      <!-- 2. Limpar apenas hoje vs semana inteira -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button id="adjust-clear-today-btn" type="button" class="px-3.5 py-2.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+          Limpar apenas Hoje
+        </button>
+        <button id="adjust-clear-week-btn" type="button" class="px-3.5 py-2.5 rounded-md border border-error/40 text-error hover:bg-error/10 font-label text-label-sm cursor-pointer">
+          Zerar semana inteira
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- OVERLAY: CRONÔMETRO EM TELA CHEIA (MODO FOCO + FLIP CLOCK + SONS)      -->
   <!-- ====================================================================== -->
   <div id="stopwatch-focus-overlay" role="dialog" aria-modal="true" aria-label="Modo foco do cronômetro" hidden class="focus-overlay-bg fixed inset-0 z-[70] flex flex-col items-center justify-between px-4 py-5 sm:py-7 gap-3 cursor-pointer select-none overflow-hidden">
@@ -2422,6 +2594,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=15"></script>
+  <script src="/static/app.js?v=16"></script>
 </body>
 </html>
