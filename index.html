@@ -534,6 +534,9 @@
                     <span id="stopwatch-toggle-label">Iniciar</span>
                   </button>
                   <button id="stopwatch-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                  <button id="stopwatch-reset" type="button" title="Reiniciar cronômetro" class="p-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                  </button>
                 </div>
               </div>
 
@@ -587,6 +590,9 @@
                     <span id="read-sw-toggle-label">Iniciar</span>
                   </button>
                   <button id="read-sw-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                  <button id="read-sw-reset" type="button" title="Reiniciar cronômetro de leitura" class="p-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                  </button>
                 </div>
               </div>
 
@@ -1308,6 +1314,9 @@
                     <span id="read-view-sw-label">Iniciar</span>
                   </button>
                   <button id="read-view-sw-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                  <button id="read-view-sw-reset" type="button" title="Reiniciar cronômetro de leitura" class="p-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+                  </button>
                   <button id="read-view-add15" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15m</button>
                 </div>
               </div>
@@ -1915,27 +1924,19 @@
             <div id="settings-color-swatches" class="flex flex-wrap gap-3"></div>
           </article>
 
-          <!-- Modo Foco do Cronômetro (Fundo, Vídeo YouTube & Sons Ambientes) -->
+          <!-- Modo Foco do Cronômetro (Fundo, Biblioteca de Vídeos YouTube & Sons Ambientes) -->
           <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
             <div>
-              <h2 class="font-headline text-headline-md">Modo Foco do Cronômetro (Fundo &amp; Sons)</h2>
+              <h2 class="font-headline text-headline-md">Modo Foco do Cronômetro (Fundos &amp; Sons)</h2>
               <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Escolha o fundo do modo tela cheia (Cérebro Floral na cor do tema, vídeo do YouTube ou minimalista) e o som ambiente enquanto o cronômetro roda.
+                Escolha o fundo em tela cheia (Cérebro Floral na cor do tema, seus vídeos do YouTube salvos ou minimalista) e o som ambiente enquanto o cronômetro roda.
               </p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Fundo em tela cheia</span>
-                <select id="cfg-focus-bg" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-                  <option value="brain">🌸 Cérebro Floral (cor do tema)</option>
-                  <option value="yt-default">🎬 Vídeo Lofi / Estudo (YouTube)</option>
-                  <option value="yt-custom">🔗 Outro vídeo do YouTube</option>
-                  <option value="minimal">✨ Minimalista (apenas Flip Clock)</option>
-                </select>
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Link do YouTube personalizado</span>
-                <input id="cfg-focus-yt-url" type="url" placeholder="https://www.youtube.com/watch?v=..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                <span class="font-label text-label-sm">Fundo ativo em tela cheia</span>
+                <select id="cfg-focus-bg" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2"></select>
               </label>
               <label class="flex flex-col gap-1">
                 <span class="font-label text-label-sm">Som ambiente no modo foco</span>
@@ -1952,6 +1953,20 @@
                 <span class="font-label text-label-sm">Volume do som (<span id="cfg-focus-vol-label">45%</span>)</span>
                 <input id="cfg-focus-volume" type="range" min="5" max="100" value="45" class="accent-vibrant-rose mt-2">
               </label>
+            </div>
+
+            <!-- Biblioteca de Vídeos de Fundo do YouTube -->
+            <div class="flex flex-col gap-3 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-title text-title-md">Meus Vídeos de Fundo (YouTube)</h3>
+                <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Adicione quantos links quiser para alternar no modo foco</span>
+              </div>
+              <form id="cfg-add-focus-video-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="cfg-new-video-name" type="text" placeholder="Nome (ex.: Lofi Chuva, Biblioteca, Café em Paris...)" class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                <input id="cfg-new-video-url" type="url" required placeholder="https://www.youtube.com/watch?v=..." class="sm:col-span-6 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">+ Adicionar</button>
+              </form>
+              <div id="cfg-focus-videos-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
             </div>
           </article>
 
@@ -2340,15 +2355,14 @@
       </div>
     </div>
 
-    <!-- Bottom: Subtle Current Time + Discreet Background/Sound Bar + Tap to Pause Hint -->
-    <div class="relative z-10 flex flex-col items-center gap-3 text-center w-full max-w-xl">
-      <div id="focus-controls-bar" class="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-black/25 dark:bg-white/10 backdrop-blur-md border border-white/15 text-[12px] cursor-default">
-        <select id="focus-quick-bg" aria-label="Fundo do modo foco" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer">
-          <option value="brain" class="text-zinc-900">🌸 Floral (tema)</option>
-          <option value="yt-default" class="text-zinc-900">🎬 Vídeo Lofi</option>
-          <option value="yt-custom" class="text-zinc-900">🔗 YouTube (link)</option>
-          <option value="minimal" class="text-zinc-900">✨ Minimalista</option>
-        </select>
+    <!-- Bottom: Subtle Current Time + Discreet Background/Sound/Reset Bar + Tap to Pause Hint -->
+    <div class="relative z-10 flex flex-col items-center gap-3 text-center w-full max-w-2xl">
+      <div id="focus-controls-bar" class="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-black/30 dark:bg-white/10 backdrop-blur-md border border-white/15 text-[12px] cursor-default">
+        <select id="focus-quick-bg" aria-label="Fundo do modo foco" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer max-w-[175px] truncate"></select>
+        <button id="focus-quick-yt-toggle" type="button" title="Adicionar novo vídeo do YouTube" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-label text-[11px] cursor-pointer">
+          <span class="material-symbols-outlined text-[14px]">add</span>
+          <span>Vídeo</span>
+        </button>
         <span class="w-px h-4 bg-current opacity-20"></span>
         <select id="focus-quick-sound" aria-label="Som ambiente" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer">
           <option value="none" class="text-zinc-900">🔇 Sem som</option>
@@ -2358,14 +2372,20 @@
           <option value="fire" class="text-zinc-900">🔥 Lareira</option>
           <option value="youtube" class="text-zinc-900">▶️ Som do vídeo</option>
         </select>
-        <input id="focus-quick-volume" type="range" min="5" max="100" value="45" aria-label="Volume do som ambiente" class="w-16 accent-vibrant-rose cursor-pointer">
-        <button id="focus-quick-yt-toggle" type="button" hidden title="Trocar link do YouTube" class="inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-label text-[11px] cursor-pointer">URL</button>
+        <input id="focus-quick-volume" type="range" min="5" max="100" value="45" aria-label="Volume do som ambiente" class="w-14 accent-vibrant-rose cursor-pointer">
+        <span class="w-px h-4 bg-current opacity-20"></span>
+        <button id="focus-quick-reset" type="button" title="Reiniciar cronômetro (00:00:00)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-label text-[11px] cursor-pointer">
+          <span class="material-symbols-outlined text-[14px]">restart_alt</span>
+          <span>Reiniciar</span>
+        </button>
       </div>
 
-      <!-- Optional inline custom YouTube URL bar (stops click propagation) -->
-      <form id="focus-quick-yt-form" hidden class="flex items-center gap-1.5 w-full max-w-md px-2.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 cursor-default">
-        <input id="focus-quick-yt-input" type="url" placeholder="Cole o link do YouTube (ex.: https://youtu.be/...)" class="flex-1 bg-transparent border-0 text-white placeholder-white/60 text-[12px] px-2 py-0.5 focus:ring-0">
-        <button type="submit" class="px-3 py-1 rounded-full bg-vibrant-rose text-white font-label text-[11px] cursor-pointer">Aplicar</button>
+      <!-- Inline add new YouTube background video bar (stops click propagation) -->
+      <form id="focus-quick-yt-form" hidden class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full max-w-lg px-3 py-1.5 rounded-xl sm:rounded-full bg-black/65 backdrop-blur-md border border-white/20 cursor-default">
+        <input id="focus-quick-yt-name" type="text" placeholder="Nome (ex.: Lofi Café)" class="w-32 sm:w-36 bg-transparent border-0 text-white placeholder-white/60 text-[12px] px-2 py-0.5 focus:ring-0">
+        <span class="hidden sm:inline w-px h-4 bg-white/20"></span>
+        <input id="focus-quick-yt-input" type="url" required placeholder="Cole o link do YouTube..." class="flex-1 min-w-[160px] bg-transparent border-0 text-white placeholder-white/60 text-[12px] px-2 py-0.5 focus:ring-0">
+        <button type="submit" class="px-3 py-1 rounded-full bg-vibrant-rose text-white font-label text-[11px] cursor-pointer shrink-0">Salvar &amp; Usar</button>
       </form>
 
       <div class="flex flex-col items-center gap-0.5">
@@ -2377,6 +2397,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=11"></script>
+  <script src="/static/app.js?v=12"></script>
 </body>
 </html>

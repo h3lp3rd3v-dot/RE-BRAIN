@@ -271,8 +271,14 @@
         ]
       },
       focusPrefs: {
-        bgMode: "brain",
-        youtubeUrl: "https://www.youtube.com/watch?v=2igRYwRW69k",
+        bgMode: "brain", // "brain" | "minimal" | "video:<id>"
+        videos: [
+          {
+            id: "yt_default",
+            name: "Lofi / Estudo",
+            url: "https://www.youtube.com/watch?v=2igRYwRW69k"
+          }
+        ],
         soundMode: "none",
         volume: 45
       },
@@ -394,6 +400,17 @@
     }
     if (!state.focusPrefs || typeof state.focusPrefs !== "object") {
       state.focusPrefs = createDefaultState().focusPrefs;
+    }
+    if (!Array.isArray(state.focusPrefs.videos) || !state.focusPrefs.videos.length) {
+      state.focusPrefs.videos = createDefaultState().focusPrefs.videos;
+      if (state.focusPrefs.youtubeUrl && !state.focusPrefs.youtubeUrl.includes("2igRYwRW69k")) {
+        state.focusPrefs.videos.push({ id: "yt_custom", name: "Meu Vídeo YouTube", url: state.focusPrefs.youtubeUrl });
+      }
+    }
+    if (state.focusPrefs.bgMode === "yt-default") state.focusPrefs.bgMode = "video:yt_default";
+    if (state.focusPrefs.bgMode === "yt-custom") {
+      const cust = state.focusPrefs.videos.find((v) => v.id === "yt_custom") || state.focusPrefs.videos[0];
+      state.focusPrefs.bgMode = `video:${cust.id}`;
     }
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
@@ -3894,6 +3911,120 @@
     }
   }
 
+  function extractFocusYouTubeId(raw) {
+    const s = (raw || "").trim();
+    if (!s) return "2igRYwRW69k";
+    if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+    try {
+      const u = new URL(s);
+      if (u.hostname.includes("youtu.be")) {
+        const id = u.pathname.replace("/", "").slice(0, 11);
+        if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+      }
+      const v = u.searchParams.get("v");
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+      const m = u.pathname.match(/\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/);
+      if (m) return m[1];
+    } catch {
+      const m = s.match(/([a-zA-Z0-9_-]{11})/);
+      if (m) return m[1];
+    }
+    return "2igRYwRW69k";
+  }
+
+  function renderFocusBgOptions() {
+    if (!state.focusPrefs || typeof state.focusPrefs !== "object") {
+      state.focusPrefs = createDefaultState().focusPrefs;
+    }
+    if (!Array.isArray(state.focusPrefs.videos) || !state.focusPrefs.videos.length) {
+      state.focusPrefs.videos = createDefaultState().focusPrefs.videos;
+    }
+    const fp = state.focusPrefs;
+    const videos = fp.videos;
+
+    const buildOptionsHtml = (optClass = "") => {
+      const cls = optClass ? ` class="${optClass}"` : "";
+      const base = [
+        `<option value="brain"${cls}>🌸 Cérebro Floral (tema)</option>`,
+        `<option value="minimal"${cls}>✨ Minimalista (Flip Clock)</option>`
+      ];
+      const vids = videos.map(
+        (v) => `<option value="video:${escapeHtml(v.id)}"${cls}>🎬 ${escapeHtml(v.name || "Vídeo YouTube")}</option>`
+      );
+      return base.concat(vids).join("");
+    };
+
+    const cfgBg = document.getElementById("cfg-focus-bg");
+    const quickBg = document.getElementById("focus-quick-bg");
+    if (cfgBg) {
+      cfgBg.innerHTML = buildOptionsHtml();
+      cfgBg.value = fp.bgMode || "brain";
+      if (!cfgBg.value) cfgBg.value = "brain";
+    }
+    if (quickBg) {
+      quickBg.innerHTML = buildOptionsHtml("text-zinc-900");
+      quickBg.value = fp.bgMode || "brain";
+      if (!quickBg.value) quickBg.value = "brain";
+    }
+
+    const listEl = document.getElementById("cfg-focus-videos-list");
+    if (listEl) {
+      listEl.innerHTML = videos
+        .map((v) => {
+          const ytId = extractFocusYouTubeId(v.url);
+          const thumb = `https://i.ytimg.com/vi/${ytId}/mqdefault.jpg`;
+          const isActive = fp.bgMode === `video:${v.id}`;
+          return `<div class="rounded-lg overflow-hidden border transition-colors ${
+            isActive
+              ? "border-vibrant-rose bg-light-primary-container/40 dark:bg-dark-primary-container/40"
+              : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container"
+          } flex flex-col">
+            <div class="relative aspect-video bg-black/20 overflow-hidden">
+              <img src="${thumb}" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-cover">
+              ${
+                videos.length > 1
+                  ? `<button type="button" data-del-focus-video="${v.id}" title="Remover vídeo" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center cursor-pointer hover:bg-error">
+                      <span class="material-symbols-outlined text-[14px]">close</span>
+                    </button>`
+                  : ""
+              }
+            </div>
+            <div class="p-2.5 flex items-center justify-between gap-2">
+              <p class="font-title text-label-lg truncate">${escapeHtml(v.name || "Vídeo YouTube")}</p>
+              <button type="button" data-use-focus-video="${v.id}" class="shrink-0 px-2.5 py-1 rounded-full font-label text-[11px] cursor-pointer ${
+                isActive
+                  ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                  : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose"
+              }">${isActive ? "Ativo ✓" : "Usar fundo"}</button>
+            </div>
+          </div>`;
+        })
+        .join("");
+
+      listEl.querySelectorAll("[data-use-focus-video]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.focusPrefs.bgMode = `video:${btn.dataset.useFocusVideo}`;
+          scheduleSave();
+          renderFocusBgOptions();
+          showToast("Vídeo selecionado como fundo do cronômetro!");
+        });
+      });
+
+      listEl.querySelectorAll("[data-del-focus-video]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.delFocusVideo;
+          state.focusPrefs.videos = state.focusPrefs.videos.filter((x) => x.id !== id);
+          if (state.focusPrefs.bgMode === `video:${id}`) {
+            state.focusPrefs.bgMode = "brain";
+          }
+          scheduleSave();
+          renderFocusBgOptions();
+          showToast("Vídeo removido da biblioteca.");
+        });
+      });
+    }
+  }
+
   function renderProfileGoalsForm() {
     const nameEl = document.getElementById("cfg-user-name");
     const dailyEl = document.getElementById("cfg-daily-goal");
@@ -3905,13 +4036,10 @@
     if (wkReadEl && document.activeElement !== wkReadEl) wkReadEl.value = String((state.reading && state.reading.weeklyGoalMinutes) || 150);
 
     const fp = state.focusPrefs || createDefaultState().focusPrefs;
-    const fBg = document.getElementById("cfg-focus-bg");
-    const fYt = document.getElementById("cfg-focus-yt-url");
+    renderFocusBgOptions();
     const fSnd = document.getElementById("cfg-focus-sound");
     const fVol = document.getElementById("cfg-focus-volume");
     const fVolLbl = document.getElementById("cfg-focus-vol-label");
-    if (fBg) fBg.value = fp.bgMode || "brain";
-    if (fYt && document.activeElement !== fYt) fYt.value = fp.youtubeUrl || "https://www.youtube.com/watch?v=2igRYwRW69k";
     if (fSnd) fSnd.value = fp.soundMode || "none";
     if (fVol) fVol.value = String(fp.volume ?? 45);
     if (fVolLbl) fVolLbl.textContent = `${fp.volume ?? 45}%`;
@@ -4725,14 +4853,33 @@
 
     const syncFocusControlsUI = () => {
       const fp = getFocusPrefs();
-      if (focusQuickBg) focusQuickBg.value = fp.bgMode || "brain";
+      renderFocusBgOptions();
       if (focusQuickSound) focusQuickSound.value = fp.soundMode || "none";
       if (focusQuickVol) focusQuickVol.value = String(fp.volume ?? 45);
-      if (focusQuickYtToggle) focusQuickYtToggle.hidden = fp.bgMode !== "yt-custom";
-      if (focusQuickYtInput && document.activeElement !== focusQuickYtInput) {
-        focusQuickYtInput.value = fp.youtubeUrl || `https://www.youtube.com/watch?v=${DEFAULT_FOCUS_YT_ID}`;
-      }
       renderProfileGoalsForm();
+    };
+
+    const addFocusVideo = (nameRaw, urlRaw, selectNow = true) => {
+      const url = (urlRaw || "").trim();
+      if (!url) return null;
+      const ytId = extractFocusYouTubeId(url);
+      if (!ytId) return null;
+      const fp = getFocusPrefs();
+      if (!Array.isArray(fp.videos)) fp.videos = [];
+      const cleanName = (nameRaw || "").trim() || `Vídeo ${fp.videos.length + 1}`;
+      const newVid = {
+        id: "yt_" + uid(),
+        name: cleanName,
+        url: `https://www.youtube.com/watch?v=${ytId}`
+      };
+      fp.videos.push(newVid);
+      if (selectNow) fp.bgMode = `video:${newVid.id}`;
+      scheduleSave();
+      syncFocusControlsUI();
+      if (focusOverlay && !focusOverlay.hidden) {
+        applyFocusEnvironment(true);
+      }
+      return newVid;
     };
 
     const applyFocusEnvironment = (isOpen) => {
@@ -4748,12 +4895,15 @@
         return;
       }
 
-      const isVideoBg = fp.bgMode === "yt-default" || fp.bgMode === "yt-custom";
+      const mode = fp.bgMode || "brain";
+      const isVideoBg = mode.startsWith("video:");
       if (focusOverlay) focusOverlay.classList.toggle("has-video-bg", isVideoBg);
-      if (focusBrainStage) focusBrainStage.hidden = fp.bgMode !== "brain";
+      if (focusBrainStage) focusBrainStage.hidden = mode !== "brain";
 
       if (isVideoBg && focusYtWrap && focusYtScrim) {
-        const ytId = fp.bgMode === "yt-custom" ? extractYouTubeId(fp.youtubeUrl) : DEFAULT_FOCUS_YT_ID;
+        const vidId = mode.slice(6);
+        const vidObj = (fp.videos || []).find((v) => v.id === vidId) || (fp.videos || [])[0];
+        const ytId = extractFocusYouTubeId(vidObj ? vidObj.url : DEFAULT_FOCUS_YT_ID);
         const muteParam = fp.soundMode === "youtube" ? 0 : 1;
         const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteParam}&loop=1&playlist=${ytId}&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3`;
         focusYtWrap.hidden = false;
@@ -4774,7 +4924,7 @@
       if (fp.soundMode === "youtube") {
         stopAmbientSound();
         if (!isVideoBg) {
-          showToast("Escolha um fundo de vídeo YouTube para ouvir o áudio do vídeo.");
+          showToast("Escolha um vídeo do YouTube como fundo para ouvir o áudio do vídeo.");
         }
       } else {
         startAmbientSound(fp.soundMode, fp.volume ?? 45);
@@ -4797,11 +4947,16 @@
       focusQuickYtForm.addEventListener("click", (e) => e.stopPropagation());
       focusQuickYtForm.addEventListener("submit", (e) => {
         e.preventDefault();
+        const nameInp = document.getElementById("focus-quick-yt-name");
         const url = (focusQuickYtInput?.value || "").trim();
         if (!url) return;
-        updateFocusPref({ bgMode: "yt-custom", youtubeUrl: url });
-        focusQuickYtForm.hidden = true;
-        showToast("Vídeo de fundo atualizado!");
+        const added = addFocusVideo(nameInp ? nameInp.value : "", url, true);
+        if (added) {
+          if (nameInp) nameInp.value = "";
+          if (focusQuickYtInput) focusQuickYtInput.value = "";
+          focusQuickYtForm.hidden = true;
+          showToast(`Vídeo "${added.name}" adicionado e ativado!`);
+        }
       });
     }
     if (focusQuickYtToggle && focusQuickYtForm) {
@@ -4813,9 +4968,7 @@
     }
     if (focusQuickBg) {
       focusQuickBg.addEventListener("change", () => {
-        const mode = focusQuickBg.value;
-        updateFocusPref({ bgMode: mode });
-        if (focusQuickYtForm) focusQuickYtForm.hidden = mode !== "yt-custom";
+        updateFocusPref({ bgMode: focusQuickBg.value });
       });
     }
     if (focusQuickSound) {
@@ -4834,13 +4987,12 @@
       });
     }
 
-    // Bind Configurações card inputs for Focus Mode
+    // Bind Configurações card inputs for Focus Mode & Video Library
     const cfgFocusBg = document.getElementById("cfg-focus-bg");
-    const cfgFocusYt = document.getElementById("cfg-focus-yt-url");
     const cfgFocusSound = document.getElementById("cfg-focus-sound");
     const cfgFocusVol = document.getElementById("cfg-focus-volume");
+    const cfgAddVideoForm = document.getElementById("cfg-add-focus-video-form");
     if (cfgFocusBg) cfgFocusBg.addEventListener("change", () => updateFocusPref({ bgMode: cfgFocusBg.value }));
-    if (cfgFocusYt) cfgFocusYt.addEventListener("change", () => updateFocusPref({ youtubeUrl: cfgFocusYt.value.trim() }));
     if (cfgFocusSound) cfgFocusSound.addEventListener("change", () => updateFocusPref({ soundMode: cfgFocusSound.value }));
     if (cfgFocusVol) {
       cfgFocusVol.addEventListener("input", () => {
@@ -4851,6 +5003,19 @@
         if (focusQuickVol) focusQuickVol.value = String(v);
         setAmbientVolume(v);
         scheduleSave();
+      });
+    }
+    if (cfgAddVideoForm) {
+      cfgAddVideoForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById("cfg-new-video-name");
+        const urlEl = document.getElementById("cfg-new-video-url");
+        const added = addFocusVideo(nameEl ? nameEl.value : "", urlEl ? urlEl.value : "", true);
+        if (added) {
+          if (nameEl) nameEl.value = "";
+          if (urlEl) urlEl.value = "";
+          showToast(`Vídeo "${added.name}" adicionado aos seus fundos!`);
+        }
       });
     }
 
@@ -4985,6 +5150,22 @@
         startStudySw();
       }
     });
+    const resetStudySw = (keepRunningInFocus = false) => {
+      swSec = 0;
+      document.getElementById("stopwatch-display").textContent = "00:00:00";
+      if (keepRunningInFocus) {
+        updateFocusFlipClock(0, true);
+        showToast("Cronômetro reiniciado (00:00:00).");
+      } else {
+        clearInterval(swInt);
+        swInt = null;
+        closeStopwatchFocusOnly();
+        document.getElementById("stopwatch-toggle-icon").textContent = "play_arrow";
+        document.getElementById("stopwatch-toggle-label").textContent = "Iniciar";
+        showToast("Cronômetro zerado.");
+      }
+    };
+
     document.getElementById("stopwatch-save").addEventListener("click", () => {
       if (swSec === 0) return;
       const mins = Math.max(1, Math.round(swSec / 60));
@@ -4998,6 +5179,8 @@
       addXP(mins * 2, mins);
       showToast(`Sessão de ${mins} min salva!`);
     });
+    const swResetBtn = document.getElementById("stopwatch-reset");
+    if (swResetBtn) swResetBtn.addEventListener("click", () => resetStudySw(false));
 
     // Synchronized Reading Stopwatch (Visão Geral + aba Leitura de Livros)
     let readSwSec = 0;
@@ -5029,6 +5212,21 @@
       syncReadSwUI();
     };
 
+    const resetReadSw = (keepRunningInFocus = false) => {
+      readSwSec = 0;
+      if (keepRunningInFocus) {
+        syncReadSwUI();
+        updateFocusFlipClock(0, true);
+        showToast("Cronômetro de leitura reiniciado (00:00:00).");
+      } else {
+        clearInterval(readSwInt);
+        readSwInt = null;
+        closeStopwatchFocusOnly();
+        syncReadSwUI();
+        showToast("Cronômetro de leitura zerado.");
+      }
+    };
+
     const toggleReadSw = () => {
       if (readSwInt) {
         pauseReadSw();
@@ -5056,6 +5254,15 @@
       closeStopwatchFocusOnly();
       showToast("Cronômetro pausado. Toque em Retomar para continuar.");
     };
+
+    const focusQuickReset = document.getElementById("focus-quick-reset");
+    if (focusQuickReset) {
+      focusQuickReset.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (focusOverlayKind === "study") resetStudySw(true);
+        else if (focusOverlayKind === "reading") resetReadSw(true);
+      });
+    }
 
     if (focusOverlay) {
       focusOverlay.addEventListener("click", pauseActiveAndExitFocus);
@@ -5092,6 +5299,10 @@
     ["read-sw-save", "read-view-sw-save"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.addEventListener("click", saveReadSw);
+    });
+    ["read-sw-reset", "read-view-sw-reset"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", () => resetReadSw(false));
     });
     ["add-reading-btn", "read-view-add15"].forEach((id) => {
       const el = document.getElementById(id);
