@@ -18,7 +18,7 @@ Aplicação local-first e calma para treino cognitivo, aprofundamento em temas v
 
 ```bash
 pip install -r requirements-local.txt
-python server.py
+python local_server/run.py
 ```
 
 Ou no Windows, dê duplo clique em `iniciar_rebrain.bat`. Depois acesse `http://127.0.0.1:5050`.
