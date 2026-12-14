@@ -1,0 +1,3146 @@
+/**
+ * REBRAIN — Lógica principal da aplicação
+ * Integra: Visão Geral, Temas & Oratória (Em Pauta + Unprompted + Seus Temas),
+ * Cadernos (notas, links, gravação de voz com faster-whisper + melhoria com LLM),
+ * Idiomas (Duolingo, Fluency, Open English) & Digitação (nativo + VocaType),
+ * Jogos Cognitivos (Hub 10 jogos, Murdoku embutido, Sudoku, Stroop, Memória Visual),
+ * Persistência local (JSON + Markdown) e sincronização com pasta do Google Drive.
+ */
+
+(function () {
+  "use strict";
+
+  const LOCAL_STORAGE_KEY = "rebrain_state_v2";
+  const VOCATYPE_URL = "https://vocatype.app/en/learn/?id=item-en-1-4&kbd=en-qwerty";
+
+  const THEME_PALETTES = [
+    { id: "rosa", name: "Rosa", swatch: "#EC4899" },
+    { id: "verde", name: "Verde", swatch: "#16A34A" },
+    { id: "azul", name: "Azul", swatch: "#2563EB" },
+    { id: "amarelo", name: "Amarelo", swatch: "#D97706" },
+    { id: "laranja", name: "Laranja", swatch: "#EA580C" },
+    { id: "vermelho", name: "Vermelho", swatch: "#DC2626" }
+  ];
+
+  const ALL_CATEGORIES = [];
+  window.REBRAIN_TOPIC_GROUPS.forEach((g) => {
+    g.categories.forEach((c) => ALL_CATEGORIES.push({ ...c, groupId: g.id, groupLabel: g.label }));
+  });
+
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function formatDateBR(iso) {
+    try {
+      return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+    } catch {
+      return "";
+    }
+  }
+
+  function uid() {
+    return "id_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function renderSimpleMarkdown(md) {
+    if (!md) return "<p class='opacity-70'>Sem conteúdo ainda.</p>";
+    const lines = md.replace(/\r\n/g, "\n").split("\n");
+    let html = "";
+    let inList = false;
+
+    const inlineFmt = (s) =>
+      escapeHtml(s)
+        .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*(.+?)\*/g, "<em>$1</em>")
+        .replace(/`(.+?)`/g, "<code class='px-1 py-0.5 rounded bg-light-surface dark:bg-dark-surface text-xs'>$1</code>");
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) {
+        if (inList) {
+          html += "</ul>";
+          inList = false;
+        }
+        continue;
+      }
+      if (line.startsWith("### ")) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<h3>${inlineFmt(line.slice(4))}</h3>`;
+      } else if (line.startsWith("## ")) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<h2 class="text-base font-semibold mt-3 mb-1">${inlineFmt(line.slice(3))}</h2>`;
+      } else if (line.startsWith("# ")) {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<h1 class="text-lg font-bold mt-3 mb-1">${inlineFmt(line.slice(2))}</h1>`;
+      } else if (line.startsWith("- ") || line.startsWith("* ")) {
+        if (!inList) {
+          html += "<ul>";
+          inList = true;
+        }
+        html += `<li>${inlineFmt(line.slice(2))}</li>`;
+      } else {
+        if (inList) { html += "</ul>"; inList = false; }
+        html += `<p>${inlineFmt(line)}</p>`;
+      }
+    }
+    if (inList) html += "</ul>";
+    return html;
+  }
+
+  // Soft Web Audio chime (respects mute setting)
+  function playSoftChime(kind) {
+    if (state.studio.muteSounds) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      const now = ctx.currentTime;
+      if (kind === "spin") {
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else {
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(659.25, now + 0.25);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.48);
+      }
+    } catch {
+      // AudioContext blocked before interaction
+    }
+  }
+
+  function createDefaultState() {
+    return {
+      darkMode: false,
+      themeColor: "rosa",
+      xp: 0,
+      streakDays: 0,
+      sessionsCompleted: 0,
+      dailyGoalMinutes: 20,
+      todayMinutes: 0,
+      weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
+      weeklyCognitivePct: [0, 0, 0, 0, 0, 0, 0],
+      routine: [
+        { id: "r1", text: "Girar 1 tema e pesquisar com foco (10 min)", badge: "Oratória", done: false },
+        { id: "r2", text: "Explicar em voz alta e salvar no caderno", badge: "Voz", done: false },
+        { id: "r3", text: "Prática diária de idiomas (Inglês / Francês)", badge: "Idiomas", done: false },
+        { id: "r4", text: "Revisar flashcards no MemHack ou AnkiWeb", badge: "Flashcards", done: false },
+        { id: "r5", text: "Leitura de livro com foco (15+ min)", badge: "Leitura", done: false },
+        { id: "r6", text: "10 min de digitação consciente (VocaType)", badge: "Digitação", done: false },
+        { id: "r7", text: "1 desafio cognitivo no Hub de Jogos", badge: "Jogos", done: false }
+      ],
+      studio: {
+        mode: "pesquisa", // pesquisa | improviso | custom
+        selectedGroup: "all",
+        selectedCategories: [], // empty = Tudo
+        customTopics: [],
+        customCompact: false,
+        researchMinutes: 10,
+        speakMinutes: 1,
+        muteSounds: false,
+        currentTopic: null,
+        savedPautas: []
+      },
+      notebooks: [],
+      languages: {
+        activeLanguageId: "en",
+        profiles: [
+          {
+            id: "en",
+            name: "Inglês",
+            whisperCode: "en",
+            level: "B1",
+            skills: {
+              "Vocabulário": 0,
+              "Compreensão Auditiva": 0,
+              "Conversação": 0,
+              "Leitura": 0
+            },
+            platforms: [
+              { id: "en_duolingo", name: "Duolingo", url: "https://www.duolingo.com/", sessionsThisWeek: 0, minutes: 0, note: "Vocabulário e revisão diária" },
+              { id: "en_fluency", name: "Fluency Academy", url: "https://academy.fluency.io/", sessionsThisWeek: 0, minutes: 0, note: "Estruturas e escuta ativa" },
+              { id: "en_openenglish", name: "Open English", url: "https://student.openenglish.com/", sessionsThisWeek: 0, minutes: 0, note: "Aulas ao vivo e conversação" }
+            ]
+          },
+          {
+            id: "fr",
+            name: "Francês",
+            whisperCode: "fr",
+            level: "A1",
+            skills: {
+              "Vocabulário": 0,
+              "Compreensão Auditiva": 0,
+              "Conversação": 0,
+              "Leitura": 0
+            },
+            platforms: [
+              { id: "fr_duolingo", name: "Duolingo", url: "https://www.duolingo.com/", sessionsThisWeek: 0, minutes: 0, note: "Base diária e vocabulário em francês" },
+              { id: "fr_fluency", name: "Fluency Academy", url: "https://academy.fluency.io/", sessionsThisWeek: 0, minutes: 0, note: "Aulas e pronúncia em francês" }
+            ]
+          }
+        ],
+        flashcards: [
+          { id: "fc_memhack", name: "MemHack (Fluency)", url: "https://memhack.fluency.io/home", reviewsThisWeek: 0, minutes: 0, note: "Flashcards de memorização da Fluency Academy" },
+          { id: "fc_anki", name: "AnkiWeb", url: "https://ankiweb.net/decks", reviewsThisWeek: 0, minutes: 0, note: "Baralhos de repetição espaçada (SRS)" }
+        ]
+      },
+      typing: {
+        bestWpm: 0,
+        lastAccuracy: 100,
+        sessions: []
+      },
+      reading: {
+        weeklyGoalMinutes: 150,
+        weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
+        books: []
+      },
+      habits: {
+        items: [
+          { id: "h_temas", name: "Estudar tema & falar", icon: "record_voice_over", autoKey: "temas", nav: "temas", custom: false },
+          { id: "h_caderno", name: "Registrar no caderno (voz ou nota)", icon: "menu_book", autoKey: "caderno", nav: "cadernos", custom: false },
+          { id: "h_idiomas", name: "Praticar idiomas (Inglês / Francês)", icon: "translate", autoKey: "idiomas", nav: "idiomas", custom: false },
+          { id: "h_flashcards", name: "Flashcards & memorização (MemHack / Anki)", icon: "style", autoKey: "flashcards", nav: "idiomas", custom: false },
+          { id: "h_leitura", name: "Leitura de livro", icon: "auto_stories", autoKey: "leitura", nav: "leitura", custom: false },
+          { id: "h_digitacao", name: "Treino de digitação", icon: "keyboard", autoKey: "digitacao", nav: "digitacao", custom: false },
+          { id: "h_jogos", name: "Jogo cognitivo do dia", icon: "extension", autoKey: "jogos", nav: "jogos", custom: false }
+        ],
+        completions: {},
+        activityLog: []
+      },
+      gamesCompletedByDate: {}
+    };
+  }
+
+  function getActiveLanguage() {
+    if (!state.languages || !Array.isArray(state.languages.profiles) || !state.languages.profiles.length) {
+      state.languages = createDefaultState().languages;
+    }
+    return (
+      state.languages.profiles.find((p) => p.id === state.languages.activeLanguageId) ||
+      state.languages.profiles[0]
+    );
+  }
+
+  let state = createDefaultState();
+  let activeView = "visao-geral";
+  let activeNotebookId = null;
+  let notebookFilter = "all";
+  let activeGameSubtab = "hub";
+  let activeLangSubtab = "idiomas";
+  let saveDebounce = null;
+  let serverOnline = false;
+  let whisperAvailable = false;
+
+  // Voice recording shared state
+  let mediaRecorder = null;
+  let recordedChunks = [];
+  let recordingTarget = null; // "notebook" | "modal"
+  let recordingStartMs = 0;
+
+  // Session modal state
+  let modalState = {
+    open: false,
+    phase: "research", // research | ready | speak
+    topic: "",
+    category: "",
+    mode: "pesquisa", // pesquisa | improviso | idioma
+    totalSeconds: 600,
+    remainingSeconds: 600,
+    paused: false,
+    intervalId: null,
+    notebookId: null
+  };
+
+  // ==================== PERSISTENCE ====================
+  function showToast(msg) {
+    const toast = document.getElementById("toast");
+    const text = document.getElementById("toast-message");
+    if (!toast || !text) return;
+    text.textContent = msg;
+    toast.hidden = false;
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => {
+      toast.hidden = true;
+    }, 3200);
+  }
+
+  function updateSaveStatus(label) {
+    const el = document.getElementById("save-status-text");
+    if (el) el.textContent = label;
+  }
+
+  function scheduleSave() {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore quota errors
+    }
+    updateSaveStatus("Salvando...");
+    clearTimeout(saveDebounce);
+    saveDebounce = setTimeout(async () => {
+      if (!serverOnline) {
+        updateSaveStatus("Salvo no navegador");
+        return;
+      }
+      try {
+        const res = await fetch("/api/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state)
+        });
+        const data = await res.json();
+        if (data.ok) {
+          if (data.driveSync && data.driveSync.synced) {
+            updateSaveStatus("Local + Google Drive");
+          } else {
+            updateSaveStatus("Salvo localmente (.json + .md)");
+          }
+        }
+      } catch {
+        updateSaveStatus("Salvo no navegador");
+      }
+    }, 450);
+  }
+
+  async function loadInitialData() {
+    // 1. Load localStorage immediately for instant paint
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        state = { ...createDefaultState(), ...parsed };
+      }
+    } catch {
+      // ignore
+    }
+
+    // 2. Sync with Python backend if running
+    try {
+      const stRes = await fetch("/api/status");
+      if (stRes.ok) {
+        const stData = await stRes.json();
+        serverOnline = true;
+        whisperAvailable = !!stData.fasterWhisperAvailable;
+        populateSettingsForm(stData.settings || {});
+        updateWhisperBadge();
+      }
+      const res = await fetch("/api/state");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.exists && data.state) {
+          state = { ...createDefaultState(), ...data.state };
+        } else {
+          scheduleSave();
+        }
+      }
+    } catch {
+      serverOnline = false;
+      updateSaveStatus("Modo navegador (sem servidor Python)");
+      updateWhisperBadge();
+    }
+
+    if (state.darkMode) {
+      document.documentElement.classList.add("dark");
+      document.getElementById("theme-icon").textContent = "light_mode";
+      document.getElementById("theme-toggle").setAttribute("aria-pressed", "true");
+    }
+
+    // Ensure reading, habits & multi-language profiles exist for older saved states
+    if (!state.reading) {
+      state.reading = createDefaultState().reading;
+    }
+    if (!state.habits || !Array.isArray(state.habits.items)) {
+      state.habits = createDefaultState().habits;
+    }
+    if (!state.languages || !Array.isArray(state.languages.profiles)) {
+      state.languages = createDefaultState().languages;
+    }
+    if (!Array.isArray(state.languages.flashcards)) {
+      state.languages.flashcards = createDefaultState().languages.flashcards;
+    }
+    applyThemeColor(state.themeColor || "rosa", false);
+
+    if (!activeNotebookId && state.notebooks.length > 0) {
+      activeNotebookId = state.notebooks[0].id;
+    }
+
+    renderAll();
+  }
+
+  function applyThemeColor(colorId, persist = true) {
+    const valid = THEME_PALETTES.some((p) => p.id === colorId) ? colorId : "rosa";
+    state.themeColor = valid;
+    document.documentElement.setAttribute("data-theme-color", valid);
+    renderThemeSwatches();
+    if (persist) scheduleSave();
+  }
+
+  function renderThemeSwatches() {
+    const current = state.themeColor || "rosa";
+    const headerContainer = document.getElementById("header-color-swatches");
+    const settingsContainer = document.getElementById("settings-color-swatches");
+
+    if (headerContainer) {
+      headerContainer.innerHTML = THEME_PALETTES.map((p) => {
+        const active = p.id === current;
+        return `<button type="button" data-pick-color="${p.id}" class="flex flex-col items-center gap-1 p-1.5 rounded-md border transition-colors cursor-pointer ${
+          active
+            ? "border-vibrant-rose bg-light-primary-container dark:bg-dark-primary-container"
+            : "border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60"
+        }">
+          <span class="w-5 h-5 rounded-full shadow-sm" style="background-color:${p.swatch}"></span>
+          <span class="font-label text-[11px]">${p.name}</span>
+        </button>`;
+      }).join("");
+      headerContainer.querySelectorAll("[data-pick-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyThemeColor(btn.dataset.pickColor, true);
+          const pop = document.getElementById("color-theme-popover");
+          if (pop) pop.hidden = true;
+          const trig = document.getElementById("color-theme-toggle");
+          if (trig) trig.setAttribute("aria-expanded", "false");
+          showToast(`Tema ${THEME_PALETTES.find((x) => x.id === btn.dataset.pickColor)?.name} aplicado!`);
+        });
+      });
+    }
+
+    if (settingsContainer) {
+      settingsContainer.innerHTML = THEME_PALETTES.map((p) => {
+        const active = p.id === current;
+        return `<button type="button" data-pick-color="${p.id}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full border font-label text-label-sm transition-colors cursor-pointer ${
+          active
+            ? "border-vibrant-rose bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+            : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose/60"
+        }">
+          <span class="w-4 h-4 rounded-full" style="background-color:${p.swatch}"></span>
+          <span>${p.name}</span>
+        </button>`;
+      }).join("");
+      settingsContainer.querySelectorAll("[data-pick-color]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          applyThemeColor(btn.dataset.pickColor, true);
+          showToast(`Tema ${THEME_PALETTES.find((x) => x.id === btn.dataset.pickColor)?.name} aplicado!`);
+        });
+      });
+    }
+  }
+
+  function addXP(points, minutes) {
+    state.xp = (state.xp || 0) + points;
+    if (minutes) {
+      state.todayMinutes = (state.todayMinutes || 0) + minutes;
+      state.weeklyMinutes[6] = (state.weeklyMinutes[6] || 0) + minutes;
+    }
+    scheduleSave();
+    renderHeaderAndDashboard();
+  }
+
+  // ==================== NAVIGATION ====================
+  const VIEW_META = {
+    "visao-geral": { title: "Seu momento cognitivo", subtitle: () => new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) },
+    "habitos": { title: "Hábitos Cognitivos", subtitle: () => "Integrado automaticamente às suas atividades diárias no rebrain." },
+    "temas": { title: "Temas & Oratória", subtitle: () => "Em Pauta + Unprompted + seus temas de aprofundamento, com voz integrada." },
+    "cadernos": { title: "Cadernos de Estudo", subtitle: () => "Anote o que aprendeu, salve links, grave em voz e organize com IA." },
+    "idiomas": { title: "Idiomas", subtitle: () => "Acompanhamento Duolingo, Fluency Academy e Open English + prática oral." },
+    "leitura": { title: "Leitura de Livros", subtitle: () => "Rastreio de tempo de leitura, estante de livros e cadernos de reflexões." },
+    "digitacao": { title: "Digitação & VocaType", subtitle: () => "Prática consciente de velocidade, precisão e vocabulário." },
+    "jogos": { title: "Hub de Jogos", subtitle: () => "Pausa consciente para estimular semântica, lógica e atenção." },
+    "configuracoes": { title: "Voz, IA & Google Drive", subtitle: () => "Transcrição local Whisper, provedor de IA e sincronização de backups." }
+  };
+
+  function navigateTo(view, opts = {}) {
+    activeView = view;
+    document.querySelectorAll(".app-view").forEach((el) => el.classList.add("hidden"));
+    const target = document.getElementById(`view-${view}`);
+    if (target) target.classList.remove("hidden");
+
+    // Sidebar active highlight
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      const isCurrent = btn.dataset.nav === view;
+      btn.classList.toggle("bg-light-primary-container", isCurrent);
+      btn.classList.toggle("dark:bg-dark-primary-container", isCurrent);
+      btn.classList.toggle("text-light-on-primary-container", isCurrent);
+      btn.classList.toggle("dark:text-dark-on-primary-container", isCurrent);
+      btn.classList.toggle("text-light-on-surface-variant", !isCurrent);
+      btn.classList.toggle("dark:text-dark-on-surface-variant", !isCurrent);
+      btn.classList.toggle("hover:bg-light-surface-container", !isCurrent);
+      btn.classList.toggle("dark:hover:bg-dark-surface-container", !isCurrent);
+    });
+
+    const meta = VIEW_META[view] || VIEW_META["visao-geral"];
+    document.getElementById("page-title").textContent = meta.title;
+    const sub = meta.subtitle();
+    document.getElementById("page-subtitle").textContent = sub.charAt(0).toUpperCase() + sub.slice(1);
+
+    if (view === "jogos" && opts.gameTab) {
+      setGameSubtab(opts.gameTab);
+    }
+    if (view === "habitos") {
+      renderHabits();
+    }
+    if (view === "cadernos") {
+      renderNotebooksView();
+    }
+    if (view === "leitura") {
+      renderReading();
+    }
+
+    // Close mobile sidebar
+    setMobileSidebar(false);
+  }
+
+  function setMobileSidebar(open) {
+    const sidebar = document.getElementById("sidebar");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (!sidebar || !backdrop) return;
+    sidebar.classList.toggle("-translate-x-full", !open);
+    backdrop.classList.toggle("hidden", !open);
+  }
+
+  function computeHabitStreak() {
+    const completions = (state.habits && state.habits.completions) || {};
+    let streak = 0;
+    const now = new Date();
+    for (let i = 0; i < 365; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if ((completions[k] || []).length > 0) {
+        streak++;
+      } else if (i > 0) {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  // ==================== DASHBOARD (VISÃO GERAL) ====================
+  function renderHeaderAndDashboard() {
+    const xpFmt = (state.xp || 0).toLocaleString("pt-BR") + " XP";
+    const level = Math.max(1, Math.floor((state.xp || 0) / 200) + 1);
+    const totalWeekMins = (state.weeklyMinutes || []).reduce((a, b) => a + b, 0);
+    const todayGames = (state.gamesCompletedByDate[todayKey()] || []).length;
+    const realStreak = computeHabitStreak();
+
+    document.getElementById("header-xp").textContent = xpFmt;
+    document.getElementById("kpi-xp").textContent = xpFmt;
+    document.getElementById("kpi-level").textContent = `Nível ${level}`;
+    document.getElementById("kpi-streak").textContent = `${realStreak} ${realStreak === 1 ? "dia" : "dias"}`;
+    document.getElementById("kpi-sessions").textContent = String(state.sessionsCompleted || 0);
+    document.getElementById("kpi-notebooks-sub").textContent = `${state.notebooks.length} cadernos`;
+    document.getElementById("kpi-study-time").textContent = `${totalWeekMins} min`;
+    document.getElementById("weekly-minutes-label").textContent = `${totalWeekMins} min registrados esta semana`;
+
+    document.getElementById("sidebar-nb-count").textContent = String(state.notebooks.length);
+    document.getElementById("pillar-nb-count").textContent = `${state.notebooks.length} notas`;
+    document.getElementById("pillar-games-today").textContent = `${todayGames}/10 hoje`;
+    document.getElementById("pillar-wpm").textContent = state.typing.bestWpm ? `${state.typing.bestWpm} PPM` : "— PPM";
+
+    const goalPct = Math.min(100, Math.round(((state.todayMinutes || 0) / (state.dailyGoalMinutes || 20)) * 100));
+    document.getElementById("sidebar-goal-pct").textContent = `${goalPct}%`;
+    document.getElementById("sidebar-goal-text").textContent = `${state.todayMinutes || 0} / ${state.dailyGoalMinutes || 20} min hoje`;
+
+    // Weekly SVG chart (driven by real 7-day habit completion %)
+    const last7 = lastNDaysKeys(7);
+    const habitItems = (state.habits && state.habits.items) || [];
+    const completions = (state.habits && state.habits.completions) || {};
+    const vals = last7.map((d) => {
+      if (!habitItems.length) return 0;
+      const done = (completions[d.key] || []).filter((id) => habitItems.some((h) => h.id === id)).length;
+      return Math.round((done / habitItems.length) * 100);
+    });
+    const xs = [40, 145, 250, 355, 460, 565, 670];
+    const ys = vals.map((v) => Math.round(110 - Math.min(100, Math.max(0, v)) * 0.88));
+    const pts = xs.map((x, i) => `${x},${ys[i]}`).join(" ");
+    document.getElementById("weekly-line").setAttribute("points", pts);
+    document.getElementById("weekly-area").setAttribute("points", `${pts} 670,110 40,110`);
+
+    const dots = document.getElementById("weekly-dots");
+    dots.innerHTML = xs
+      .map((x, i) => {
+        const isLast = i === xs.length - 1;
+        return `<circle cx="${x}" cy="${ys[i]}" r="${isLast ? 5.5 : 4.5}" class="${
+          isLast
+            ? "fill-vibrant-rose dark:fill-soft-neon-pink stroke-light-surface dark:stroke-dark-surface"
+            : "fill-light-surface dark:fill-dark-surface stroke-vibrant-rose dark:stroke-soft-neon-pink"
+        }" stroke-width="${isLast ? 2 : 2.5}"></circle>`;
+      })
+      .join("");
+
+    document.getElementById("weekly-axis").innerHTML = last7
+      .map((d, i) => {
+        const highlight = d.isToday ? "text-light-primary dark:text-soft-neon-pink" : "text-light-on-surface-variant dark:text-dark-on-surface-variant";
+        return `<div class="flex flex-col items-center">
+          <span class="font-label text-label-sm ${highlight}">${d.shortDay}</span>
+          <span class="font-mono text-mono-sm ${d.isToday ? "text-light-primary dark:text-soft-neon-pink" : ""} tabular-nums">${vals[i]}%</span>
+        </div>`;
+      })
+      .join("");
+
+    // Routine checklist
+    renderRoutine();
+
+    // Home language summary (active language)
+    const activeLang = getActiveLanguage();
+    const skillEntries = Object.entries(activeLang.skills || {});
+    const avgLang = skillEntries.length
+      ? Math.round(skillEntries.reduce((acc, [, v]) => acc + Number(v), 0) / skillEntries.length)
+      : 0;
+    const allNames = (state.languages.profiles || []).map((p) => p.name).join(" · ");
+    const langSub = document.getElementById("home-lang-subtitle");
+    if (langSub) langSub.textContent = `${allNames} · Flashcards`;
+    document.getElementById("home-lang-badge").textContent = `${activeLang.name} ${activeLang.level} · ${avgLang}%`;
+    document.getElementById("home-lang-bar").style.width = `${avgLang}%`;
+    document.getElementById("pillar-lang-pct").textContent = `${avgLang}%`;
+
+    document.getElementById("home-lang-skills").innerHTML = skillEntries
+      .map(
+        ([name, val]) => `
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm">${escapeHtml(name)}</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${val}%</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+            <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink" style="width:${val}%"></div>
+          </div>
+        </div>`
+      )
+      .join("");
+
+    // 7-day study bar chart
+    const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    const dayLetters = ["S", "T", "Q", "Q", "S", "S", "D"];
+    const maxMin = Math.max(45, ...state.weeklyMinutes);
+    document.getElementById("seven-day-bars").innerHTML = state.weeklyMinutes
+      .map((m, i) => {
+        const h = m > 0 ? Math.max(12, Math.round((m / maxMin) * 100)) : 6;
+        const isToday = i === 6;
+        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${m} min">
+          <div class="w-full max-w-[28px] rounded-t-sm ${
+            m === 0
+              ? "bg-light-outline-variant dark:bg-dark-outline-variant"
+              : isToday
+              ? "bg-vibrant-rose dark:bg-soft-neon-pink"
+              : "bg-rose-soft dark:bg-dark-primary-container"
+          }" style="height:${h}%"></div>
+          <span class="font-label text-label-sm ${isToday ? "font-semibold" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}">${dayLetters[i]}</span>
+        </div>`;
+      })
+      .join("");
+
+    // Keep reading summary & bars synced on Visão Geral
+    renderReading();
+  }
+
+  // ==================== HÁBITOS (AUTO-INTEGRADO ÀS PRÁTICAS) ====================
+  function lastNDaysKeys(n) {
+    const res = [];
+    const now = new Date();
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const shortDay = d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+      const dayNum = String(d.getDate()).padStart(2, "0");
+      res.push({ key, shortDay: shortDay.charAt(0).toUpperCase() + shortDay.slice(1, 3), dayNum, isToday: i === 0 });
+    }
+    return res;
+  }
+
+  function completeHabitAuto(autoKey, detail) {
+    if (!state.habits || !Array.isArray(state.habits.items)) {
+      state.habits = createDefaultState().habits;
+    }
+    const habit = state.habits.items.find((h) => h.autoKey === autoKey);
+    if (!habit) return;
+
+    const today = todayKey();
+    state.habits.completions = state.habits.completions || {};
+    state.habits.completions[today] = state.habits.completions[today] || [];
+    const alreadyDone = state.habits.completions[today].includes(habit.id);
+
+    if (!alreadyDone) {
+      state.habits.completions[today].push(habit.id);
+    }
+
+    state.habits.activityLog = state.habits.activityLog || [];
+    const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+    state.habits.activityLog.unshift({
+      date: today,
+      time: nowTime,
+      habitName: habit.name,
+      detail: detail || "Atividade concluída no rebrain"
+    });
+    state.habits.activityLog = state.habits.activityLog.slice(0, 30);
+
+    scheduleSave();
+    renderHabits();
+
+    if (!alreadyDone) {
+      showToast(`Hábito "${habit.name}" marcado automaticamente ✓`);
+    }
+  }
+
+  function toggleHabitDay(habitId, dateKey) {
+    if (!state.habits) state.habits = createDefaultState().habits;
+    state.habits.completions = state.habits.completions || {};
+    state.habits.completions[dateKey] = state.habits.completions[dateKey] || [];
+    const arr = state.habits.completions[dateKey];
+    const idx = arr.indexOf(habitId);
+    if (idx >= 0) {
+      arr.splice(idx, 1);
+    } else {
+      arr.push(habitId);
+      if (dateKey === todayKey()) addXP(15, 0);
+    }
+    scheduleSave();
+    renderHabits();
+  }
+
+  function renderHabits() {
+    if (!state.habits || !Array.isArray(state.habits.items)) {
+      state.habits = createDefaultState().habits;
+    }
+    const items = state.habits.items;
+    const completions = state.habits.completions || {};
+    const today = todayKey();
+    const todayDoneIds = completions[today] || [];
+    const todayDoneCount = items.filter((h) => todayDoneIds.includes(h.id)).length;
+    const todayPct = items.length ? Math.round((todayDoneCount / items.length) * 100) : 0;
+
+    // Sidebar badge
+    const sideBadge = document.getElementById("sidebar-habits-badge");
+    if (sideBadge) sideBadge.textContent = `${todayDoneCount}/${items.length}`;
+
+    // Summary cards
+    const countEl = document.getElementById("habits-today-count");
+    const pctEl = document.getElementById("habits-today-pct");
+    const barEl = document.getElementById("habits-today-bar");
+    if (countEl) countEl.textContent = `${todayDoneCount} / ${items.length}`;
+    if (pctEl) pctEl.textContent = `${todayPct}%`;
+    if (barEl) barEl.style.width = `${todayPct}%`;
+
+    // 7-day table
+    const last7 = lastNDaysKeys(7);
+    let weekChecks = 0;
+    const weekTotal = items.length * 7;
+    last7.forEach((d) => {
+      const done = completions[d.key] || [];
+      weekChecks += items.filter((h) => done.includes(h.id)).length;
+    });
+    const weekPct = weekTotal ? Math.round((weekChecks / weekTotal) * 100) : 0;
+    const wkPctEl = document.getElementById("habits-week-pct");
+    const wkChkEl = document.getElementById("habits-week-checks");
+    if (wkPctEl) wkPctEl.textContent = `${weekPct}%`;
+    if (wkChkEl) wkChkEl.textContent = `${weekChecks} de ${weekTotal} marcações`;
+
+    const thead = document.getElementById("habits-table-head");
+    const tbody = document.getElementById("habits-table-body");
+    if (thead && tbody) {
+      thead.innerHTML =
+        `<th class="py-2.5 pr-4 font-label">Hábito</th>` +
+        last7
+          .map(
+            (d) => `<th class="py-2.5 px-1.5 text-center font-label ${d.isToday ? "text-light-primary dark:text-soft-neon-pink" : ""}">
+              <span class="block text-[11px]">${d.shortDay}</span>
+              <span class="font-mono text-[11px]">${d.dayNum}</span>
+            </th>`
+          )
+          .join("") +
+        `<th class="py-2.5 pl-2 text-right font-label">Ação</th>`;
+
+      tbody.innerHTML = items
+        .map((h) => {
+          const cells = last7
+            .map((d) => {
+              const checked = (completions[d.key] || []).includes(h.id);
+              return `<td class="py-3 px-1.5 text-center">
+                <button type="button" data-habit-toggle="${h.id}" data-habit-date="${d.key}" aria-label="${escapeHtml(h.name)} em ${d.dayNum}" class="w-8 h-8 mx-auto rounded-full inline-flex items-center justify-center border transition-all cursor-pointer ${
+                checked
+                  ? "bg-light-primary dark:bg-dark-primary border-transparent text-light-on-primary dark:text-dark-on-primary"
+                  : d.isToday
+                  ? "border-vibrant-rose/60 bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
+                  : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose/50"
+              }">
+                  ${checked ? '<span class="material-symbols-outlined text-[16px]">check</span>' : ""}
+                </button>
+              </td>`;
+            })
+            .join("");
+
+          const actionHtml = h.nav
+            ? `<button type="button" data-habit-go="${h.nav}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline whitespace-nowrap cursor-pointer">Ir fazer →</button>`
+            : `<button type="button" data-habit-del="${h.id}" title="Remover hábito" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>`;
+
+          return `<tr>
+            <td class="py-3 pr-4">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">${h.icon || "check_circle"}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-body text-body-md font-semibold">${escapeHtml(h.name)}</span>
+                  ${
+                    h.autoKey
+                      ? `<span class="px-1.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-[10px]">Auto</span>`
+                      : ""
+                  }
+                </div>
+              </div>
+            </td>
+            ${cells}
+            <td class="py-3 pl-2 text-right">${actionHtml}</td>
+          </tr>`;
+        })
+        .join("");
+
+      tbody.querySelectorAll("[data-habit-toggle]").forEach((btn) => {
+        btn.addEventListener("click", () => toggleHabitDay(btn.dataset.habitToggle, btn.dataset.habitDate));
+      });
+      tbody.querySelectorAll("[data-habit-go]").forEach((btn) => {
+        btn.addEventListener("click", () => navigateTo(btn.dataset.habitGo));
+      });
+      tbody.querySelectorAll("[data-habit-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.habits.items = state.habits.items.filter((x) => x.id !== btn.dataset.habitDel);
+          scheduleSave();
+          renderHabits();
+        });
+      });
+    }
+
+    // 28-day calm heatmap
+    const heatmap = document.getElementById("habits-heatmap");
+    if (heatmap) {
+      const last28 = lastNDaysKeys(28);
+      heatmap.innerHTML = last28
+        .map((d) => {
+          const cnt = (completions[d.key] || []).filter((id) => items.some((h) => h.id === id)).length;
+          const ratio = items.length ? cnt / items.length : 0;
+          const cls =
+            ratio === 0
+              ? "bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+              : ratio < 0.45
+              ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+              : ratio < 0.85
+              ? "bg-rose-soft/80 dark:bg-soft-neon-pink/50 text-light-on-surface dark:text-dark-on-surface"
+              : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold";
+          return `<div title="${d.dayNum} (${d.shortDay}): ${cnt}/${items.length} hábitos" class="h-9 rounded-md flex items-center justify-center font-mono text-[11px] ${cls} ${
+            d.isToday ? "ring-2 ring-vibrant-rose/60" : ""
+          }">${d.dayNum}</div>`;
+        })
+        .join("");
+    }
+
+    // Today's automatic activity log
+    const logEl = document.getElementById("habits-auto-log");
+    if (logEl) {
+      const todayLogs = (state.habits.activityLog || []).filter((l) => l.date === today);
+      logEl.innerHTML = todayLogs.length
+        ? todayLogs
+            .map(
+              (l) => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="material-symbols-outlined text-[16px] text-vibrant-rose dark:text-soft-neon-pink">check_circle</span>
+              <span class="font-body text-body-md truncate"><strong>${escapeHtml(l.habitName)}</strong> · ${escapeHtml(l.detail)}</span>
+            </div>
+            <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(l.time)}</span>
+          </div>`
+            )
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma atividade automática registrada hoje ainda. Assim que você estudar um tema, ler, digitar, estudar idiomas ou jogar no Hub, ela aparecerá aqui automaticamente.</p>`;
+    }
+  }
+
+  // ==================== LEITURA DE LIVROS ====================
+  function addReadingMinutes(mins) {
+    if (!state.reading) state.reading = createDefaultState().reading;
+    state.reading.weeklyMinutes[6] = (state.reading.weeklyMinutes[6] || 0) + mins;
+    state.xp = (state.xp || 0) + Math.max(10, mins * 2);
+    state.todayMinutes = (state.todayMinutes || 0) + mins;
+    scheduleSave();
+    renderHeaderAndDashboard();
+    completeHabitAuto("leitura", `+${mins} min de leitura`);
+  }
+
+  function renderReading() {
+    if (!state.reading) state.reading = createDefaultState().reading;
+    const reading = state.reading;
+    const weekArr = reading.weeklyMinutes || [0, 0, 0, 0, 0, 0, 0];
+    const totalRead = weekArr.reduce((a, b) => a + b, 0);
+    const goal = Math.max(15, Number(reading.weeklyGoalMinutes) || 150);
+    const pct = Math.min(100, Math.round((totalRead / goal) * 100));
+
+    // Visão Geral card elements
+    const homeGoalBadge = document.getElementById("home-reading-goal-badge");
+    const homeGoalBar = document.getElementById("home-reading-goal-bar");
+    const homeWeeklyLabel = document.getElementById("reading-weekly-label");
+    if (homeGoalBadge) homeGoalBadge.textContent = `${totalRead} / ${goal} min`;
+    if (homeGoalBar) homeGoalBar.style.width = `${pct}%`;
+    if (homeWeeklyLabel) homeWeeklyLabel.textContent = `${totalRead} min lidos esta semana`;
+
+    // Active book summary on Visão Geral
+    const books = reading.books || [];
+    const currentBook = books.find((b) => b.status === "lendo") || books[0];
+    const bookBox = document.getElementById("home-current-book-box");
+    const authorEl = document.getElementById("home-book-author");
+    if (bookBox) {
+      if (currentBook) {
+        const bookPct = currentBook.totalPages
+          ? Math.min(100, Math.round(((currentBook.currentPage || 0) / currentBook.totalPages) * 100))
+          : 0;
+        if (authorEl) authorEl.textContent = currentBook.author ? `Lendo agora · ${currentBook.author}` : "Lendo agora";
+        bookBox.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="font-title text-title-md">${escapeHtml(currentBook.title)}</p>
+              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${currentBook.currentPage || 0} / ${currentBook.totalPages || "?"} páginas (${bookPct}%)</p>
+            </div>
+            <button type="button" id="home-open-book-nb" class="shrink-0 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Caderno →</button>
+          </div>
+          <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
+            <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink" style="width:${bookPct}%"></div>
+          </div>`;
+        const openBtn = document.getElementById("home-open-book-nb");
+        if (openBtn) {
+          openBtn.addEventListener("click", () =>
+            openOrCreateNotebookForTopic(currentBook.title, "Leitura", "leitura")
+          );
+        }
+      } else {
+        if (authorEl) authorEl.textContent = "Adicione seu livro atual na aba Leitura";
+        bookBox.innerHTML = `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum livro cadastrado ainda. Clique no indicador acima para adicionar um livro.</p>`;
+      }
+    }
+
+    // 7-day bars (shared renderer for both Visão Geral & Leitura view)
+    const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    const dayLetters = ["S", "T", "Q", "Q", "S", "S", "D"];
+    const maxR = Math.max(30, ...weekArr);
+    const barsHtml = weekArr
+      .map((m, i) => {
+        const h = Math.max(10, Math.round((m / maxR) * 100));
+        const isToday = i === 6;
+        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${m} min">
+          <div class="w-full max-w-[28px] rounded-t-sm ${
+            isToday ? "bg-vibrant-rose dark:bg-soft-neon-pink" : "bg-rose-soft dark:bg-dark-primary-container"
+          }" style="height:${h}%"></div>
+          <span class="font-label text-label-sm ${isToday ? "font-semibold" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}">${dayLetters[i]}</span>
+        </div>`;
+      })
+      .join("");
+
+    const homeBars = document.getElementById("reading-seven-day-bars");
+    const viewBars = document.getElementById("reading-view-bars");
+    if (homeBars) homeBars.innerHTML = barsHtml;
+    if (viewBars) viewBars.innerHTML = barsHtml;
+
+    // Dedicated Leitura View header & shelf
+    const goalInp = document.getElementById("reading-goal-input");
+    const viewTotal = document.getElementById("reading-view-total");
+    const viewPct = document.getElementById("reading-view-pct");
+    const viewBar = document.getElementById("reading-view-bar");
+    const viewSub = document.getElementById("reading-view-week-sub");
+    if (goalInp && document.activeElement !== goalInp) goalInp.value = String(goal);
+    if (viewTotal) viewTotal.textContent = `${totalRead} min`;
+    if (viewPct) viewPct.textContent = `${pct}% da meta`;
+    if (viewBar) viewBar.style.width = `${pct}%`;
+    if (viewSub) viewSub.textContent = `${totalRead} min de leitura registrados nesta semana (Meta: ${goal} min).`;
+
+    const booksList = document.getElementById("books-list");
+    if (booksList) {
+      booksList.innerHTML = books.length
+        ? books
+            .map((b) => {
+              const bpct = b.totalPages ? Math.min(100, Math.round(((b.currentPage || 0) / b.totalPages) * 100)) : 0;
+              const statusLabel = { lendo: "Lendo", concluido: "Concluído", fila: "Na fila" }[b.status] || "Lendo";
+              return `
+              <div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <span class="inline-block px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] mb-1">${statusLabel}</span>
+                    <h3 class="font-title text-title-md">${escapeHtml(b.title)}</h3>
+                    <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(b.author || "Autor não informado")}</p>
+                  </div>
+                  <button type="button" data-del-book="${b.id}" title="Remover livro" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between font-mono text-mono-sm">
+                    <span>Pág. ${b.currentPage || 0} / ${b.totalPages || "?"}</span>
+                    <span class="text-light-primary dark:text-soft-neon-pink">${bpct}%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
+                    <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink" style="width:${bpct}%"></div>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" data-book-addpages="${b.id}" class="px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">+10 pág</button>
+                    <select data-book-status="${b.id}" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2 py-1">
+                      <option value="lendo" ${b.status === "lendo" ? "selected" : ""}>Lendo</option>
+                      <option value="concluido" ${b.status === "concluido" ? "selected" : ""}>Concluído</option>
+                      <option value="fila" ${b.status === "fila" ? "selected" : ""}>Na fila</option>
+                    </select>
+                  </div>
+                  <button type="button" data-book-notebook="${b.id}" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">edit_note</span>
+                    <span>Caderno do livro</span>
+                  </button>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant col-span-2">Adicione o livro que você está lendo para acompanhar páginas e abrir seu caderno de notas.</p>`;
+
+      booksList.querySelectorAll("[data-book-addpages]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.bookAddpages);
+          if (!bk) return;
+          bk.currentPage = Math.min(bk.totalPages || 9999, (bk.currentPage || 0) + 10);
+          if (bk.totalPages && bk.currentPage >= bk.totalPages) bk.status = "concluido";
+          addXP(15, 0);
+          renderReading();
+          completeHabitAuto("leitura", `+10 pág em ${bk.title}`);
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-status]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const bk = state.reading.books.find((x) => x.id === sel.dataset.bookStatus);
+          if (!bk) return;
+          bk.status = sel.value;
+          if (bk.status === "concluido" && bk.totalPages) bk.currentPage = bk.totalPages;
+          scheduleSave();
+          renderReading();
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-notebook]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.bookNotebook);
+          if (bk) openOrCreateNotebookForTopic(bk.title, "Leitura", "leitura");
+        });
+      });
+
+      booksList.querySelectorAll("[data-del-book]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.reading.books = state.reading.books.filter((x) => x.id !== btn.dataset.delBook);
+          scheduleSave();
+          renderReading();
+        });
+      });
+    }
+  }
+
+  function renderRoutine() {
+    const list = document.getElementById("routine-list");
+    const items = state.routine || [];
+    const done = items.filter((r) => r.done).length;
+    const pct = items.length ? Math.round((done / items.length) * 100) : 0;
+
+    document.getElementById("routine-summary").textContent = `${done} de ${items.length} concluídas · ${pct}%`;
+    document.getElementById("routine-progress-bar").style.width = `${pct}%`;
+
+    list.innerHTML = items
+      .map(
+        (item) => `
+      <div class="flex items-center justify-between gap-2 p-3 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 transition-colors">
+        <label class="flex items-center gap-3 flex-1 cursor-pointer">
+          <input type="checkbox" data-routine-id="${item.id}" ${item.done ? "checked" : ""} class="routine-cb w-4 h-4 rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+          <span class="font-body text-body-md ${item.done ? "line-through text-light-on-surface-variant dark:text-dark-on-surface-variant" : ""}">${escapeHtml(item.text)}</span>
+        </label>
+        <div class="flex items-center gap-1.5">
+          <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(item.badge || "Meta")}</span>
+          <button type="button" data-del-routine="${item.id}" title="Remover" class="opacity-50 hover:opacity-100 text-light-on-surface-variant cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">close</span>
+          </button>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    list.querySelectorAll(".routine-cb").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const it = state.routine.find((r) => r.id === cb.dataset.routineId);
+        if (it) {
+          it.done = cb.checked;
+          if (cb.checked) addXP(15, 0);
+          else scheduleSave();
+          renderRoutine();
+        }
+      });
+    });
+
+    list.querySelectorAll("[data-del-routine]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.routine = state.routine.filter((r) => r.id !== btn.dataset.delRoutine);
+        scheduleSave();
+        renderRoutine();
+      });
+    });
+  }
+
+  // ==================== TEMAS & ORATÓRIA (EM PAUTA + UNPROMPTED) ====================
+  function renderStudio() {
+    const mode = state.studio.mode || "pesquisa";
+
+    document.querySelectorAll(".studio-mode-btn").forEach((btn) => {
+      const active = btn.dataset.studioMode === mode;
+      btn.classList.toggle("bg-light-primary-container", active);
+      btn.classList.toggle("dark:bg-dark-primary-container", active);
+      btn.classList.toggle("text-light-on-primary-container", active);
+      btn.classList.toggle("dark:text-dark-on-primary-container", active);
+      btn.classList.toggle("text-light-on-surface-variant", !active);
+      btn.classList.toggle("dark:text-dark-on-surface-variant", !active);
+    });
+
+    const catsCard = document.getElementById("studio-categories-card");
+    const customCard = document.getElementById("studio-custom-card");
+    catsCard.hidden = mode === "custom";
+    customCard.hidden = mode !== "custom";
+
+    // Timers labels
+    const rMin = state.studio.researchMinutes || 10;
+    const sMin = state.studio.speakMinutes || 1;
+    document.getElementById("timer-summary-chip").textContent = `Pesquisa ${rMin}m · Fala ${sMin}m`;
+    document.getElementById("research-btn-label").textContent = `Pesquisar · ${rMin} min`;
+    document.getElementById("speak-btn-label").textContent = `Falar & Gravar · ${sMin} min`;
+    document.getElementById("start-research-btn").hidden = mode === "improviso";
+
+    const instructionEl = document.getElementById("studio-instruction");
+    if (mode === "improviso") {
+      instructionEl.textContent = "Modo Improviso (Unprompted): gire um tema e fale imediatamente seguindo o Arco da Fala (O quê? → Por que importa? → E agora?).";
+    } else if (mode === "custom") {
+      instructionEl.textContent = "Escolha os seus temas (Em Pauta): monte sua própria lista de assuntos para girar, pesquisar e gravar no caderno.";
+    } else {
+      instructionEl.textContent = `Modo Pesquisa Profunda: gire um assunto, pesquise por ${rMin} min anotando links e depois explique por ${sMin} min gravando sua voz.`;
+    }
+
+    // Category filter pills
+    const selected = state.studio.selectedCategories || [];
+    const allBtn = document.getElementById("cat-all-btn");
+    const isAll = selected.length === 0;
+    allBtn.className = `px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
+      isAll
+        ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+        : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose"
+    }`;
+
+    document.querySelectorAll(".group-tab-btn").forEach((btn) => {
+      const gActive = state.studio.selectedGroup === btn.dataset.groupFilter;
+      btn.className = `group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
+        gActive
+          ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/40"
+          : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose"
+      }`;
+    });
+
+    const visibleCats =
+      state.studio.selectedGroup === "all"
+        ? ALL_CATEGORIES
+        : ALL_CATEGORIES.filter((c) => c.groupId === state.studio.selectedGroup);
+
+    document.getElementById("selected-cats-count").textContent = isAll
+      ? `Todas as áreas (${ALL_CATEGORIES.length})`
+      : `${selected.length} selecionada(s)`;
+
+    const pillsContainer = document.getElementById("category-pills-container");
+    pillsContainer.innerHTML = visibleCats
+      .map((cat) => {
+        const active = selected.includes(cat.id);
+        return `<button type="button" data-cat-id="${cat.id}" class="cat-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
+          active
+            ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose"
+            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/60"
+        }">
+          <span class="material-symbols-outlined text-[15px]">${cat.icon}</span>
+          <span>${escapeHtml(cat.name)}</span>
+        </button>`;
+      })
+      .join("");
+
+    pillsContainer.querySelectorAll(".cat-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.catId;
+        const idx = state.studio.selectedCategories.indexOf(id);
+        if (idx >= 0) state.studio.selectedCategories.splice(idx, 1);
+        else state.studio.selectedCategories.push(id);
+        scheduleSave();
+        renderStudio();
+      });
+    });
+
+    // Custom wheel UI
+    const customTopics = state.studio.customTopics || [];
+    document.getElementById("custom-wheel-counter").textContent = `${customTopics.length} tema(s) na roleta`;
+    document.getElementById("custom-wheel-editor").hidden = !!state.studio.customCompact;
+    document.getElementById("toggle-custom-compact").textContent = state.studio.customCompact ? "✎ editar temas" : "Pronto";
+
+    const chips = document.getElementById("custom-topics-chips");
+    chips.innerHTML = customTopics.length
+      ? customTopics
+          .map(
+            (t, idx) => `
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">
+          <span>${escapeHtml(t)}</span>
+          <button type="button" data-del-custom="${idx}" class="hover:opacity-70 cursor-pointer">×</button>
+        </span>`
+          )
+          .join("")
+      : `<span class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Adicione pelo menos 1 tema para girar sua roleta personalizada.</span>`;
+
+    chips.querySelectorAll("[data-del-custom]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.studio.customTopics.splice(Number(btn.dataset.delCustom), 1);
+        scheduleSave();
+        renderStudio();
+      });
+    });
+
+    // Current active topic display
+    const cur = state.studio.currentTopic;
+    if (cur) {
+      document.getElementById("active-topic-category").textContent = cur.category;
+      document.getElementById("active-topic-title").textContent = cur.title;
+      document.getElementById("spin-btn-label").textContent = "Girar novamente";
+    } else {
+      document.getElementById("active-topic-category").textContent = "Pronto para girar";
+      document.getElementById("active-topic-title").textContent = "Gire para descobrir seu próximo tema";
+      document.getElementById("spin-btn-label").textContent = "Girar";
+    }
+
+    // Saved Pautas
+    const saved = state.studio.savedPautas || [];
+    document.getElementById("saved-pautas-count").textContent = `${saved.length} salva(s)`;
+    const savedList = document.getElementById("saved-pautas-list");
+    savedList.innerHTML = saved.length
+      ? saved
+          .map(
+            (p) => `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px]">${escapeHtml(p.category)}</span>
+            <span class="font-body text-body-md font-semibold">${escapeHtml(p.title)}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" data-use-pauta="${p.id}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Selecionar</button>
+            <button type="button" data-nb-pauta="${p.id}" class="font-label text-label-sm text-light-on-surface-variant hover:underline cursor-pointer">Caderno</button>
+            <button type="button" data-del-pauta="${p.id}" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
+          </div>
+        </div>`
+          )
+          .join("")
+      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma pauta salva ainda. Clique em "Salvar pauta" quando um tema chamar sua atenção.</p>`;
+
+    savedList.querySelectorAll("[data-use-pauta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = state.studio.savedPautas.find((x) => x.id === btn.dataset.usePauta);
+        if (p) {
+          state.studio.currentTopic = { title: p.title, category: p.category };
+          scheduleSave();
+          renderStudio();
+        }
+      });
+    });
+
+    savedList.querySelectorAll("[data-nb-pauta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const p = state.studio.savedPautas.find((x) => x.id === btn.dataset.nbPauta);
+        if (p) openOrCreateNotebookForTopic(p.title, p.category, "tema");
+      });
+    });
+
+    savedList.querySelectorAll("[data-del-pauta]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.studio.savedPautas = state.studio.savedPautas.filter((x) => x.id !== btn.dataset.delPauta);
+        scheduleSave();
+        renderStudio();
+      });
+    });
+  }
+
+  function getActiveTopicPool() {
+    if (state.studio.mode === "custom") {
+      return (state.studio.customTopics || []).map((t) => ({ title: t, category: "Personalizado" }));
+    }
+    const sel = state.studio.selectedCategories || [];
+    let cats = sel.length ? ALL_CATEGORIES.filter((c) => sel.includes(c.id)) : ALL_CATEGORIES;
+    if (!sel.length && state.studio.selectedGroup !== "all") {
+      cats = ALL_CATEGORIES.filter((c) => c.groupId === state.studio.selectedGroup);
+    }
+    const pool = [];
+    cats.forEach((c) => c.topics.forEach((t) => pool.push({ title: t, category: c.name })));
+    return pool;
+  }
+
+  function spinTopic() {
+    const pool = getActiveTopicPool();
+    if (!pool.length) {
+      showToast("Adicione ao menos 1 tema para girar a roleta.");
+      return;
+    }
+    const btn = document.getElementById("spin-topic-btn");
+    const titleEl = document.getElementById("active-topic-title");
+    const catEl = document.getElementById("active-topic-category");
+    btn.disabled = true;
+    let ticks = 0;
+    const maxTicks = 10;
+    const timer = setInterval(() => {
+      const sample = pool[Math.floor(Math.random() * pool.length)];
+      catEl.textContent = sample.category;
+      titleEl.textContent = sample.title;
+      ticks++;
+      if (ticks >= maxTicks) {
+        clearInterval(timer);
+        const finalPick = pool[Math.floor(Math.random() * pool.length)];
+        state.studio.currentTopic = finalPick;
+        titleEl.classList.remove("topic-pop");
+        void titleEl.offsetWidth;
+        titleEl.classList.add("topic-pop");
+        btn.disabled = false;
+        playSoftChime("spin");
+        scheduleSave();
+        renderStudio();
+      }
+    }, 55);
+  }
+
+  // ==================== SESSION MODAL (RESEARCH -> SPEAK + VOICE) ====================
+  function ensureNotebookForTopic(title, category, type) {
+    let nb = state.notebooks.find((n) => n.title.toLowerCase() === title.toLowerCase());
+    if (!nb) {
+      nb = {
+        id: uid(),
+        title,
+        category: category || "Geral",
+        type: type || "tema",
+        status: "em-estudo",
+        updatedAt: new Date().toISOString(),
+        notes: "",
+        aiSummary: "",
+        links: [],
+        recordings: []
+      };
+      state.notebooks.unshift(nb);
+      scheduleSave();
+    }
+    return nb;
+  }
+
+  function openOrCreateNotebookForTopic(title, category, type) {
+    const nb = ensureNotebookForTopic(title, category, type);
+    activeNotebookId = nb.id;
+    navigateTo("cadernos");
+    renderNotebooksView();
+  }
+
+  function openSessionModal(phase, customTopicObj = null) {
+    const topicObj = customTopicObj || state.studio.currentTopic;
+    if (!topicObj) {
+      showToast("Gire um tema primeiro antes de iniciar o cronômetro.");
+      return;
+    }
+    const nb = ensureNotebookForTopic(topicObj.title, topicObj.category, topicObj.type || "tema");
+    modalState.open = true;
+    modalState.topic = topicObj.title;
+    modalState.category = topicObj.category;
+    modalState.mode = topicObj.type === "idioma" ? "idioma" : state.studio.mode;
+    modalState.notebookId = nb.id;
+    modalState.paused = false;
+
+    document.getElementById("modal-topic-title").textContent = nb.title;
+    document.getElementById("modal-topic-category").textContent = nb.category;
+    document.getElementById("modal-scratchpad").value = nb.notes || "";
+    document.getElementById("modal-voice-lang").value =
+      topicObj.whisperCode || (topicObj.type === "idioma" ? getActiveLanguage().whisperCode || "en" : "pt");
+    renderModalQuickLinks(nb);
+
+    document.getElementById("session-modal").hidden = false;
+    setModalPhase(phase);
+  }
+
+  function setModalPhase(phase) {
+    clearInterval(modalState.intervalId);
+    modalState.phase = phase;
+    modalState.paused = false;
+
+    const badge = document.getElementById("modal-phase-badge");
+    const cue = document.getElementById("modal-timer-cue");
+    const arc = document.getElementById("modal-speech-arc");
+    const voiceBox = document.getElementById("modal-voice-controls");
+    const primaryBtn = document.getElementById("modal-primary-action");
+    const secondaryBtn = document.getElementById("modal-secondary-action");
+
+    if (phase === "research") {
+      const mins = state.studio.researchMinutes || 10;
+      modalState.totalSeconds = mins * 60;
+      modalState.remainingSeconds = mins * 60;
+      badge.textContent = "PESQUISANDO";
+      cue.textContent = "Pesquise e anote links ao lado.";
+      arc.hidden = true;
+      voiceBox.hidden = true;
+      primaryBtn.textContent = "Pronto, pesquisei →";
+      secondaryBtn.hidden = false;
+      secondaryBtn.textContent = "Pausar";
+      startModalCountdown();
+    } else if (phase === "ready") {
+      const sMin = state.studio.speakMinutes || 1;
+      modalState.totalSeconds = sMin * 60;
+      modalState.remainingSeconds = sMin * 60;
+      badge.textContent = "PESQUISA CONCLUÍDA";
+      cue.textContent = `Agora: ${sMin} min para explicar.`;
+      arc.hidden = false;
+      voiceBox.hidden = true;
+      primaryBtn.textContent = "Quero falar agora";
+      secondaryBtn.hidden = true;
+      updateModalTimerUI();
+    } else if (phase === "speak") {
+      const sMin = state.studio.speakMinutes || 1;
+      modalState.totalSeconds = sMin * 60;
+      modalState.remainingSeconds = sMin * 60;
+      badge.textContent = "FALANDO";
+      cue.textContent = "Explique com suas palavras.";
+      arc.hidden = false;
+      voiceBox.hidden = false;
+      primaryBtn.textContent = "Terminei e abrir caderno";
+      secondaryBtn.hidden = false;
+      secondaryBtn.textContent = "Pausar";
+      startModalCountdown();
+    }
+  }
+
+  function startModalCountdown() {
+    updateModalTimerUI();
+    modalState.intervalId = setInterval(() => {
+      if (modalState.paused) return;
+      modalState.remainingSeconds = Math.max(0, modalState.remainingSeconds - 1);
+      updateModalTimerUI();
+      if (modalState.remainingSeconds <= 0) {
+        clearInterval(modalState.intervalId);
+        playSoftChime("done");
+        if (modalState.phase === "research") {
+          setModalPhase("ready");
+        } else if (modalState.phase === "speak") {
+          if (mediaRecorder && mediaRecorder.state === "recording") {
+            stopVoiceRecording();
+          }
+          showToast("Tempo concluído! Sua explicação está pronta para ir ao caderno.");
+        }
+      }
+    }, 1000);
+  }
+
+  function updateModalTimerUI() {
+    const mins = Math.floor(modalState.remainingSeconds / 60);
+    const secs = modalState.remainingSeconds % 60;
+    document.getElementById("modal-timer-text").textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    const ring = document.getElementById("modal-timer-ring");
+    const circ = 502.65;
+    const progress = modalState.totalSeconds > 0 ? modalState.remainingSeconds / modalState.totalSeconds : 0;
+    ring.setAttribute("stroke-dashoffset", String(circ * (1 - progress)));
+
+    // Highlight Speech Arc stage (Unprompted style!)
+    const elapsedPct = modalState.totalSeconds > 0 ? 1 - progress : 0;
+    const activeStage = elapsedPct < 0.34 ? 0 : elapsedPct < 0.7 ? 1 : 2;
+    [0, 1, 2].forEach((idx) => {
+      const el = document.getElementById(`arc-step-${idx}`);
+      if (!el) return;
+      const isCur = modalState.phase === "speak" && idx === activeStage;
+      el.className = `px-2 py-1.5 rounded-md font-label text-label-sm transition-colors ${
+        isCur
+          ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-semibold"
+          : "text-light-on-surface-variant dark:text-dark-on-surface-variant"
+      }`;
+    });
+  }
+
+  function renderModalQuickLinks(nb) {
+    const el = document.getElementById("modal-quick-links-list");
+    el.innerHTML = (nb.links || [])
+      .map(
+        (l) =>
+          `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-[12px] hover:opacity-85">${escapeHtml(
+            l.title || l.url
+          )} ↗</a>`
+      )
+      .join("");
+  }
+
+  function closeSessionModal(openNotebookAfter = false) {
+    clearInterval(modalState.intervalId);
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      stopVoiceRecording();
+    }
+    const nb = state.notebooks.find((n) => n.id === modalState.notebookId);
+    if (nb) {
+      nb.notes = document.getElementById("modal-scratchpad").value;
+      nb.updatedAt = new Date().toISOString();
+      scheduleSave();
+    }
+    modalState.open = false;
+    document.getElementById("session-modal").hidden = true;
+    if (openNotebookAfter && nb) {
+      state.sessionsCompleted = (state.sessionsCompleted || 0) + 1;
+      addXP(45, Math.max(1, state.studio.speakMinutes || 1));
+      if (modalState.mode === "idioma") {
+        completeHabitAuto("idiomas", `Prática oral: ${nb.title}`);
+      } else {
+        completeHabitAuto("temas", `Tema estudado: ${nb.title}`);
+      }
+      activeNotebookId = nb.id;
+      navigateTo("cadernos");
+      renderNotebooksView();
+    }
+  }
+
+  // ==================== VOICE RECORDING + FASTER-WHISPER TRANSCRIPTION ====================
+  async function toggleVoiceRecording(target) {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      stopVoiceRecording();
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("Microfone indisponível neste navegador.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedChunks = [];
+      recordingTarget = target;
+      recordingStartMs = Date.now();
+
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
+      mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      mediaRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+      };
+
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const durationSec = Math.max(1, Math.round((Date.now() - recordingStartMs) / 1000));
+        const blob = new Blob(recordedChunks, { type: mediaRecorder.mimeType || "audio/webm" });
+        setRecordingUI(target, false, "Transcrevendo com Whisper local...");
+        await uploadAndTranscribe(blob, target, durationSec);
+      };
+
+      mediaRecorder.start();
+      setRecordingUI(target, true, "Gravando... clique novamente para encerrar e transcrever.");
+    } catch (err) {
+      showToast("Permita o acesso ao microfone para gravar sua fala.");
+      console.error(err);
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+    }
+  }
+
+  function setRecordingUI(target, isRecording, statusText) {
+    if (target === "notebook") {
+      const btn = document.getElementById("nb-record-btn");
+      document.getElementById("nb-record-icon").textContent = isRecording ? "stop" : "mic";
+      document.getElementById("nb-record-label").textContent = isRecording ? "Parar e transcrever" : "Gravar voz & transcrever";
+      btn.classList.toggle("mic-recording", isRecording);
+      document.getElementById("nb-voice-status").textContent = statusText || "";
+    } else if (target === "modal") {
+      const btn = document.getElementById("modal-record-toggle");
+      document.getElementById("modal-record-icon").textContent = isRecording ? "stop" : "mic";
+      document.getElementById("modal-record-label").textContent = isRecording ? "Parar e transcrever" : "Gravar minha fala";
+      btn.classList.toggle("mic-recording", isRecording);
+      document.getElementById("modal-voice-status").textContent = statusText || "";
+    }
+  }
+
+  async function uploadAndTranscribe(blob, target, durationSec) {
+    const nbId = target === "modal" ? modalState.notebookId : activeNotebookId;
+    const nb = state.notebooks.find((n) => n.id === nbId);
+    if (!nb) return;
+
+    const lang =
+      target === "modal"
+        ? document.getElementById("modal-voice-lang").value
+        : document.getElementById("nb-voice-lang").value;
+
+    const form = new FormData();
+    form.append("audio", blob, "gravacao.webm");
+    form.append("language", lang);
+
+    const durLabel = `${Math.floor(durationSec / 60)}m ${durationSec % 60}s`;
+
+    try {
+      const res = await fetch("/api/transcribe", { method: "POST", body: form });
+      const data = await res.json();
+
+      if (data.ok) {
+        const rec = {
+          id: uid(),
+          createdAt: new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+          durationLabel: durLabel,
+          audioUrl: data.audioUrl,
+          transcript: data.transcript || "(nenhuma fala detectada)",
+          model: data.model || "whisper"
+        };
+        nb.recordings = nb.recordings || [];
+        nb.recordings.unshift(rec);
+
+        if (data.transcript) {
+          const prefix = nb.notes ? nb.notes.trim() + "\n\n" : "";
+          nb.notes = `${prefix}[Fala · ${rec.createdAt}]\n${data.transcript}`;
+        }
+        nb.updatedAt = new Date().toISOString();
+        addXP(30, Math.max(1, Math.round(durationSec / 60)));
+        scheduleSave();
+
+        setRecordingUI(target, false, `Transcrito em ${data.processingSeconds}s (${data.model}).`);
+        showToast("Fala transcrita e salva no caderno!");
+        completeHabitAuto("caderno", `Gravação de voz em "${nb.title}"`);
+
+        if (target === "modal") {
+          document.getElementById("modal-scratchpad").value = nb.notes;
+        } else {
+          renderNotebookEditor();
+        }
+      } else {
+        setRecordingUI(target, false, data.error || "Falha na transcrição.");
+        showToast(data.error || "Erro ao transcrever.");
+      }
+    } catch {
+      setRecordingUI(target, false, "Servidor Python offline. Rode iniciar_rebrain.bat para ativar o Whisper local.");
+      showToast("Inicie o servidor Python local (iniciar_rebrain.bat) para usar a transcrição Whisper.");
+    }
+  }
+
+  // ==================== CADERNOS (NOTEBOOKS) + LLM ENHANCEMENT ====================
+  function renderNotebooksView() {
+    const query = (document.getElementById("notebook-search").value || "").toLowerCase().trim();
+
+    document.querySelectorAll(".nb-filter-btn").forEach((btn) => {
+      const active = btn.dataset.nbFilter === notebookFilter;
+      btn.className = `nb-filter-btn px-2.5 py-1 rounded-full font-label text-label-sm border cursor-pointer ${
+        active
+          ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/40"
+          : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+      }`;
+    });
+
+    const filtered = state.notebooks.filter((nb) => {
+      if (notebookFilter === "tema" && nb.type !== "tema") return false;
+      if (notebookFilter === "idioma" && nb.type !== "idioma") return false;
+      if (notebookFilter === "leitura" && nb.type !== "leitura") return false;
+      if (notebookFilter === "dominado" && nb.status !== "dominado") return false;
+      if (!query) return true;
+      return (
+        (nb.title || "").toLowerCase().includes(query) ||
+        (nb.category || "").toLowerCase().includes(query) ||
+        (nb.notes || "").toLowerCase().includes(query)
+      );
+    });
+
+    const listEl = document.getElementById("notebooks-list");
+    listEl.innerHTML = filtered.length
+      ? filtered
+          .map((nb) => {
+            const active = nb.id === activeNotebookId;
+            return `<button type="button" data-open-nb="${nb.id}" class="w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
+              active
+                ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose/50"
+                : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/40"
+            }">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-label text-[11px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(nb.category || "Geral")}</span>
+                <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${formatDateBR(nb.updatedAt)}</span>
+              </div>
+              <p class="font-title text-title-md line-clamp-1">${escapeHtml(nb.title || "Sem título")}</p>
+              <div class="flex items-center gap-3 mt-1 text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span>🔗 ${(nb.links || []).length}</span>
+                <span>🎙️ ${(nb.recordings || []).length}</span>
+                ${nb.aiSummary ? "<span>✨ IA</span>" : ""}
+              </div>
+            </button>`;
+          })
+          .join("")
+      : `<p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhum caderno encontrado.</p>`;
+
+    listEl.querySelectorAll("[data-open-nb]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeNotebookId = btn.dataset.openNb;
+        renderNotebooksView();
+      });
+    });
+
+    renderNotebookEditor();
+  }
+
+  function renderNotebookEditor() {
+    const nb = state.notebooks.find((n) => n.id === activeNotebookId);
+    const emptyEl = document.getElementById("notebook-empty-state");
+    const cardEl = document.getElementById("notebook-editor-card");
+
+    if (!nb) {
+      emptyEl.hidden = false;
+      cardEl.hidden = true;
+      return;
+    }
+
+    emptyEl.hidden = true;
+    cardEl.hidden = false;
+
+    document.getElementById("nb-title-input").value = nb.title || "";
+    document.getElementById("nb-type-select").value = nb.type || "tema";
+    document.getElementById("nb-category-input").value = nb.category || "";
+    document.getElementById("nb-status-select").value = nb.status || "em-estudo";
+    document.getElementById("nb-voice-lang").value = nb.type === "idioma" ? "en" : "pt";
+    document.getElementById("nb-notes-textarea").value = nb.notes || "";
+    document.getElementById("nb-notes-preview").innerHTML = renderSimpleMarkdown(nb.notes || "");
+
+    // AI summary box
+    const aiBox = document.getElementById("nb-ai-box");
+    if (nb.aiSummary) {
+      aiBox.hidden = false;
+      document.getElementById("nb-ai-provider").textContent = nb.aiProvider || "IA";
+      document.getElementById("nb-ai-rendered").innerHTML = renderSimpleMarkdown(nb.aiSummary);
+    } else {
+      aiBox.hidden = true;
+    }
+
+    // Links list
+    const linksEl = document.getElementById("nb-links-list");
+    linksEl.innerHTML = (nb.links || []).length
+      ? nb.links
+          .map(
+            (l) => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="flex items-center gap-2 min-w-0 flex-1 hover:underline">
+            <span class="px-2 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-[11px] font-label shrink-0">${escapeHtml(l.kind || "Link")}</span>
+            <span class="font-body text-body-md truncate">${escapeHtml(l.title || l.url)}</span>
+          </a>
+          <button type="button" data-del-link="${l.id}" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
+        </div>`
+          )
+          .join("")
+      : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum link salvo ainda neste caderno.</p>`;
+
+    linksEl.querySelectorAll("[data-del-link]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        nb.links = (nb.links || []).filter((x) => x.id !== btn.dataset.delLink);
+        nb.updatedAt = new Date().toISOString();
+        scheduleSave();
+        renderNotebookEditor();
+      });
+    });
+
+    // Recordings list
+    const recs = nb.recordings || [];
+    document.getElementById("nb-recordings-count").textContent = `${recs.length} gravação(ões)`;
+    const recsEl = document.getElementById("nb-recordings-list");
+    recsEl.innerHTML = recs.length
+      ? recs
+          .map(
+            (r) => `
+        <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(r.createdAt)} · ${escapeHtml(r.durationLabel || "")}</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-enhance-rec="${r.id}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">✨ Melhorar esta fala</button>
+              <button type="button" data-del-rec="${r.id}" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
+            </div>
+          </div>
+          ${r.audioUrl ? `<audio controls src="${escapeHtml(r.audioUrl)}" class="w-full h-9"></audio>` : ""}
+          <p class="font-body text-body-md leading-relaxed">${escapeHtml(r.transcript)}</p>
+        </div>`
+          )
+          .join("")
+      : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique em "Gravar voz & transcrever" para registrar sua explicação em áudio e texto.</p>`;
+
+    recsEl.querySelectorAll("[data-enhance-rec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const rec = (nb.recordings || []).find((x) => x.id === btn.dataset.enhanceRec);
+        if (rec) enhanceNotebookWithAI(nb, rec.transcript);
+      });
+    });
+
+    recsEl.querySelectorAll("[data-del-rec]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        nb.recordings = (nb.recordings || []).filter((x) => x.id !== btn.dataset.delRec);
+        scheduleSave();
+        renderNotebookEditor();
+      });
+    });
+  }
+
+  async function enhanceNotebookWithAI(nb, customSourceText = null) {
+    const sourceText = (customSourceText || nb.notes || "").trim();
+    if (!sourceText) {
+      showToast("Escreva ou grave uma transcrição antes de aprimorar com IA.");
+      return;
+    }
+    const labelEl = document.getElementById("nb-enhance-label");
+    labelEl.textContent = "Organizando com IA...";
+    try {
+      const res = await fetch("/api/enhance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          transcript: sourceText,
+          topic: nb.title,
+          category: nb.category,
+          mode: nb.type === "idioma" ? "idioma" : "tema"
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        nb.aiSummary = data.structuredNotebook;
+        nb.aiProvider = data.provider;
+        nb.updatedAt = new Date().toISOString();
+        scheduleSave();
+        renderNotebookEditor();
+        showToast(data.warning || `Caderno aprimorado via ${data.provider}!`);
+        completeHabitAuto("caderno", `Caderno "${nb.title}" aprimorado com IA`);
+      } else {
+        showToast(data.error || "Não foi possível aprimorar agora.");
+      }
+    } catch {
+      showToast("Servidor Python offline — inicie iniciar_rebrain.bat para aprimorar com IA.");
+    } finally {
+      labelEl.textContent = "Melhorar caderno com IA";
+    }
+  }
+
+  // ==================== IDIOMAS (MULTI-IDIOMA + FLASHCARDS) ====================
+  function getPromptsForLanguage(lang) {
+    const map = window.REBRAIN_LANGUAGE_PROMPTS_BY_CODE || {};
+    return map[lang.whisperCode] || map.default || window.REBRAIN_LANGUAGE_PROMPTS;
+  }
+
+  function renderLanguagesView() {
+    const activeLang = getActiveLanguage();
+    const profiles = state.languages.profiles || [];
+
+    // Language selector tabs
+    const tabsBar = document.getElementById("language-tabs-bar");
+    if (tabsBar) {
+      tabsBar.innerHTML = profiles
+        .map((lang) => {
+          const isCur = lang.id === activeLang.id;
+          return `<div class="inline-flex items-center rounded-full border transition-colors ${
+            isCur
+              ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60"
+          }">
+            <button type="button" data-select-lang="${lang.id}" class="px-3.5 py-1.5 font-label text-label-sm cursor-pointer">${escapeHtml(lang.name)} · ${escapeHtml(lang.level)}</button>
+            ${
+              profiles.length > 1 && lang.id !== "en" && lang.id !== "fr"
+                ? `<button type="button" data-del-lang="${lang.id}" title="Remover idioma" class="pr-2.5 text-xs opacity-75 hover:opacity-100 cursor-pointer">×</button>`
+                : ""
+            }
+          </div>`;
+        })
+        .join("");
+
+      tabsBar.querySelectorAll("[data-select-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.languages.activeLanguageId = btn.dataset.selectLang;
+          const promptEl = document.getElementById("lang-speaking-prompt");
+          if (promptEl) promptEl.textContent = "";
+          scheduleSave();
+          renderLanguagesView();
+          renderHeaderAndDashboard();
+        });
+      });
+
+      tabsBar.querySelectorAll("[data-del-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.languages.profiles = state.languages.profiles.filter((p) => p.id !== btn.dataset.delLang);
+          if (state.languages.activeLanguageId === btn.dataset.delLang) {
+            state.languages.activeLanguageId = state.languages.profiles[0]?.id || "en";
+          }
+          scheduleSave();
+          renderLanguagesView();
+          renderHeaderAndDashboard();
+        });
+      });
+    }
+
+    // Active language platforms
+    const pGrid = document.getElementById("language-platforms-grid");
+    pGrid.innerHTML = (activeLang.platforms || [])
+      .map(
+        (p) => `
+      <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="font-headline text-headline-md">${escapeHtml(p.name)}</h3>
+            <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(p.note)}</p>
+          </div>
+          <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="p-1.5 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container" title="Abrir ${escapeHtml(p.name)}">
+            <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+          </a>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${p.sessionsThisWeek} sessões · ${p.minutes} min</span>
+          <button type="button" data-log-platform="${p.id}" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15 min</button>
+        </div>
+      </article>`
+      )
+      .join("");
+
+    pGrid.querySelectorAll("[data-log-platform]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const plat = (activeLang.platforms || []).find((x) => x.id === btn.dataset.logPlatform);
+        if (plat) {
+          plat.sessionsThisWeek++;
+          plat.minutes += 15;
+          addXP(25, 15);
+          renderLanguagesView();
+          showToast(`+15 min registrados em ${plat.name} (${activeLang.name})!`);
+          completeHabitAuto("idiomas", `${activeLang.name} · +15 min em ${plat.name}`);
+        }
+      });
+    });
+
+    // Flashcards section (MemHack & AnkiWeb)
+    const flashcards = state.languages.flashcards || [];
+    const totalReviews = flashcards.reduce((acc, f) => acc + (f.reviewsThisWeek || 0), 0);
+    const fcBadge = document.getElementById("flashcards-summary-badge");
+    if (fcBadge) fcBadge.textContent = `${totalReviews} revisão(ões) esta semana`;
+
+    const fcGrid = document.getElementById("flashcards-grid");
+    if (fcGrid) {
+      fcGrid.innerHTML = flashcards
+        .map(
+          (fc) => `
+        <div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2.5">
+              <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">style</span>
+              </span>
+              <div>
+                <h3 class="font-title text-title-md">${escapeHtml(fc.name)}</h3>
+                <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(fc.note)}</p>
+              </div>
+            </div>
+            <a href="${escapeHtml(fc.url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose shrink-0">
+              <span>Abrir</span>
+              <span class="material-symbols-outlined text-[15px]">open_in_new</span>
+            </a>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${fc.reviewsThisWeek} revisões · ${fc.minutes} min</span>
+            <button type="button" data-log-flashcard="${fc.id}" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+1 revisão (10m)</button>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      fcGrid.querySelectorAll("[data-log-flashcard]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fc = state.languages.flashcards.find((x) => x.id === btn.dataset.logFlashcard);
+          if (fc) {
+            fc.reviewsThisWeek++;
+            fc.minutes += 10;
+            addXP(20, 10);
+            renderLanguagesView();
+            showToast(`Revisão registrada em ${fc.name}!`);
+            completeHabitAuto("flashcards", `Flashcards no ${fc.name} (${activeLang.name})`);
+          }
+        });
+      });
+    }
+
+    // Level & Sliders for active language
+    document.getElementById("lang-skills-heading").textContent = `Progresso em ${activeLang.name}`;
+    document.getElementById("lang-level-select").value = activeLang.level || "A1";
+    const sEl = document.getElementById("lang-skills-sliders");
+    sEl.innerHTML = Object.entries(activeLang.skills || {})
+      .map(
+        ([k, v]) => `
+      <label class="flex flex-col gap-1">
+        <div class="flex justify-between font-label text-label-sm">
+          <span>${escapeHtml(k)}</span>
+          <span class="font-mono text-light-primary dark:text-soft-neon-pink">${v}%</span>
+        </div>
+        <input type="range" min="0" max="100" value="${v}" data-skill-name="${escapeHtml(k)}" class="lang-skill-slider accent-vibrant-rose">
+      </label>`
+      )
+      .join("");
+
+    sEl.querySelectorAll(".lang-skill-slider").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        activeLang.skills[inp.dataset.skillName] = Number(inp.value);
+        scheduleSave();
+        renderHeaderAndDashboard();
+        inp.previousElementSibling.lastElementChild.textContent = `${inp.value}%`;
+      });
+    });
+
+    // Speaking prompt for active language
+    document.getElementById("lang-speaking-heading").textContent = `Prática Oral em ${activeLang.name}`;
+    document.getElementById("lang-practice-speak-label").textContent = `Falar em ${activeLang.name} (1 min)`;
+    document.getElementById("new-lang-notebook-label").textContent = `Novo Caderno de ${activeLang.name}`;
+
+    const promptEl = document.getElementById("lang-speaking-prompt");
+    const prompts = getPromptsForLanguage(activeLang);
+    if (!promptEl.textContent || !prompts.includes(promptEl.textContent)) {
+      promptEl.textContent = prompts[0];
+    }
+
+    // Recent language notebooks
+    const langNbs = state.notebooks.filter((n) => n.type === "idioma");
+    const grid = document.getElementById("lang-notebooks-grid");
+    grid.innerHTML = langNbs.length
+      ? langNbs
+          .slice(0, 6)
+          .map(
+            (nb) => `
+        <button type="button" data-open-lang-nb="${nb.id}" class="text-left p-3.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose transition-colors cursor-pointer">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="font-label text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${escapeHtml(nb.category || "Idioma")}</span>
+          </div>
+          <p class="font-title text-title-md line-clamp-1">${escapeHtml(nb.title)}</p>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2 mt-1">${escapeHtml(nb.notes || "Sem anotações ainda.")}</p>
+        </button>`
+          )
+          .join("")
+      : `<p class="text-body-md text-light-on-surface-variant col-span-3">Crie seu primeiro Caderno de ${escapeHtml(activeLang.name)} para salvar expressões, links e áudios das suas aulas.</p>`;
+
+    grid.querySelectorAll("[data-open-lang-nb]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeNotebookId = btn.dataset.openLangNb;
+        navigateTo("cadernos");
+      });
+    });
+  }
+
+  // ==================== TYPING TRAINER (VOCATYPE STYLE) ====================
+  let typingState = { lessonIdx: 0, startTime: null, finished: false };
+
+  function initTypingTrainer() {
+    const sel = document.getElementById("typing-lesson-select");
+    sel.innerHTML = window.REBRAIN_TYPING_LESSONS.map(
+      (l, i) => `<option value="${i}">${escapeHtml(l.title)}</option>`
+    ).join("");
+    sel.addEventListener("change", () => {
+      typingState.lessonIdx = Number(sel.value);
+      resetTyping();
+    });
+    document.getElementById("typing-reset-btn").addEventListener("click", resetTyping);
+    document.getElementById("typing-input").addEventListener("input", onTypingInput);
+    resetTyping();
+  }
+
+  function resetTyping() {
+    typingState.startTime = null;
+    typingState.finished = false;
+    document.getElementById("typing-input").value = "";
+    document.getElementById("typing-wpm").textContent = "0";
+    document.getElementById("typing-acc").textContent = "100%";
+    renderTypingDisplay("");
+    renderTypingHistory();
+  }
+
+  function renderTypingDisplay(typed) {
+    const target = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx].text;
+    const html = target
+      .split("")
+      .map((ch, idx) => {
+        if (idx < typed.length) {
+          const cls = typed[idx] === ch ? "typing-char-correct" : "typing-char-wrong";
+          return `<span class="${cls}">${escapeHtml(ch)}</span>`;
+        }
+        if (idx === typed.length) {
+          return `<span class="typing-char-current">${escapeHtml(ch)}</span>`;
+        }
+        return `<span class="opacity-60">${escapeHtml(ch)}</span>`;
+      })
+      .join("");
+    document.getElementById("typing-display").innerHTML = html;
+  }
+
+  function onTypingInput(e) {
+    const val = e.target.value;
+    const target = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx].text;
+    if (!typingState.startTime && val.length > 0) {
+      typingState.startTime = Date.now();
+    }
+    renderTypingDisplay(val);
+
+    let correct = 0;
+    for (let i = 0; i < val.length; i++) {
+      if (val[i] === target[i]) correct++;
+    }
+    const acc = val.length ? Math.round((correct / val.length) * 100) : 100;
+    const elapsedMin = typingState.startTime ? Math.max(0.05, (Date.now() - typingState.startTime) / 60000) : 1;
+    const wpm = Math.round((correct / 5) / elapsedMin);
+
+    document.getElementById("typing-wpm").textContent = String(wpm);
+    document.getElementById("typing-acc").textContent = `${acc}%`;
+
+    if (val.length >= target.length && !typingState.finished) {
+      typingState.finished = true;
+      state.typing.bestWpm = Math.max(state.typing.bestWpm || 0, wpm);
+      state.typing.lastAccuracy = acc;
+      state.typing.sessions.unshift({ wpm, acc, date: todayKey() });
+      state.typing.sessions = state.typing.sessions.slice(0, 10);
+      addXP(25, 3);
+      playSoftChime("done");
+      showToast(`Treino concluído! ${wpm} PPM com ${acc}% de precisão.`);
+      completeHabitAuto("digitacao", `Treino integrado (${wpm} PPM · ${acc}%)`);
+      renderTypingHistory();
+    }
+  }
+
+  function renderTypingHistory() {
+    const el = document.getElementById("typing-history");
+    const list = state.typing.sessions || [];
+    el.innerHTML = list.length
+      ? `<span>Últimos treinos:</span> ` +
+        list
+          .slice(0, 5)
+          .map(
+            (s) =>
+              `<span class="px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]">${s.wpm} PPM · ${s.acc}%</span>`
+          )
+          .join("")
+      : `<span>Dica: mantenha postura relaxada e priorize a precisão antes da velocidade.</span>`;
+  }
+
+  // ==================== JOGOS COGNITIVOS (HUB + MURDOKU + NATIVOS) ====================
+  function setGameSubtab(tab) {
+    activeGameSubtab = tab;
+    ["hub", "murdoku", "sudoku-nativo", "stroop", "memoria"].forEach((t) => {
+      const el = document.getElementById(`game-subview-${t}`);
+      if (el) el.hidden = t !== tab;
+    });
+    document.querySelectorAll(".game-subtab-btn").forEach((btn) => {
+      const act = btn.dataset.gameSubtab === tab;
+      btn.classList.toggle("bg-light-primary-container", act);
+      btn.classList.toggle("dark:bg-dark-primary-container", act);
+      btn.classList.toggle("text-light-on-primary-container", act);
+      btn.classList.toggle("dark:text-dark-on-primary-container", act);
+    });
+    if (tab === "murdoku") {
+      const ifr = document.getElementById("murdoku-iframe");
+      if (ifr && !ifr.src) {
+        ifr.src = "https://murdoku.com/play/?lang=pt";
+      }
+    }
+  }
+
+  function toggleGameDoneToday(gameId, xp = 35) {
+    const key = todayKey();
+    state.gamesCompletedByDate[key] = state.gamesCompletedByDate[key] || [];
+    const arr = state.gamesCompletedByDate[key];
+    const idx = arr.indexOf(gameId);
+    if (idx >= 0) {
+      arr.splice(idx, 1);
+    } else {
+      arr.push(gameId);
+      state.sessionsCompleted = (state.sessionsCompleted || 0) + 1;
+      addXP(xp, 5);
+      showToast(`Jogo concluído! +${xp} XP cognitivos.`);
+      const gName = window.REBRAIN_GAMES.find((x) => x.id === gameId)?.name || gameId;
+      completeHabitAuto("jogos", `Jogo concluído: ${gName}`);
+    }
+    scheduleSave();
+    renderGamesHub();
+    renderHeaderAndDashboard();
+  }
+
+  function renderGamesHub() {
+    const doneToday = state.gamesCompletedByDate[todayKey()] || [];
+    document.getElementById("games-daily-counter").textContent = `${doneToday.length} jogo(s) concluído(s) hoje`;
+
+    // Sidebar compact pills for external games
+    const sidePills = document.getElementById("sidebar-external-game-pills");
+    if (sidePills) {
+      sidePills.innerHTML = window.REBRAIN_GAMES.filter((g) => !g.embeddable && !g.hasNative)
+        .map(
+          (g) =>
+            `<button type="button" data-quick-open-url="${escapeHtml(g.url)}" class="px-2 py-0.5 rounded-full text-[11px] font-label bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose hover:text-light-primary cursor-pointer">${escapeHtml(
+              g.name
+            )}</button>`
+        )
+        .join("");
+
+      sidePills.querySelectorAll("[data-quick-open-url]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.open(btn.dataset.quickOpenUrl, "_blank", "width=1120,height=820");
+        });
+      });
+    }
+
+    const grid = document.getElementById("games-hub-grid");
+    grid.innerHTML = window.REBRAIN_GAMES.map((g) => {
+      const isDone = doneToday.includes(g.id);
+      return `
+      <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border ${
+        isDone ? "border-vibrant-rose/60" : "border-light-outline-variant dark:border-dark-outline-variant"
+      } flex flex-col justify-between gap-3">
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px]">
+              <span class="material-symbols-outlined text-[14px]">${g.icon}</span>
+              ${escapeHtml(g.pillar)}
+            </span>
+            <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">+${g.xp} XP</span>
+          </div>
+          <h3 class="font-headline text-headline-md">${escapeHtml(g.name)}</h3>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(g.description)}</p>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          ${
+            g.embeddable
+              ? `<button type="button" data-open-embed="murdoku" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>`
+              : g.hasNative
+              ? `<div class="flex gap-1.5">
+                   <button type="button" data-open-embed="sudoku-nativo" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>
+                   <button type="button" data-open-ext="${escapeHtml(g.url)}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>
+                 </div>`
+              : `<button type="button" data-open-ext="${escapeHtml(g.url)}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir janela ↗</button>`
+          }
+          <button type="button" data-toggle-done="${g.id}" data-game-xp="${g.xp}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer ${
+            isDone
+              ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+              : "text-light-on-surface-variant hover:text-light-primary"
+          }">
+            <span class="material-symbols-outlined text-[16px]">${isDone ? "check_circle" : "radio_button_unchecked"}</span>
+            <span>${isDone ? "Feito hoje" : "Marcar feito"}</span>
+          </button>
+        </div>
+      </article>`;
+    }).join("");
+
+    grid.querySelectorAll("[data-open-embed]").forEach((btn) => {
+      btn.addEventListener("click", () => setGameSubtab(btn.dataset.openEmbed));
+    });
+    grid.querySelectorAll("[data-open-ext]").forEach((btn) => {
+      btn.addEventListener("click", () => window.open(btn.dataset.openExt, "_blank", "width=1120,height=820"));
+    });
+    grid.querySelectorAll("[data-toggle-done]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleGameDoneToday(btn.dataset.toggleDone, Number(btn.dataset.gameXp)));
+    });
+  }
+
+  // ==================== NATIVE SUDOKU ====================
+  let sudokuIdx = 0;
+  let sudokuValues = [];
+
+  function initSudoku() {
+    const sel = document.getElementById("sudoku-level-select");
+    sel.addEventListener("change", () => {
+      sudokuIdx = Number(sel.value);
+      loadSudoku();
+    });
+    document.getElementById("sudoku-reset-btn").addEventListener("click", loadSudoku);
+    document.getElementById("sudoku-hint-btn").addEventListener("click", giveSudokuHint);
+    loadSudoku();
+  }
+
+  function loadSudoku() {
+    const data = window.REBRAIN_SUDOKU_PUZZLES[sudokuIdx];
+    sudokuValues = [...data.puzzle];
+    document.getElementById("sudoku-feedback").textContent = "Preencha os números de 1 a 9 sem repetir na linha, coluna ou bloco 3×3.";
+    renderSudokuBoard();
+  }
+
+  function renderSudokuBoard() {
+    const data = window.REBRAIN_SUDOKU_PUZZLES[sudokuIdx];
+    const board = document.getElementById("sudoku-board");
+    board.innerHTML = sudokuValues
+      .map((val, idx) => {
+        const r = Math.floor(idx / 9);
+        const c = idx % 9;
+        const fixed = data.puzzle[idx] !== 0;
+        const borderR = (c === 2 || c === 5) ? "sudoku-border-right" : "";
+        const borderB = (r === 2 || r === 5) ? "sudoku-border-bottom" : "";
+        const wrong = val !== 0 && val !== data.solution[idx];
+        return `<input type="text" maxlength="1" inputmode="numeric" data-s-idx="${idx}" value="${val || ""}" ${fixed ? "readonly" : ""} class="sudoku-cell w-full text-center font-mono text-base sm:text-lg border border-light-outline-variant dark:border-dark-outline-variant p-0 focus:ring-1 focus:ring-vibrant-rose ${borderR} ${borderB} ${
+          fixed
+            ? "bg-light-primary-container/40 dark:bg-dark-primary-container/40 font-bold"
+            : wrong
+            ? "bg-error/10 text-error font-semibold"
+            : "bg-light-surface dark:bg-dark-surface text-light-primary dark:text-soft-neon-pink font-semibold"
+        }">`;
+      })
+      .join("");
+
+    board.querySelectorAll("input:not([readonly])").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const clean = inp.value.replace(/[^1-9]/g, "");
+        inp.value = clean;
+        const idx = Number(inp.dataset.sIdx);
+        sudokuValues[idx] = clean ? Number(clean) : 0;
+        const wrong = sudokuValues[idx] !== 0 && sudokuValues[idx] !== data.solution[idx];
+        inp.classList.toggle("text-error", wrong);
+        inp.classList.toggle("bg-error/10", wrong);
+        if (sudokuValues.every((v, i) => v === data.solution[i])) {
+          document.getElementById("sudoku-feedback").textContent = "Parabéns! Sudoku resolvido com perfeição.";
+          toggleGameDoneToday("sudoku", 45);
+          playSoftChime("done");
+        }
+      });
+    });
+  }
+
+  function giveSudokuHint() {
+    const data = window.REBRAIN_SUDOKU_PUZZLES[sudokuIdx];
+    const emptyIdx = sudokuValues.findIndex((v, i) => v !== data.solution[i]);
+    if (emptyIdx >= 0) {
+      sudokuValues[emptyIdx] = data.solution[emptyIdx];
+      renderSudokuBoard();
+    }
+  }
+
+  // ==================== NATIVE STROOP ====================
+  const STROOP_COLORS = [
+    { name: "Rosa", hex: "#DB2777" },
+    { name: "Azul", hex: "#2563EB" },
+    { name: "Verde", hex: "#16A34A" },
+    { name: "Âmbar", hex: "#D97706" }
+  ];
+  let stroopState = { active: false, round: 0, score: 0, currentColor: null };
+
+  function initStroop() {
+    const btns = document.getElementById("stroop-buttons");
+    btns.innerHTML = STROOP_COLORS.map(
+      (c) => `<button type="button" data-stroop-pick="${c.name}" class="py-2.5 px-3 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm hover:border-vibrant-rose cursor-pointer">${c.name}</button>`
+    ).join("");
+    btns.querySelectorAll("[data-stroop-pick]").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (!stroopState.active) return;
+        if (b.dataset.stroopPick === stroopState.currentColor.name) stroopState.score++;
+        stroopState.round++;
+        nextStroopRound();
+      });
+    });
+    document.getElementById("stroop-start-btn").addEventListener("click", () => {
+      stroopState = { active: true, round: 0, score: 0, currentColor: null };
+      nextStroopRound();
+    });
+  }
+
+  function nextStroopRound() {
+    document.getElementById("stroop-progress").textContent = `${stroopState.round} / 12`;
+    document.getElementById("stroop-score").textContent = `Acertos: ${stroopState.score}`;
+    const wordEl = document.getElementById("stroop-word");
+    if (stroopState.round >= 12) {
+      stroopState.active = false;
+      wordEl.style.color = "";
+      wordEl.textContent = `${Math.round((stroopState.score / 12) * 100)}% precisão`;
+      addXP(30, 2);
+      showToast(`Stroop concluído: ${stroopState.score}/12 acertos (+30 XP)!`);
+      completeHabitAuto("jogos", `Atenção Seletiva (${stroopState.score}/12)`);
+      return;
+    }
+    const wordObj = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+    const colorObj = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
+    stroopState.currentColor = colorObj;
+    wordEl.textContent = wordObj.name.toUpperCase();
+    wordEl.style.color = colorObj.hex;
+  }
+
+  // ==================== NATIVE VISUAL MEMORY ====================
+  let memState = { level: 1, pattern: [], picks: [], accepting: false };
+
+  function initMemoryGame() {
+    const grid = document.getElementById("mem-grid");
+    grid.innerHTML = Array.from({ length: 16 })
+      .map(
+        (_, i) =>
+          `<button type="button" data-mem-cell="${i}" class="rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant transition-colors cursor-pointer"></button>`
+      )
+      .join("");
+    grid.querySelectorAll("[data-mem-cell]").forEach((cell) => {
+      cell.addEventListener("click", () => onMemClick(Number(cell.dataset.memCell), cell));
+    });
+    document.getElementById("mem-start-btn").addEventListener("click", () => {
+      memState.level = 1;
+      startMemRound();
+    });
+  }
+
+  function startMemRound() {
+    memState.accepting = false;
+    memState.picks = [];
+    const count = Math.min(9, 2 + memState.level);
+    const chosen = new Set();
+    while (chosen.size < count) chosen.add(Math.floor(Math.random() * 16));
+    memState.pattern = [...chosen];
+    document.getElementById("mem-level").textContent = `Nível ${memState.level}`;
+    document.getElementById("mem-status").textContent = "Observe...";
+    const cells = document.querySelectorAll("[data-mem-cell]");
+    cells.forEach((c, i) => {
+      c.classList.remove("bg-vibrant-rose", "dark:bg-soft-neon-pink", "bg-error/50");
+      if (chosen.has(i)) c.classList.add("bg-vibrant-rose", "dark:bg-soft-neon-pink");
+    });
+    setTimeout(() => {
+      cells.forEach((c) => c.classList.remove("bg-vibrant-rose", "dark:bg-soft-neon-pink"));
+      memState.accepting = true;
+      document.getElementById("mem-status").textContent = "Sua vez!";
+    }, 1450);
+  }
+
+  function onMemClick(idx, cell) {
+    if (!memState.accepting || memState.picks.includes(idx)) return;
+    if (memState.pattern.includes(idx)) {
+      memState.picks.push(idx);
+      cell.classList.add("bg-vibrant-rose", "dark:bg-soft-neon-pink");
+      if (memState.picks.length === memState.pattern.length) {
+        memState.accepting = false;
+        document.getElementById("mem-status").textContent = "Perfeito!";
+        addXP(20, 1);
+        completeHabitAuto("jogos", `Memória Visual (Nível ${memState.level})`);
+        memState.level++;
+        setTimeout(startMemRound, 850);
+      }
+    } else {
+      memState.accepting = false;
+      cell.classList.add("bg-error/50");
+      document.getElementById("mem-status").textContent = `Você chegou ao Nível ${memState.level}.`;
+    }
+  }
+
+  // ==================== SETTINGS & GOOGLE DRIVE ====================
+  function updateWhisperBadge() {
+    const badge = document.getElementById("whisper-status-badge");
+    if (!badge) return;
+    if (!serverOnline) {
+      badge.textContent = "Servidor offline";
+    } else if (whisperAvailable) {
+      badge.textContent = "faster-whisper ativo ✓";
+    } else {
+      badge.textContent = "Instale faster-whisper";
+    }
+  }
+
+  function toggleProviderFields(provider) {
+    document.getElementById("cfg-gemini-fields").hidden = provider !== "gemini";
+    document.getElementById("cfg-openai-fields").hidden = provider !== "openai";
+    document.getElementById("cfg-ollama-fields").hidden = provider !== "ollama";
+  }
+
+  function populateSettingsForm(s) {
+    document.getElementById("cfg-whisper-model").value = s.whisperModel || "small";
+    document.getElementById("cfg-whisper-lang").value = s.whisperLanguage || "pt";
+    document.getElementById("cfg-llm-provider").value = s.llmProvider || "local";
+    document.getElementById("cfg-gemini-model").value = s.geminiModel || "gemini-2.5-flash";
+    document.getElementById("cfg-openai-model").value = s.openaiModel || "gpt-4o-mini";
+    document.getElementById("cfg-ollama-url").value = s.ollamaUrl || "http://localhost:11434";
+    document.getElementById("cfg-ollama-model").value = s.ollamaModel || "llama3.2";
+    document.getElementById("cfg-drive-folder").value = s.driveSyncFolder || "";
+    document.getElementById("gemini-key-hint").textContent = s.hasGeminiKey ? "(salva)" : "";
+    document.getElementById("openai-key-hint").textContent = s.hasOpenaiKey ? "(salva)" : "";
+    toggleProviderFields(s.llmProvider || "local");
+  }
+
+  // ==================== BIND EVENTS ====================
+  function bindEvents() {
+    // Theme toggle
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      state.darkMode = isDark;
+      document.getElementById("theme-icon").textContent = isDark ? "light_mode" : "dark_mode";
+      document.getElementById("theme-toggle").setAttribute("aria-pressed", String(isDark));
+      scheduleSave();
+    });
+
+    // Color theme popover toggle
+    const colorBtn = document.getElementById("color-theme-toggle");
+    const colorPop = document.getElementById("color-theme-popover");
+    if (colorBtn && colorPop) {
+      colorBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        colorPop.hidden = !colorPop.hidden;
+        colorBtn.setAttribute("aria-expanded", String(!colorPop.hidden));
+      });
+      document.addEventListener("click", (e) => {
+        if (!colorPop.hidden && !colorPop.contains(e.target) && !colorBtn.contains(e.target)) {
+          colorPop.hidden = true;
+          colorBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    // Mobile sidebar
+    document.getElementById("open-sidebar-btn").addEventListener("click", () => setMobileSidebar(true));
+    document.getElementById("close-sidebar-btn").addEventListener("click", () => setMobileSidebar(false));
+    document.getElementById("sidebar-backdrop").addEventListener("click", () => setMobileSidebar(false));
+
+    // Add custom habit form
+    const addHabitForm = document.getElementById("add-habit-form");
+    if (addHabitForm) {
+      addHabitForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("new-habit-input");
+        const name = inp.value.trim();
+        if (!name) return;
+        state.habits.items.push({
+          id: uid(),
+          name,
+          icon: "check_circle",
+          autoKey: null,
+          nav: null,
+          custom: true
+        });
+        inp.value = "";
+        scheduleSave();
+        renderHabits();
+        showToast("Novo hábito adicionado!");
+      });
+    }
+
+    // Navigation clicks
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        navigateTo(btn.dataset.nav, {
+          gameTab: btn.dataset.gameTab,
+          langTab: btn.dataset.langTab
+        });
+      });
+    });
+
+    // Routine add form
+    document.getElementById("add-routine-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("new-routine-input");
+      const text = inp.value.trim();
+      if (!text) return;
+      state.routine.push({ id: uid(), text, badge: "Rotina", done: false });
+      inp.value = "";
+      scheduleSave();
+      renderRoutine();
+    });
+
+    // Stopwatch on Dashboard
+    let swSec = 0;
+    let swInt = null;
+    const fmtSw = (s) =>
+      `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+    document.getElementById("add-practice-btn").addEventListener("click", () => {
+      addXP(20, 15);
+      showToast("+15 min registrados na sua semana!");
+    });
+    document.getElementById("stopwatch-toggle").addEventListener("click", () => {
+      if (swInt) {
+        clearInterval(swInt);
+        swInt = null;
+        document.getElementById("stopwatch-toggle-icon").textContent = "play_arrow";
+        document.getElementById("stopwatch-toggle-label").textContent = "Retomar";
+      } else {
+        swInt = setInterval(() => {
+          swSec++;
+          document.getElementById("stopwatch-display").textContent = fmtSw(swSec);
+        }, 1000);
+        document.getElementById("stopwatch-toggle-icon").textContent = "pause";
+        document.getElementById("stopwatch-toggle-label").textContent = "Pausar";
+      }
+    });
+    document.getElementById("stopwatch-save").addEventListener("click", () => {
+      if (swSec === 0) return;
+      const mins = Math.max(1, Math.round(swSec / 60));
+      clearInterval(swInt);
+      swInt = null;
+      swSec = 0;
+      document.getElementById("stopwatch-display").textContent = "00:00:00";
+      document.getElementById("stopwatch-toggle-icon").textContent = "play_arrow";
+      document.getElementById("stopwatch-toggle-label").textContent = "Iniciar";
+      addXP(mins * 2, mins);
+      showToast(`Sessão de ${mins} min salva!`);
+    });
+
+    // Synchronized Reading Stopwatch (Visão Geral + aba Leitura de Livros)
+    let readSwSec = 0;
+    let readSwInt = null;
+    const syncReadSwUI = () => {
+      const txt = fmtSw(readSwSec);
+      const running = !!readSwInt;
+      const lbl = running ? "Pausar" : readSwSec > 0 ? "Retomar" : "Iniciar";
+      const ico = running ? "pause" : "play_arrow";
+      ["read-sw-display", "read-view-sw-display"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = txt;
+      });
+      ["read-sw-toggle-label", "read-view-sw-label"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = lbl;
+      });
+      ["read-sw-toggle-icon", "read-view-sw-icon"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = ico;
+      });
+    };
+
+    const toggleReadSw = () => {
+      if (readSwInt) {
+        clearInterval(readSwInt);
+        readSwInt = null;
+      } else {
+        readSwInt = setInterval(() => {
+          readSwSec++;
+          syncReadSwUI();
+        }, 1000);
+      }
+      syncReadSwUI();
+    };
+
+    const saveReadSw = () => {
+      if (readSwSec === 0) return;
+      const mins = Math.max(1, Math.round(readSwSec / 60));
+      clearInterval(readSwInt);
+      readSwInt = null;
+      readSwSec = 0;
+      syncReadSwUI();
+      addReadingMinutes(mins);
+      showToast(`Leitura de ${mins} min registrada!`);
+    };
+
+    ["read-sw-toggle", "read-view-sw-toggle"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", toggleReadSw);
+    });
+    ["read-sw-save", "read-view-sw-save"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", saveReadSw);
+    });
+    ["add-reading-btn", "read-view-add15"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el)
+        el.addEventListener("click", () => {
+          addReadingMinutes(15);
+          showToast("+15 min de leitura registrados!");
+        });
+    });
+
+    const readingGoalInp = document.getElementById("reading-goal-input");
+    if (readingGoalInp) {
+      readingGoalInp.addEventListener("change", () => {
+        const val = Math.max(15, Number(readingGoalInp.value) || 150);
+        state.reading.weeklyGoalMinutes = val;
+        scheduleSave();
+        renderReading();
+      });
+    }
+
+    const addBookForm = document.getElementById("add-book-form");
+    if (addBookForm) {
+      addBookForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = document.getElementById("book-title-input").value.trim();
+        const author = document.getElementById("book-author-input").value.trim();
+        const totalPages = Number(document.getElementById("book-pages-input").value) || 200;
+        if (!title) return;
+        state.reading.books = state.reading.books || [];
+        state.reading.books.unshift({
+          id: uid(),
+          title,
+          author,
+          totalPages,
+          currentPage: 0,
+          status: "lendo"
+        });
+        document.getElementById("book-title-input").value = "";
+        document.getElementById("book-author-input").value = "";
+        document.getElementById("book-pages-input").value = "";
+        scheduleSave();
+        renderReading();
+        showToast("Livro adicionado à sua estante!");
+      });
+    }
+
+    // Studio mode buttons
+    document.querySelectorAll(".studio-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.studio.mode = btn.dataset.studioMode;
+        scheduleSave();
+        renderStudio();
+      });
+    });
+
+    document.getElementById("cat-all-btn").addEventListener("click", () => {
+      state.studio.selectedCategories = [];
+      state.studio.selectedGroup = "all";
+      scheduleSave();
+      renderStudio();
+    });
+
+    document.querySelectorAll(".group-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.groupFilter;
+        state.studio.selectedGroup = state.studio.selectedGroup === g ? "all" : g;
+        scheduleSave();
+        renderStudio();
+      });
+    });
+
+    document.getElementById("custom-topic-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("custom-topic-input");
+      const val = inp.value.trim();
+      if (!val) return;
+      state.studio.customTopics.push(val);
+      inp.value = "";
+      scheduleSave();
+      renderStudio();
+    });
+
+    document.getElementById("toggle-custom-compact").addEventListener("click", () => {
+      state.studio.customCompact = !state.studio.customCompact;
+      scheduleSave();
+      renderStudio();
+    });
+
+    document.getElementById("spin-topic-btn").addEventListener("click", spinTopic);
+    document.getElementById("start-research-btn").addEventListener("click", () => openSessionModal("research"));
+    document.getElementById("start-speak-btn").addEventListener("click", () => openSessionModal("speak"));
+
+    document.getElementById("save-pauta-btn").addEventListener("click", () => {
+      const cur = state.studio.currentTopic;
+      if (!cur) { showToast("Gire um tema antes de salvar."); return; }
+      if (!state.studio.savedPautas.some((p) => p.title === cur.title)) {
+        state.studio.savedPautas.unshift({ id: uid(), title: cur.title, category: cur.category });
+        scheduleSave();
+        renderStudio();
+        showToast("Pauta salva!");
+      }
+    });
+
+    document.getElementById("open-topic-notebook-btn").addEventListener("click", () => {
+      const cur = state.studio.currentTopic;
+      if (!cur) { showToast("Gire um tema primeiro."); return; }
+      openOrCreateNotebookForTopic(cur.title, cur.category, "tema");
+    });
+
+    // Timer settings modal
+    const openTimerSettings = () => {
+      document.getElementById("slider-speak-min").value = state.studio.speakMinutes || 1;
+      document.getElementById("slider-speak-val").textContent = `${state.studio.speakMinutes || 1} min`;
+      document.getElementById("slider-research-min").value = state.studio.researchMinutes || 10;
+      document.getElementById("slider-research-val").textContent = `${state.studio.researchMinutes || 10} min`;
+      document.getElementById("checkbox-mute-sounds").checked = !!state.studio.muteSounds;
+      document.getElementById("timer-settings-modal").hidden = false;
+    };
+    document.getElementById("open-timer-settings-btn").addEventListener("click", openTimerSettings);
+    document.getElementById("close-timer-settings-btn").addEventListener("click", () => (document.getElementById("timer-settings-modal").hidden = true));
+    document.getElementById("done-timer-settings-btn").addEventListener("click", () => {
+      document.getElementById("timer-settings-modal").hidden = true;
+      scheduleSave();
+      renderStudio();
+    });
+    document.getElementById("slider-speak-min").addEventListener("input", (e) => {
+      state.studio.speakMinutes = Number(e.target.value);
+      document.getElementById("slider-speak-val").textContent = `${e.target.value} min`;
+    });
+    document.getElementById("slider-research-min").addEventListener("input", (e) => {
+      state.studio.researchMinutes = Number(e.target.value);
+      document.getElementById("slider-research-val").textContent = `${e.target.value} min`;
+    });
+    document.getElementById("checkbox-mute-sounds").addEventListener("change", (e) => {
+      state.studio.muteSounds = e.target.checked;
+    });
+
+    // Session modal events
+    document.getElementById("modal-close-btn").addEventListener("click", () => closeSessionModal(false));
+    document.getElementById("modal-primary-action").addEventListener("click", () => {
+      if (modalState.phase === "research") setModalPhase("ready");
+      else if (modalState.phase === "ready") setModalPhase("speak");
+      else closeSessionModal(true);
+    });
+    document.getElementById("modal-secondary-action").addEventListener("click", () => {
+      modalState.paused = !modalState.paused;
+      document.getElementById("modal-secondary-action").textContent = modalState.paused ? "Retomar" : "Pausar";
+    });
+    document.getElementById("modal-record-toggle").addEventListener("click", () => toggleVoiceRecording("modal"));
+    document.getElementById("modal-scratchpad").addEventListener("input", (e) => {
+      const nb = state.notebooks.find((n) => n.id === modalState.notebookId);
+      if (nb) {
+        nb.notes = e.target.value;
+        scheduleSave();
+      }
+    });
+    document.getElementById("modal-quick-link-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("modal-quick-link-url");
+      const url = inp.value.trim();
+      if (!url) return;
+      const nb = state.notebooks.find((n) => n.id === modalState.notebookId);
+      if (nb) {
+        nb.links = nb.links || [];
+        let title = url;
+        try { title = new URL(url).hostname.replace("www.", ""); } catch {}
+        nb.links.unshift({ id: uid(), url, title, kind: "Pesquisa" });
+        inp.value = "";
+        scheduleSave();
+        renderModalQuickLinks(nb);
+      }
+    });
+
+    // Notebooks events
+    const createBlankNotebook = (type = "tema", category = "Filosofia") => {
+      const nb = {
+        id: uid(),
+        title: type === "idioma" ? "Novo caderno de idioma" : "Novo caderno de estudo",
+        category,
+        type,
+        status: "em-estudo",
+        updatedAt: new Date().toISOString(),
+        notes: "",
+        aiSummary: "",
+        links: [],
+        recordings: []
+      };
+      state.notebooks.unshift(nb);
+      activeNotebookId = nb.id;
+      scheduleSave();
+      navigateTo("cadernos");
+      renderNotebooksView();
+      document.getElementById("nb-title-input").focus();
+    };
+    document.getElementById("new-notebook-btn").addEventListener("click", () => createBlankNotebook("tema", "Geral"));
+    document.getElementById("empty-new-notebook-btn").addEventListener("click", () => createBlankNotebook("tema", "História da Humanidade"));
+    document.getElementById("new-lang-notebook-btn").addEventListener("click", () => {
+      const lang = getActiveLanguage();
+      createBlankNotebook("idioma", lang.name);
+    });
+
+    document.getElementById("notebook-search").addEventListener("input", renderNotebooksView);
+    document.querySelectorAll(".nb-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        notebookFilter = btn.dataset.nbFilter;
+        renderNotebooksView();
+      });
+    });
+
+    const updateActiveNb = (fn) => {
+      const nb = state.notebooks.find((n) => n.id === activeNotebookId);
+      if (!nb) return;
+      fn(nb);
+      nb.updatedAt = new Date().toISOString();
+      scheduleSave();
+    };
+
+    document.getElementById("nb-title-input").addEventListener("input", (e) => {
+      updateActiveNb((nb) => (nb.title = e.target.value));
+      renderNotebooksView();
+    });
+    document.getElementById("nb-type-select").addEventListener("change", (e) => {
+      updateActiveNb((nb) => (nb.type = e.target.value));
+      renderNotebooksView();
+    });
+    document.getElementById("nb-category-input").addEventListener("input", (e) => {
+      updateActiveNb((nb) => (nb.category = e.target.value));
+    });
+    document.getElementById("nb-status-select").addEventListener("change", (e) => {
+      updateActiveNb((nb) => (nb.status = e.target.value));
+    });
+    document.getElementById("nb-notes-textarea").addEventListener("input", (e) => {
+      updateActiveNb((nb) => (nb.notes = e.target.value));
+    });
+
+    document.getElementById("nb-preview-toggle").addEventListener("click", () => {
+      const ta = document.getElementById("nb-notes-textarea");
+      const pv = document.getElementById("nb-notes-preview");
+      const btn = document.getElementById("nb-preview-toggle");
+      const showingPreview = !pv.hidden;
+      if (showingPreview) {
+        pv.hidden = true;
+        ta.hidden = false;
+        btn.textContent = "Visualizar formatado";
+      } else {
+        pv.innerHTML = renderSimpleMarkdown(ta.value);
+        pv.hidden = false;
+        ta.hidden = true;
+        btn.textContent = "Voltar a editar";
+      }
+    });
+
+    document.getElementById("nb-delete-btn").addEventListener("click", () => {
+      if (!activeNotebookId) return;
+      state.notebooks = state.notebooks.filter((n) => n.id !== activeNotebookId);
+      activeNotebookId = state.notebooks[0]?.id || null;
+      scheduleSave();
+      renderNotebooksView();
+      renderHeaderAndDashboard();
+      showToast("Caderno removido.");
+    });
+
+    document.getElementById("nb-export-md-btn").addEventListener("click", () => {
+      const nb = state.notebooks.find((n) => n.id === activeNotebookId);
+      if (!nb) return;
+      const md = `# ${nb.title}\n\n**Categoria:** ${nb.category}\n\n${nb.aiSummary ? `## Síntese IA\n\n${nb.aiSummary}\n\n` : ""}## Anotações\n\n${nb.notes || ""}\n`;
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(nb.title || "caderno").toLowerCase().replace(/\s+/g, "-")}.md`;
+      a.click();
+    });
+
+    document.getElementById("nb-add-link-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const url = document.getElementById("nb-link-url").value.trim();
+      const title = document.getElementById("nb-link-title").value.trim();
+      const kind = document.getElementById("nb-link-kind").value;
+      if (!url) return;
+      updateActiveNb((nb) => {
+        nb.links = nb.links || [];
+        nb.links.unshift({ id: uid(), url, title: title || url, kind });
+      });
+      document.getElementById("nb-link-url").value = "";
+      document.getElementById("nb-link-title").value = "";
+      renderNotebookEditor();
+      completeHabitAuto("caderno", `Link salvo: ${title || url}`);
+    });
+
+    document.getElementById("nb-record-btn").addEventListener("click", () => toggleVoiceRecording("notebook"));
+    document.getElementById("nb-enhance-ai-btn").addEventListener("click", () => {
+      const nb = state.notebooks.find((n) => n.id === activeNotebookId);
+      if (nb) enhanceNotebookWithAI(nb);
+    });
+    document.getElementById("nb-ai-copy-to-notes").addEventListener("click", () => {
+      const nb = state.notebooks.find((n) => n.id === activeNotebookId);
+      if (nb && nb.aiSummary) {
+        nb.notes = (nb.notes ? nb.notes + "\n\n---\n\n" : "") + nb.aiSummary;
+        scheduleSave();
+        renderNotebookEditor();
+        showToast("Síntese copiada para suas anotações!");
+      }
+    });
+
+    // Languages & Typing events
+    const toggleAddLangBtn = document.getElementById("toggle-add-lang-btn");
+    const addLangForm = document.getElementById("add-language-form");
+    if (toggleAddLangBtn && addLangForm) {
+      toggleAddLangBtn.addEventListener("click", () => {
+        addLangForm.hidden = !addLangForm.hidden;
+        if (!addLangForm.hidden) document.getElementById("new-lang-name").focus();
+      });
+      addLangForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("new-lang-name").value.trim();
+        const level = document.getElementById("new-lang-level").value;
+        const whisperCode = document.getElementById("new-lang-code").value;
+        if (!name) return;
+        const newId = "lang_" + uid();
+        state.languages.profiles.push({
+          id: newId,
+          name,
+          whisperCode,
+          level,
+          skills: {
+            "Vocabulário": 0,
+            "Compreensão Auditiva": 0,
+            "Conversação": 0,
+            "Leitura": 0
+          },
+          platforms: [
+            { id: newId + "_duo", name: "Duolingo", url: "https://www.duolingo.com/", sessionsThisWeek: 0, minutes: 0, note: `Prática diária de ${name}` },
+            { id: newId + "_flu", name: "Fluency Academy", url: "https://academy.fluency.io/", sessionsThisWeek: 0, minutes: 0, note: `Aulas e escuta em ${name}` }
+          ]
+        });
+        state.languages.activeLanguageId = newId;
+        document.getElementById("new-lang-name").value = "";
+        addLangForm.hidden = true;
+        scheduleSave();
+        renderLanguagesView();
+        renderHeaderAndDashboard();
+        populateCategoryDatalist();
+        showToast(`Idioma "${name}" adicionado!`);
+      });
+    }
+
+    document.getElementById("lang-level-select").addEventListener("change", (e) => {
+      const lang = getActiveLanguage();
+      lang.level = e.target.value;
+      scheduleSave();
+      renderLanguagesView();
+      renderHeaderAndDashboard();
+    });
+    document.getElementById("spin-lang-prompt-btn").addEventListener("click", () => {
+      const prompts = getPromptsForLanguage(getActiveLanguage());
+      document.getElementById("lang-speaking-prompt").textContent = prompts[Math.floor(Math.random() * prompts.length)];
+    });
+    document.getElementById("lang-practice-speak-btn").addEventListener("click", () => {
+      const lang = getActiveLanguage();
+      const promptText = document.getElementById("lang-speaking-prompt").textContent;
+      openSessionModal("speak", {
+        title: promptText,
+        category: `${lang.name} (Fala)`,
+        type: "idioma",
+        whisperCode: lang.whisperCode || "auto"
+      });
+    });
+    document.getElementById("open-vocatype-btn").addEventListener("click", () => {
+      window.open(VOCATYPE_URL, "rebrain_vocatype", "width=1140,height=820");
+    });
+    document.getElementById("log-vocatype-btn").addEventListener("click", () => {
+      addXP(25, 10);
+      showToast("Prática no VocaType registrada (+25 XP · 10 min)!");
+      completeHabitAuto("digitacao", "Prática no VocaType (10 min)");
+    });
+
+    // Games subtabs
+    document.querySelectorAll(".game-subtab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setGameSubtab(btn.dataset.gameSubtab));
+    });
+    document.getElementById("murdoku-done-btn").addEventListener("click", () => toggleGameDoneToday("murdoku", 45));
+
+    // Settings & Google Drive events
+    document.getElementById("cfg-llm-provider").addEventListener("change", (e) => toggleProviderFields(e.target.value));
+    document.getElementById("save-settings-btn").addEventListener("click", async () => {
+      const payload = {
+        whisperModel: document.getElementById("cfg-whisper-model").value,
+        whisperLanguage: document.getElementById("cfg-whisper-lang").value,
+        llmProvider: document.getElementById("cfg-llm-provider").value,
+        geminiApiKey: document.getElementById("cfg-gemini-key").value.trim(),
+        geminiModel: document.getElementById("cfg-gemini-model").value.trim(),
+        openaiApiKey: document.getElementById("cfg-openai-key").value.trim(),
+        openaiModel: document.getElementById("cfg-openai-model").value.trim(),
+        ollamaUrl: document.getElementById("cfg-ollama-url").value.trim(),
+        ollamaModel: document.getElementById("cfg-ollama-model").value.trim(),
+        driveSyncFolder: document.getElementById("cfg-drive-folder").value.trim()
+      };
+      try {
+        const res = await fetch("/api/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.ok) {
+          populateSettingsForm(data.settings);
+          document.getElementById("cfg-gemini-key").value = "";
+          document.getElementById("cfg-openai-key").value = "";
+          showToast("Configurações salvas localmente!");
+        }
+      } catch {
+        showToast("Servidor Python offline.");
+      }
+    });
+
+    document.getElementById("sync-drive-now-btn").addEventListener("click", async () => {
+      const folder = document.getElementById("cfg-drive-folder").value.trim();
+      if (!folder) {
+        showToast("Informe o caminho da pasta do Google Drive primeiro.");
+        return;
+      }
+      try {
+        const res = await fetch("/api/sync-drive", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ driveSyncFolder: folder })
+        });
+        const data = await res.json();
+        if (data.synced) {
+          showToast(`Sincronizado com sucesso! ${data.notebooksExported} cadernos exportados.`);
+          updateSaveStatus("Local + Google Drive");
+        } else {
+          showToast(data.reason || "Não foi possível sincronizar.");
+        }
+      } catch {
+        showToast("Servidor Python offline.");
+      }
+    });
+
+    document.getElementById("export-json-btn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `rebrain_backup_${todayKey()}.json`;
+      a.click();
+    });
+
+    document.getElementById("import-json-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(String(reader.result));
+          state = { ...createDefaultState(), ...imported };
+          scheduleSave();
+          renderAll();
+          showToast("Backup restaurado com sucesso!");
+        } catch {
+          showToast("Arquivo JSON inválido.");
+        }
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  function populateCategoryDatalist() {
+    const dl = document.getElementById("all-categories-datalist");
+    if (!dl) return;
+    const langNames = ((state.languages && state.languages.profiles) || []).map((p) => p.name);
+    const names = [
+      ...new Set([
+        ...ALL_CATEGORIES.map((c) => c.name),
+        "Leitura",
+        "Inglês",
+        "Francês",
+        ...langNames,
+        "Duolingo",
+        "Fluency Academy",
+        "Open English",
+        "MemHack",
+        "AnkiWeb"
+      ])
+    ];
+    dl.innerHTML = names.map((n) => `<option value="${escapeHtml(n)}"></option>`).join("");
+  }
+
+  function renderAll() {
+    renderThemeSwatches();
+    renderHeaderAndDashboard();
+    renderHabits();
+    renderStudio();
+    renderNotebooksView();
+    renderLanguagesView();
+    renderReading();
+    renderGamesHub();
+    navigateTo(activeView);
+  }
+
+  // Boot
+  populateCategoryDatalist();
+  bindEvents();
+  initTypingTrainer();
+  initSudoku();
+  initStroop();
+  initMemoryGame();
+  loadInitialData();
+})();

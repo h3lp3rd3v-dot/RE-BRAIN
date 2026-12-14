@@ -1,0 +1,1483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>rebrain — Espaço Cognitivo & Cadernos</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'vibrant-rose': 'rgb(var(--c-accent) / <alpha-value>)',
+            'soft-neon-pink': 'rgb(var(--c-accent-dark) / <alpha-value>)',
+            'rose-tint': 'rgb(var(--c-tint) / <alpha-value>)',
+            'rose-soft': 'rgb(var(--c-soft) / <alpha-value>)',
+            'success': '#146E00',
+            'warning': '#B45309',
+            'error': '#BA1A1A',
+            'light-background': 'rgb(var(--c-light-bg) / <alpha-value>)',
+            'light-on-background': '#1F2937',
+            'light-surface': '#FFFFFF',
+            'light-on-surface': '#1F2937',
+            'light-surface-container': 'rgb(var(--c-light-container) / <alpha-value>)',
+            'light-on-surface-variant': '#534248',
+            'light-outline': '#857278',
+            'light-outline-variant': 'rgb(var(--c-light-outline-v) / <alpha-value>)',
+            'light-primary': 'rgb(var(--c-light-primary) / <alpha-value>)',
+            'light-on-primary': 'rgb(var(--c-light-on-primary) / <alpha-value>)',
+            'light-primary-container': 'rgb(var(--c-tint) / <alpha-value>)',
+            'light-on-primary-container': 'rgb(var(--c-light-on-primary-c) / <alpha-value>)',
+            'dark-background': 'rgb(var(--c-dark-bg) / <alpha-value>)',
+            'dark-on-background': '#F9FAFB',
+            'dark-surface': 'rgb(var(--c-dark-surface) / <alpha-value>)',
+            'dark-on-surface': '#F9FAFB',
+            'dark-surface-container': 'rgb(var(--c-dark-container) / <alpha-value>)',
+            'dark-on-surface-variant': '#D8C1C7',
+            'dark-outline': '#A08B91',
+            'dark-outline-variant': 'rgb(var(--c-dark-outline-v) / <alpha-value>)',
+            'dark-primary': 'rgb(var(--c-accent-dark) / <alpha-value>)',
+            'dark-on-primary': 'rgb(var(--c-dark-on-primary) / <alpha-value>)',
+            'dark-primary-container': 'rgb(var(--c-dark-primary-c) / <alpha-value>)',
+            'dark-on-primary-container': 'rgb(var(--c-dark-on-primary-c) / <alpha-value>)',
+          },
+          borderRadius: {
+            'sm': '6px',
+            'DEFAULT': '8px',
+            'md': '12px',
+            'lg': '16px',
+            'xl': '24px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '16px',
+            'gutter-lg': '24px',
+            'gutter-xl': '32px',
+          },
+          fontFamily: {
+            'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'body': ['"Source Sans 3"', 'sans-serif'],
+            'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+            'mono': ['"Source Code Pro"', 'monospace'],
+          },
+          fontSize: {
+            'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '700' }],
+            'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+            'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '600' }],
+            'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+            'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+          },
+          transitionDuration: {
+            'state-change': '150ms',
+            'surface-enter': '250ms',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
+
+  <div class="min-h-screen flex flex-col lg:flex-row">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-dark-background/40 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Calm Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 w-64 h-screen bg-light-surface dark:bg-dark-surface border-r border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-gutter-lg flex flex-col justify-between -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter shrink-0 overflow-y-auto">
+      <div class="flex flex-col gap-gutter-lg">
+        <!-- Brand -->
+        <div class="flex items-center justify-between px-gutter-sm">
+          <button type="button" data-nav="visao-geral" class="flex items-center gap-gutter-sm group text-left cursor-pointer">
+            <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container flex items-center justify-center text-vibrant-rose dark:text-soft-neon-pink">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">neurology</span>
+            </span>
+            <span class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tracking-tight">rebrain</span>
+          </button>
+          <button id="close-sidebar-btn" type="button" aria-label="Fechar navegação" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
+            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Navegação principal" class="flex flex-col gap-gutter-md">
+          <ul class="flex flex-col gap-gutter-xs">
+            <li>
+              <button type="button" data-nav="visao-geral" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">dashboard</span>
+                <span class="font-label text-label-lg">Visão Geral</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-nav="habitos" class="nav-item w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">task_alt</span>
+                  <span class="font-label text-label-lg">Hábitos</span>
+                </span>
+                <span id="sidebar-habits-badge" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0/6</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-nav="temas" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">record_voice_over</span>
+                <span class="font-label text-label-lg">Temas &amp; Oratória</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" data-nav="cadernos" class="nav-item w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+                  <span class="font-label text-label-lg">Cadernos</span>
+                </span>
+                <span id="sidebar-nb-count" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
+              </button>
+            </li>
+          </ul>
+
+          <!-- Práticas Diárias (Ordem limpa e sem repetições) -->
+          <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="px-gutter-md py-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Práticas</span>
+            <ul class="flex flex-col gap-gutter-xs">
+              <li>
+                <button type="button" data-nav="jogos" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">extension</span>
+                  <span class="font-label text-label-lg">Hub de Jogos</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-nav="idiomas" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">translate</span>
+                  <span class="font-label text-label-lg">Idiomas</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-nav="leitura" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">auto_stories</span>
+                  <span class="font-label text-label-lg">Leitura de Livros</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-nav="digitacao" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">keyboard</span>
+                  <span class="font-label text-label-lg">Digitação</span>
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Inspirações Originais -->
+          <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Referências Originais</span>
+            <div class="flex flex-col gap-0.5 px-1">
+              <a href="https://empauta.co/" target="_blank" rel="noopener" class="flex items-center justify-between px-3 py-1.5 rounded-md text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[16px]">auto_stories</span>
+                  <span>Em Pauta</span>
+                </span>
+                <span class="material-symbols-outlined text-[14px] opacity-60">open_in_new</span>
+              </a>
+              <a href="https://www.unprompted.cool/" target="_blank" rel="noopener" class="flex items-center justify-between px-3 py-1.5 rounded-md text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors">
+                <span class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[16px]">podcasts</span>
+                  <span>Unprompted</span>
+                </span>
+                <span class="material-symbols-outlined text-[14px] opacity-60">open_in_new</span>
+              </a>
+            </div>
+          </div>
+        </nav>
+      </div>
+
+      <!-- Bottom Daily Focus + Settings -->
+      <div class="flex flex-col gap-gutter-sm pt-gutter-md">
+        <div class="px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center justify-between">
+            <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta diária</p>
+            <span id="sidebar-goal-pct" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0%</span>
+          </div>
+          <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 20 min hoje</p>
+        </div>
+
+        <button type="button" data-nav="configuracoes" class="nav-item w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">tune</span>
+          <span class="font-label text-label-sm">Voz, IA &amp; Google Drive</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <div class="w-full max-w-[1180px] mx-auto px-gutter-md sm:px-gutter-lg lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
+
+        <!-- Calm Top Header -->
+        <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <button id="open-sidebar-btn" type="button" aria-label="Abrir navegação" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu</span>
+            </button>
+            <div class="flex flex-col">
+              <h1 id="page-title" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Seu momento cognitivo</h1>
+              <p id="page-subtitle" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-sm sm:gap-gutter-md">
+            <!-- Save status pill -->
+            <span id="save-status-pill" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="w-2 h-2 rounded-full bg-success"></span>
+              <span id="save-status-text">Salvo localmente</span>
+            </span>
+
+            <!-- Cognitive XP Badge -->
+            <span role="status" class="inline-flex items-center gap-gutter-xs px-3.5 py-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none tabular-nums">
+              <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">local_fire_department</span>
+              <span id="header-xp" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">0 XP</span>
+            </span>
+
+            <!-- Color Theme Picker Popover -->
+            <div class="relative">
+              <button id="color-theme-toggle" type="button" aria-label="Escolher cor do tema" aria-expanded="false" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" aria-hidden="true">palette</span>
+              </button>
+              <div id="color-theme-popover" hidden class="absolute right-0 mt-2 z-50 p-3 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-lg w-56 flex flex-col gap-2">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cor do tema</span>
+                <div id="header-color-swatches" class="grid grid-cols-3 gap-2"></div>
+              </div>
+            </div>
+
+            <!-- Theme Toggle -->
+            <button id="theme-toggle" type="button" aria-label="Alternar modo escuro" aria-pressed="false" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change cursor-pointer">
+              <span id="theme-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true">dark_mode</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Toast notification -->
+        <div id="toast" hidden class="fixed bottom-6 right-6 z-50 max-w-sm px-4 py-3 rounded-lg bg-dark-surface text-dark-on-surface dark:bg-light-surface dark:text-light-on-surface shadow-lg border border-vibrant-rose/30 flex items-center gap-2.5 text-body-md">
+          <span class="material-symbols-outlined text-vibrant-rose text-headline-md">check_circle</span>
+          <span id="toast-message"></span>
+        </div>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 1: VISÃO GERAL (Entrada Cognitiva)                          -->
+        <!-- ================================================================ -->
+        <main id="view-visao-geral" class="app-view flex flex-col gap-gutter-lg">
+          <!-- KPI Row -->
+          <section aria-label="Métricas principais" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md lg:gap-gutter-lg">
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Índice Cognitivo</h2>
+                <span id="kpi-level" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">Nível 1</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-2">
+                <p id="kpi-xp" class="font-display text-display-md-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">0 XP</p>
+                <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">em evolução</span>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Sequência Ativa</h2>
+                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-2">
+                <p id="kpi-streak" class="font-display text-display-md-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">0 dias</p>
+                <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Constância</span>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Cadernos &amp; Sessões</h2>
+                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">menu_book</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-2">
+                <p id="kpi-sessions" class="font-display text-display-md-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">0</p>
+                <span id="kpi-notebooks-sub" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">0 cadernos</span>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <header class="flex items-center justify-between gap-2">
+                <h2 class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Tempo de Estudo</h2>
+                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">schedule</span>
+              </header>
+              <div class="flex items-baseline justify-between gap-2">
+                <p id="kpi-study-time" class="font-display text-display-md-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">0 min</p>
+                <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta: 210 min</span>
+              </div>
+            </article>
+          </section>
+
+          <!-- Evolução Cognitiva Semanal + Atalhos Calmos -->
+          <section>
+            <article class="p-gutter-lg lg:p-gutter-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-gutter-lg">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex flex-col gap-1">
+                  <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Evolução Cognitiva Semanal</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Equilíbrio entre aprofundamento de temas, oratória, idiomas, digitação e lógica.</p>
+                </div>
+                <button type="button" data-nav="temas" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container hover:opacity-90 transition-opacity cursor-pointer">
+                  <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">casino</span>
+                  <span class="font-label text-label-sm">Girar tema do dia →</span>
+                </button>
+              </header>
+
+              <!-- Minimal SVG Line Chart -->
+              <div class="w-full flex flex-col gap-1">
+                <div class="w-full h-36">
+                  <svg viewBox="0 0 700 140" class="w-full h-full overflow-visible" role="img" aria-label="Evolução cognitiva semanal">
+                    <line x1="20" y1="22" x2="680" y2="22" class="stroke-light-outline-variant dark:stroke-dark-outline-variant" stroke-width="1" stroke-dasharray="4 4"></line>
+                    <line x1="20" y1="65" x2="680" y2="65" class="stroke-light-outline-variant dark:stroke-dark-outline-variant" stroke-width="1" stroke-dasharray="4 4"></line>
+                    <line x1="20" y1="110" x2="680" y2="110" class="stroke-light-outline-variant dark:stroke-dark-outline-variant" stroke-width="1"></line>
+                    <polygon id="weekly-area" points="40,92 145,80 250,84 355,62 460,55 565,44 670,32 670,110 40,110" class="fill-light-primary-container/60 dark:fill-dark-primary-container/40"></polygon>
+                    <polyline id="weekly-line" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="40,92 145,80 250,84 355,62 460,55 565,44 670,32" class="stroke-vibrant-rose dark:stroke-soft-neon-pink"></polyline>
+                    <g id="weekly-dots"></g>
+                  </svg>
+                </div>
+                <div id="weekly-axis" class="grid grid-cols-7 gap-1 text-center pt-1"></div>
+              </div>
+
+              <!-- 5 Calm Pillar Shortcuts -->
+              <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Entrar direto em uma prática</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-gutter-sm">
+                  <button type="button" data-nav="temas" class="text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink transition-colors flex flex-col justify-between gap-2 cursor-pointer">
+                    <div class="flex items-center justify-between">
+                      <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">record_voice_over</span>
+                      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">10+1m</span>
+                    </div>
+                    <span class="font-label text-label-lg">Temas &amp; Oratória</span>
+                  </button>
+
+                  <button type="button" data-nav="cadernos" class="text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink transition-colors flex flex-col justify-between gap-2 cursor-pointer">
+                    <div class="flex items-center justify-between">
+                      <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant dark:text-dark-on-surface-variant">menu_book</span>
+                      <span id="pillar-nb-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 notas</span>
+                    </div>
+                    <span class="font-label text-label-lg">Meus Cadernos</span>
+                  </button>
+
+                  <button type="button" data-nav="idiomas" class="text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink transition-colors flex flex-col justify-between gap-2 cursor-pointer">
+                    <div class="flex items-center justify-between">
+                      <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant dark:text-dark-on-surface-variant">translate</span>
+                      <span id="pillar-lang-pct" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">68%</span>
+                    </div>
+                    <span class="font-label text-label-lg">Idiomas</span>
+                  </button>
+
+                  <button type="button" data-nav="digitacao" class="text-left p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink transition-colors flex flex-col justify-between gap-2 cursor-pointer">
+                    <div class="flex items-center justify-between">
+                      <span class="material-symbols-outlined text-headline-md text-light-on-surface-variant dark:text-dark-on-surface-variant">keyboard</span>
+                      <span id="pillar-wpm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">— PPM</span>
+                    </div>
+                    <span class="font-label text-label-lg">Digitação</span>
+                  </button>
+
+                  <button type="button" data-nav="jogos" class="text-left p-gutter-md rounded-md bg-light-primary-container dark:bg-dark-primary-container border border-vibrant-rose/50 dark:border-soft-neon-pink/50 hover:opacity-90 transition-opacity flex flex-col justify-between gap-2 cursor-pointer">
+                    <div class="flex items-center justify-between">
+                      <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">extension</span>
+                      <span id="pillar-games-today" class="font-mono text-mono-sm text-light-on-primary-container dark:text-dark-on-primary-container">0/10 hoje</span>
+                    </div>
+                    <span class="font-label text-label-lg text-light-on-primary-container dark:text-dark-on-primary-container">Jogos Cognitivos →</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          </section>
+
+          <!-- Rotina Cognitiva Semanal -->
+          <section>
+            <article class="p-gutter-lg lg:p-gutter-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div>
+                  <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Rotina Cognitiva Semanal</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Um ritmo leve e constante entre estudo profundo, idiomas e jogos de lógica.</p>
+                </div>
+                <span id="routine-summary" class="font-mono text-mono-sm text-light-on-primary-container dark:text-dark-on-primary-container bg-light-primary-container dark:bg-dark-primary-container px-gutter-md py-1 rounded-full tabular-nums">0 de 6 concluídas · 0%</span>
+              </header>
+
+              <div class="w-full h-2.5 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+                <div id="routine-progress-bar" class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all duration-300" style="width: 0%;"></div>
+              </div>
+
+              <div id="routine-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm pt-1"></div>
+
+              <form id="add-routine-form" class="flex gap-2 pt-2">
+                <input id="new-routine-input" type="text" placeholder="Adicionar nova meta leve à rotina..." class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+                <button type="submit" class="px-4 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">Adicionar</button>
+              </form>
+            </article>
+          </section>
+
+          <!-- Idiomas + Cronômetro de Estudo -->
+          <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-stretch">
+            <!-- Left: Idiomas resumo -->
+            <article class="h-full p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+                  <div class="flex flex-col gap-gutter-md">
+                <header class="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 class="font-headline text-headline-md">Evolução em Idiomas</h2>
+                    <p id="home-lang-subtitle" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Inglês · Francês · Flashcards</p>
+                  </div>
+                  <button type="button" data-nav="idiomas" id="home-lang-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container cursor-pointer">Inglês · 0%</button>
+                </header>
+                <div class="w-full h-2.5 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+                  <div id="home-lang-bar" class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div id="home-lang-skills" class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md"></div>
+            </article>
+
+            <!-- Right: Cronômetro + Barras 7 dias -->
+            <article class="h-full p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <header class="flex flex-wrap items-start justify-between gap-gutter-sm">
+                <div>
+                  <h2 class="font-headline text-headline-md">Consistência de Estudos</h2>
+                  <p id="weekly-minutes-label" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">0 min registrados esta semana</p>
+                </div>
+                <button id="add-practice-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">add_circle</span>
+                  <span>+15 min</span>
+                </button>
+              </header>
+
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">timer</span>
+                  <div>
+                    <span class="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cronômetro livre</span>
+                    <span id="stopwatch-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="stopwatch-toggle" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span id="stopwatch-toggle-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
+                    <span id="stopwatch-toggle-label">Iniciar</span>
+                  </button>
+                  <button id="stopwatch-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                </div>
+              </div>
+
+              <div id="seven-day-bars" class="grid grid-cols-7 gap-2 items-end h-24 pt-2"></div>
+            </article>
+          </section>
+
+          <!-- Leitura de Livros (mesmo rastreio de tempo de idiomas) -->
+          <section aria-label="Rastreio de Leitura de Livros" class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-stretch">
+            <!-- Left: Livro atual + progresso -->
+            <article class="h-full p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-md">
+                <header class="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 class="font-headline text-headline-md">Leitura de Livros</h2>
+                    <p id="home-book-author" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Seu momento de leitura profunda</p>
+                  </div>
+                  <button type="button" data-nav="leitura" id="home-reading-goal-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container cursor-pointer">0 / 150 min</button>
+                </header>
+                <div class="w-full h-2.5 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+                  <div id="home-reading-goal-bar" class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width: 0%;"></div>
+                </div>
+              </div>
+              <div id="home-current-book-box" class="p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2"></div>
+            </article>
+
+            <!-- Right: Cronômetro de Leitura + Barras 7 dias -->
+            <article class="h-full p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col justify-between gap-gutter-md">
+              <header class="flex flex-wrap items-start justify-between gap-gutter-sm">
+                <div>
+                  <h2 class="font-headline text-headline-md">Consistência de Leitura</h2>
+                  <p id="reading-weekly-label" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">0 min lidos esta semana</p>
+                </div>
+                <button id="add-reading-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">add_circle</span>
+                  <span>+15 min</span>
+                </button>
+              </header>
+
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">auto_stories</span>
+                  <div>
+                    <span class="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cronômetro de leitura</span>
+                    <span id="read-sw-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="read-sw-toggle" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span id="read-sw-toggle-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
+                    <span id="read-sw-toggle-label">Iniciar</span>
+                  </button>
+                  <button id="read-sw-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                </div>
+              </div>
+
+              <div id="reading-seven-day-bars" class="grid grid-cols-7 gap-2 items-end h-24 pt-2"></div>
+            </article>
+          </section>
+
+          <!-- Recommended Calm Session -->
+          <section>
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+              <div class="flex items-start sm:items-center gap-gutter-md">
+                <div class="w-12 h-12 rounded-md bg-light-primary-container dark:bg-dark-primary-container flex items-center justify-center text-vibrant-rose dark:text-soft-neon-pink shrink-0">
+                  <span class="material-symbols-outlined text-headline-lg">auto_awesome</span>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-headline text-headline-md">Ritual Recomendado: Pesquisar, Falar &amp; Registrar</h2>
+                    <span class="font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">+60 XP</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Sorteie um tema de História, Arqueologia, Filosofia ou Oceanologia, pesquise com calma e grave em voz o que aprendeu direto no caderno.</p>
+                </div>
+              </div>
+              <button type="button" data-nav="temas" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">
+                <span>Iniciar Sessão</span>
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </button>
+            </article>
+          </section>
+        </main>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 1.5: HÁBITOS (Integrado automaticamente às práticas)        -->
+        <!-- ================================================================ -->
+        <section id="view-habitos" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Top Summary Banner -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Concluídos Hoje</span>
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">task_alt</span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <p id="habits-today-count" class="font-display text-display-md-mobile tabular-nums">0 / 6</p>
+                <span id="habits-today-pct" class="font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+                <div id="habits-today-bar" class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width: 0%;"></div>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Automação Ativa</span>
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">auto_mode</span>
+              </div>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Sempre que você conclui uma prática no <strong>rebrain</strong> (temas, cadernos, idiomas, leitura, digitação ou jogos), o hábito correspondente é marcado <strong>automaticamente</strong>.
+              </p>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Constância (7 dias)</span>
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink">calendar_month</span>
+              </div>
+              <div class="flex items-baseline justify-between">
+                <p id="habits-week-pct" class="font-display text-display-md-mobile tabular-nums">0%</p>
+                <span id="habits-week-checks" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">0 marcações</span>
+              </div>
+            </article>
+          </div>
+
+          <!-- Weekly Habit Matrix -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <header class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Grade Semanal de Hábitos</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Hábitos com selo <strong>Auto</strong> marcam sozinhos ao usar o site — você também pode clicar em qualquer dia para ajustar manualmente.</p>
+              </div>
+            </header>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr id="habits-table-head" class="border-b border-light-outline-variant dark:border-dark-outline-variant text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></tr>
+                </thead>
+                <tbody id="habits-table-body" class="divide-y divide-light-outline-variant/60 dark:divide-dark-outline-variant/60"></tbody>
+              </table>
+            </div>
+
+            <!-- Add custom habit -->
+            <form id="add-habit-form" class="flex flex-wrap sm:flex-nowrap gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <input id="new-habit-input" type="text" placeholder="Adicionar hábito pessoal (ex.: Meditar 5 min, Caminhar sem celular...)" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+              <button type="submit" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">+ Novo Hábito</button>
+            </form>
+          </article>
+
+          <!-- 28-Day Calm Heatmap + Today's Auto Activity Log -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-stretch">
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-headline text-headline-md">Mapa de Constância (28 dias)</h3>
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Últimas 4 semanas</span>
+              </div>
+              <div id="habits-heatmap" class="grid grid-cols-7 gap-2 pt-1"></div>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-headline text-headline-md">Atividades Registradas Hoje</h3>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">automático</span>
+              </div>
+              <div id="habits-auto-log" class="flex flex-col gap-2 max-h-56 overflow-y-auto"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 2: TEMAS & ORATÓRIA (Em Pauta + Unprompted + Seus Temas)    -->
+        <!-- ================================================================ -->
+        <section id="view-temas" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Mode bar + Settings -->
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="inline-flex flex-wrap p-1 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-1" role="tablist">
+              <button type="button" data-studio-mode="pesquisa" class="studio-mode-btn px-3.5 py-1.5 rounded-md font-label text-label-sm transition-colors cursor-pointer">🔍 Pesquisa Profunda</button>
+              <button type="button" data-studio-mode="improviso" class="studio-mode-btn px-3.5 py-1.5 rounded-md font-label text-label-sm transition-colors cursor-pointer">🧠 Improviso (Arco da Fala)</button>
+              <button type="button" data-studio-mode="custom" class="studio-mode-btn px-3.5 py-1.5 rounded-md font-label text-label-sm transition-colors cursor-pointer">✨ Escolha os seus</button>
+            </div>
+
+            <button id="open-timer-settings-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]">settings</span>
+              <span id="timer-summary-chip">Pesquisa 10m · Fala 1m</span>
+            </button>
+          </div>
+
+          <!-- Category Selector Card (hidden in custom mode) -->
+          <article id="studio-categories-card" class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="cat-all-btn" type="button" class="px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Tudo</button>
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Grupos:</span>
+                <button type="button" data-group-filter="aprofundamento" class="group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Seus Temas</button>
+                <button type="button" data-group-filter="empauta" class="group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Em Pauta</button>
+                <button type="button" data-group-filter="unprompted" class="group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Unprompted</button>
+              </div>
+              <span id="selected-cats-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Todas as áreas</span>
+            </div>
+
+            <div id="category-pills-container" class="flex flex-wrap gap-2"></div>
+          </article>
+
+          <!-- Custom Wheel Card (Em Pauta /escolha-os-seus/ style) -->
+          <article id="studio-custom-card" hidden class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Sua roleta personalizada</h2>
+                <p id="custom-wheel-counter" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">0 temas na roleta</p>
+              </div>
+              <button id="toggle-custom-compact" type="button" class="px-3.5 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Pronto</button>
+            </div>
+            <div id="custom-wheel-editor" class="flex flex-col gap-gutter-sm">
+              <form id="custom-topic-form" class="flex gap-2">
+                <input id="custom-topic-input" type="text" placeholder="Digite um tema e aperte Enter (ex.: Mitologia Nórdica, Astrologia Mundana...)" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+                <button type="submit" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Adicionar</button>
+              </form>
+              <div id="custom-topics-chips" class="flex flex-wrap gap-2"></div>
+            </div>
+          </article>
+
+          <!-- Main Topic Stage -->
+          <article class="p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col items-center text-center gap-gutter-lg">
+            <p id="studio-instruction" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Gire um assunto, pesquise com calma e depois explique com sua voz — a transcrição vai direto para o seu caderno.
+            </p>
+
+            <div class="flex flex-col items-center gap-3 py-4 max-w-2xl">
+              <span id="active-topic-category" class="px-3.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">
+                Pronto para girar
+              </span>
+              <h2 id="active-topic-title" class="font-display text-display-md-mobile sm:text-display-md text-light-on-surface dark:text-dark-on-surface leading-tight">
+                Gire para descobrir seu próximo tema
+              </h2>
+            </div>
+
+            <!-- Action buttons -->
+            <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+              <button id="spin-topic-btn" type="button" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 transition-opacity cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md">casino</span>
+                <span id="spin-btn-label">Girar</span>
+              </button>
+
+              <button id="start-research-btn" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:border-vibrant-rose transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">biotech</span>
+                <span id="research-btn-label">Pesquisar · 10 min</span>
+              </button>
+
+              <button id="start-speak-btn" type="button" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:border-vibrant-rose transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">mic</span>
+                <span id="speak-btn-label">Falar &amp; Gravar · 1 min</span>
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-4 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant w-full max-w-xl">
+              <button id="save-pauta-btn" type="button" class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]">favorite</span>
+                <span>Salvar pauta</span>
+              </button>
+              <button id="open-topic-notebook-btn" type="button" class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]">edit_note</span>
+                <span>Abrir no Caderno</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Pautas Salvas -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <h3 class="font-headline text-headline-md">Pautas Salvas</h3>
+              <span id="saved-pautas-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 salvas</span>
+            </div>
+            <div id="saved-pautas-list" class="flex flex-col gap-2"></div>
+          </article>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 3: CADERNOS (Notebooks + Links + Voz + IA)                  -->
+        <!-- ================================================================ -->
+        <section id="view-cadernos" class="app-view hidden grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <!-- Left Notebook List -->
+          <aside class="lg:col-span-4 p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-headline text-headline-md">Meus Cadernos</h2>
+              <button id="new-notebook-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">add</span>
+                <span>Novo</span>
+              </button>
+            </div>
+
+            <input id="notebook-search" type="search" placeholder="Buscar por assunto, nota ou link..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" data-nb-filter="all" class="nb-filter-btn px-2.5 py-1 rounded-full font-label text-label-sm border cursor-pointer">Todos</button>
+              <button type="button" data-nb-filter="tema" class="nb-filter-btn px-2.5 py-1 rounded-full font-label text-label-sm border cursor-pointer">Temas</button>
+              <button type="button" data-nb-filter="idioma" class="nb-filter-btn px-2.5 py-1 rounded-full font-label text-label-sm border cursor-pointer">Idiomas</button>
+              <button type="button" data-nb-filter="leitura" class="nb-filter-btn px-2.5 py-1 rounded-full font-label text-label-sm border cursor-pointer">Leitura</button>
+              <button type="button" data-nb-filter="dominado" class="nb-filter-btn px-2.5 py-1 rounded-full font-label text-label-sm border cursor-pointer">Dominados</button>
+            </div>
+
+            <div id="notebooks-list" class="flex flex-col gap-2 max-h-[580px] overflow-y-auto pr-1"></div>
+          </aside>
+
+          <!-- Right Notebook Editor Canvas -->
+          <div class="lg:col-span-8 flex flex-col gap-gutter-md">
+            <article id="notebook-empty-state" class="p-gutter-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-center flex flex-col items-center gap-3">
+              <span class="material-symbols-outlined text-4xl text-vibrant-rose dark:text-soft-neon-pink">menu_book</span>
+              <h3 class="font-headline text-headline-md">Selecione ou crie um caderno</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
+                Anote o que aprendeu, salve links de estudo, grave sua voz com transcrição integrada (ou dite usando o Superwhisper) e aprimore a apresentação com IA.
+              </p>
+              <button id="empty-new-notebook-btn" type="button" class="mt-2 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Criar primeiro caderno</button>
+            </article>
+
+            <article id="notebook-editor-card" hidden class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <!-- Title & Meta -->
+              <div class="flex flex-col gap-3 pb-4 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-start justify-between gap-3">
+                  <input id="nb-title-input" type="text" placeholder="Título do assunto..." class="flex-1 bg-transparent border-0 border-b border-transparent focus:border-vibrant-rose focus:ring-0 px-0 py-1 font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+                  <button id="nb-delete-btn" type="button" title="Excluir caderno" class="p-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+                    <span class="material-symbols-outlined text-[20px]">delete</span>
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="nb-type-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5">
+                    <option value="tema">Tema de Estudo</option>
+                    <option value="idioma">Caderno de Idioma</option>
+                    <option value="leitura">Caderno de Leitura</option>
+                  </select>
+                  <input id="nb-category-input" type="text" list="all-categories-datalist" placeholder="Matéria / Categoria" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5 w-48">
+                  <datalist id="all-categories-datalist"></datalist>
+                  <select id="nb-status-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5">
+                    <option value="para-pesquisar">Para pesquisar</option>
+                    <option value="em-estudo">Em estudo</option>
+                    <option value="dominado">Dominado</option>
+                  </select>
+                  <button id="nb-export-md-btn" type="button" class="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-label-sm hover:border-vibrant-rose cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">download</span>
+                    <span>.md</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Integrated Voice Recording & LLM Enhancement Bar -->
+              <div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="nb-record-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span id="nb-record-icon" class="material-symbols-outlined text-[18px]">mic</span>
+                    <span id="nb-record-label">Gravar voz &amp; transcrever</span>
+                  </button>
+                  <select id="nb-voice-lang" class="rounded-full border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-3 py-1.5">
+                    <option value="pt">Voz: Português</option>
+                    <option value="en">Voz: Inglês</option>
+                    <option value="fr">Voz: Francês</option>
+                    <option value="es">Voz: Espanhol</option>
+                    <option value="auto">Voz: Auto</option>
+                  </select>
+                  <span id="nb-voice-status" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+                </div>
+
+                <button id="nb-enhance-ai-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+                  <span id="nb-enhance-label">Melhorar caderno com IA</span>
+                </button>
+              </div>
+
+              <!-- AI Structured Notebook Presentation -->
+              <div id="nb-ai-box" hidden class="p-gutter-md rounded-lg bg-light-primary-container/35 dark:bg-dark-primary-container/35 border border-vibrant-rose/25 flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-primary-container dark:text-dark-on-primary-container">
+                    <span class="material-symbols-outlined text-[17px]">auto_awesome</span>
+                    <span>Apresentação Aprimorada · <span id="nb-ai-provider">IA</span></span>
+                  </span>
+                  <button id="nb-ai-copy-to-notes" type="button" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Copiar para anotações</button>
+                </div>
+                <div id="nb-ai-rendered" class="notebook-prose text-body-md text-light-on-surface dark:text-dark-on-surface"></div>
+              </div>
+
+              <!-- Main Notes Textarea (Superwhisper friendly!) -->
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                  <label for="nb-notes-textarea" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Anotações &amp; o que aprendi <span class="opacity-70">(compatível com ditado Superwhisper e Markdown)</span>
+                  </label>
+                  <button id="nb-preview-toggle" type="button" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Visualizar formatado</button>
+                </div>
+                <textarea id="nb-notes-textarea" rows="8" placeholder="Escreva suas reflexões, resumos, dúvidas ou clique em 'Gravar voz & transcrever' acima para falar o que aprendeu..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-lg p-gutter-md focus:border-vibrant-rose focus:ring-vibrant-rose leading-relaxed"></textarea>
+                <div id="nb-notes-preview" hidden class="notebook-prose p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md"></div>
+              </div>
+
+              <!-- Study Links Section -->
+              <div class="flex flex-col gap-3 pt-4 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <h3 class="font-title text-title-md">Links de Estudo</h3>
+                <form id="nb-add-link-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                  <input id="nb-link-url" type="url" required placeholder="https://..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                  <input id="nb-link-title" type="text" placeholder="Título ou nota rápida" class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                  <select id="nb-link-kind" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2 py-1.5">
+                    <option>Artigo</option>
+                    <option>Vídeo</option>
+                    <option>Livro</option>
+                    <option>Paper</option>
+                    <option>Aula</option>
+                  </select>
+                  <button type="submit" class="sm:col-span-1 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm px-2 py-1.5 cursor-pointer">+</button>
+                </form>
+                <div id="nb-links-list" class="flex flex-col gap-2"></div>
+              </div>
+
+              <!-- Voice Recordings & Transcripts -->
+              <div class="flex flex-col gap-3 pt-4 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-title text-title-md">Gravações &amp; Transcrições</h3>
+                  <span id="nb-recordings-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 gravações</span>
+                </div>
+                <div id="nb-recordings-list" class="flex flex-col gap-3"></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 4: IDIOMAS (Multi-idioma + Flashcards MemHack & AnkiWeb)    -->
+        <!-- ================================================================ -->
+        <section id="view-idiomas" class="app-view hidden flex flex-col gap-gutter-lg">
+          <div id="subview-idiomas" class="flex flex-col gap-gutter-lg">
+            <!-- Active Language Selector & Add Language -->
+            <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2" id="language-tabs-bar"></div>
+                <button id="toggle-add-lang-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">add</span>
+                  <span>Adicionar idioma</span>
+                </button>
+              </div>
+
+              <form id="add-language-form" hidden class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <input id="new-lang-name" type="text" required placeholder="Nome do idioma (ex.: Espanhol, Italiano, Alemão...)" class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                <select id="new-lang-level" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5">
+                  <option value="A1">Nível A1</option>
+                  <option value="A2">Nível A2</option>
+                  <option value="B1">Nível B1</option>
+                  <option value="B2">Nível B2</option>
+                  <option value="C1">Nível C1</option>
+                  <option value="C2">Nível C2</option>
+                </select>
+                <select id="new-lang-code" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5">
+                  <option value="es">Voz Whisper: Espanhol (es)</option>
+                  <option value="fr">Voz Whisper: Francês (fr)</option>
+                  <option value="en">Voz Whisper: Inglês (en)</option>
+                  <option value="it">Voz Whisper: Italiano (it)</option>
+                  <option value="de">Voz Whisper: Alemão (de)</option>
+                  <option value="auto">Voz Whisper: Automático</option>
+                </select>
+                <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-1.5 hover:opacity-90 cursor-pointer">Criar</button>
+              </form>
+            </article>
+
+            <!-- Active Language Platforms -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md" id="language-platforms-grid"></div>
+
+            <!-- Flashcards para Memorização (MemHack & AnkiWeb) -->
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Flashcards &amp; Memorização</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Repetição espaçada diária no MemHack e AnkiWeb — marca automaticamente seu hábito de Flashcards.</p>
+                </div>
+                <span id="flashcards-summary-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 revisões esta semana</span>
+              </div>
+              <div id="flashcards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
+            </article>
+
+            <!-- Skills + Speaking Prompt Practice -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+              <!-- Skill sliders -->
+              <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 id="lang-skills-heading" class="font-headline text-headline-md">Progresso por Habilidade</h2>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Atualize sua percepção semanal com calma.</p>
+                  </div>
+                  <select id="lang-level-select" class="rounded-full border-light-outline-variant dark:border-dark-outline-variant bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm px-3 py-1">
+                    <option value="A1">Nível A1</option>
+                    <option value="A2">Nível A2</option>
+                    <option value="B1">Nível B1</option>
+                    <option value="B2">Nível B2</option>
+                    <option value="C1">Nível C1</option>
+                    <option value="C2">Nível C2</option>
+                  </select>
+                </div>
+                <div id="lang-skills-sliders" class="flex flex-col gap-4"></div>
+              </article>
+
+              <!-- Speaking practice in active language -->
+              <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+                <div class="flex flex-col gap-3">
+                  <div class="flex items-center justify-between">
+                    <h2 id="lang-speaking-heading" class="font-headline text-headline-md">Prática Oral</h2>
+                    <button id="spin-lang-prompt-btn" type="button" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]">refresh</span>
+                      <span>Outro tema</span>
+                    </button>
+                  </div>
+                  <div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                    <p id="lang-speaking-prompt" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"></p>
+                  </div>
+                  <p id="lang-speaking-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Grave falando no idioma escolhido: o Whisper transcreve automaticamente e a IA sugere melhorias gentis direto no seu Caderno.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <button id="lang-practice-speak-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">mic</span>
+                    <span id="lang-practice-speak-label">Falar (1 min)</span>
+                  </button>
+                  <button id="new-lang-notebook-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">edit_note</span>
+                    <span id="new-lang-notebook-label">Novo Caderno</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <!-- Language Notebooks Quick List -->
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-headline text-headline-md">Cadernos de Idiomas Recentes</h2>
+                <button type="button" data-nav="cadernos" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Ver todos →</button>
+              </div>
+              <div id="lang-notebooks-grid" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 4.2: DIGITAÇÃO & VOCATYPE (Aba dedicada)                    -->
+        <!-- ================================================================ -->
+        <section id="view-digitacao" class="app-view hidden flex flex-col gap-gutter-lg">
+            <!-- VocaType Companion Card -->
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+              <div class="flex items-start gap-3">
+                <span class="w-11 h-11 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined">keyboard</span>
+                </span>
+                <div>
+                  <h2 class="font-headline text-headline-md">VocaType — Treino de Digitação &amp; Vocabulário</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    O VocaType bloqueia exibição em iframe por segurança (<code>X-Frame-Options: DENY</code>), então você pode abri-lo em janela dedicada ao lado e registrar seu treino aqui, ou treinar diretamente no editor calmo abaixo.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button id="open-vocatype-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">
+                  <span>Abrir VocaType</span>
+                  <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                </button>
+                <button id="log-vocatype-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">check</span>
+                  <span>Registrar prática (+25 XP)</span>
+                </button>
+              </div>
+            </article>
+
+            <!-- Built-in Calm Typing Trainer -->
+            <article class="p-gutter-lg lg:p-gutter-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="font-headline text-headline-md">Treino Integrado</h2>
+                  <select id="typing-lesson-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-3 py-1.5"></select>
+                </div>
+                <div class="flex items-center gap-4 font-mono text-mono-sm">
+                  <span>PPM: <strong id="typing-wpm" class="text-light-primary dark:text-soft-neon-pink">0</strong></span>
+                  <span>Precisão: <strong id="typing-acc">100%</strong></span>
+                  <button id="typing-reset-btn" type="button" class="px-3 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Reiniciar</button>
+                </div>
+              </div>
+
+              <div id="typing-display" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-lg sm:text-xl leading-relaxed tracking-wide select-none"></div>
+
+              <input id="typing-input" type="text" autocomplete="off" spellcheck="false" placeholder="Clique aqui e comece a digitar no seu ritmo..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-lg px-4 py-3 focus:border-vibrant-rose focus:ring-vibrant-rose">
+
+              <div id="typing-history" class="flex flex-wrap items-center gap-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></div>
+            </article>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 4.5: LEITURA DE LIVROS                                      -->
+        <!-- ================================================================ -->
+        <section id="view-leitura" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Top: Reading Tracker & Stopwatch + Weekly Consistency -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-stretch">
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-md">
+                <header class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="font-headline text-headline-md">Meta Semanal de Leitura</h2>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe seu ritmo de leitura sem pressa.</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta:</span>
+                    <input id="reading-goal-input" type="number" min="15" max="1400" step="15" value="150" class="w-20 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm px-2 py-1 text-center">
+                    <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">min</span>
+                  </div>
+                </header>
+                <div class="flex items-baseline justify-between">
+                  <p id="reading-view-total" class="font-display text-display-md-mobile tabular-nums">0 min</p>
+                  <span id="reading-view-pct" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0% da meta</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-light-primary-container dark:bg-dark-surface-container overflow-hidden">
+                  <div id="reading-view-bar" class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <!-- Cronômetro sincronizado -->
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm p-gutter-md rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink">timer</span>
+                  <div>
+                    <span class="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cronômetro de leitura</span>
+                    <span id="read-view-sw-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="read-view-sw-toggle" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span id="read-view-sw-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
+                    <span id="read-view-sw-label">Iniciar</span>
+                  </button>
+                  <button id="read-view-sw-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
+                  <button id="read-view-add15" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15m</button>
+                </div>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
+              <header>
+                <h2 class="font-headline text-headline-md">Consistência nos últimos 7 dias</h2>
+                <p id="reading-view-week-sub" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Minutos de leitura registrados por dia.</p>
+              </header>
+              <div id="reading-view-bars" class="grid grid-cols-7 gap-2 items-end h-36 pt-2"></div>
+            </article>
+          </div>
+
+          <!-- Estante de Livros -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Minha Estante &amp; Cadernos de Leitura</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe páginas lidas e abra um caderno dedicado para registrar citações, reflexões ou gravar em voz o que achou do capítulo.</p>
+              </div>
+            </div>
+
+            <form id="add-book-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input id="book-title-input" type="text" required placeholder="Título do livro..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              <input id="book-author-input" type="text" placeholder="Autor(a)" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              <input id="book-pages-input" type="number" min="1" placeholder="Páginas" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">+ Adicionar livro</button>
+            </form>
+
+            <div id="books-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
+          </article>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 5: JOGOS COGNITIVOS (Hub + Murdoku + Jogos Nativos)         -->
+        <!-- ================================================================ -->
+        <section id="view-jogos" class="app-view hidden flex flex-col gap-gutter-lg">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex flex-wrap p-1 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-1">
+              <button type="button" data-game-subtab="hub" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Hub (10 jogos)</button>
+              <button type="button" data-game-subtab="murdoku" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Murdoku (ao vivo)</button>
+              <button type="button" data-game-subtab="sudoku-nativo" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Sudoku (nativo)</button>
+              <button type="button" data-game-subtab="stroop" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Atenção Seletiva</button>
+              <button type="button" data-game-subtab="memoria" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Memória Visual</button>
+            </div>
+            <span id="games-daily-counter" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 jogos concluídos hoje</span>
+          </div>
+
+          <!-- Sub-view: Hub de Jogos -->
+          <div id="game-subview-hub" class="flex flex-col gap-gutter-md">
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <strong>Murdoku</strong> roda embutido direto aqui dentro. Os demais sites bloqueiam iframe por segurança do navegador, então abrem em janela limpa ao lado — marque cada um como concluído ao terminar para acompanhar sua constância cognitiva.
+            </p>
+            <div id="games-hub-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md"></div>
+          </div>
+
+          <!-- Sub-view: Murdoku Live Embed -->
+          <div id="game-subview-murdoku" hidden class="flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Murdoku · Dedução Lógica</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Carregado diretamente dentro do rebrain.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <a href="https://murdoku.com/play/?lang=pt" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose">Abrir fora ↗</a>
+                <button id="murdoku-done-btn" type="button" class="px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Concluí hoje (+45 XP)</button>
+              </div>
+            </div>
+            <div class="w-full h-[760px] rounded-xl overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface">
+              <iframe id="murdoku-iframe" title="Murdoku em português" class="w-full h-full border-0" loading="lazy"></iframe>
+            </div>
+          </div>
+
+          <!-- Sub-view: Sudoku Nativo -->
+          <div id="game-subview-sudoku-nativo" hidden class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <article class="lg:col-span-7 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-gutter-md">
+              <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-headline text-headline-md">Sudoku Calmo</h2>
+                <div class="flex items-center gap-2">
+                  <select id="sudoku-level-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1">
+                    <option value="0">Nível Leve</option>
+                    <option value="1">Nível Moderado</option>
+                  </select>
+                  <button id="sudoku-hint-btn" type="button" class="px-3 py-1 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Dica</button>
+                  <button id="sudoku-reset-btn" type="button" class="px-3 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm cursor-pointer">Reiniciar</button>
+                </div>
+              </div>
+              <div id="sudoku-board" class="grid grid-cols-9 w-full max-w-[430px] border-2 border-vibrant-rose/50 rounded-md overflow-hidden"></div>
+              <p id="sudoku-feedback" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+            </article>
+            <article class="lg:col-span-5 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <h3 class="font-headline text-headline-md">Prefere o Sudoku.com?</h3>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Você pode jogar esta grade limpa aqui mesmo sem anúncios, ou abrir o Sudoku.com oficial em janela dedicada.</p>
+              <button type="button" onclick="window.open('https://sudoku.com/br','rebrain_sudoku','width=1100,height=820')" class="self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">
+                <span>Abrir Sudoku.com</span>
+                <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+              </button>
+            </article>
+          </div>
+
+          <!-- Sub-view: Stroop (Atenção Seletiva) -->
+          <div id="game-subview-stroop" hidden>
+            <article class="max-w-xl mx-auto p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center text-center gap-gutter-md">
+              <h2 class="font-headline text-headline-md">Atenção Seletiva (Efeito Stroop)</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique na <strong>cor da tinta</strong> da palavra, ignorando o texto escrito. (12 rodadas)</p>
+              <div class="flex items-center gap-4 font-mono text-mono-sm">
+                <span id="stroop-progress">0 / 12</span>
+                <span id="stroop-score">Acertos: 0</span>
+              </div>
+              <div id="stroop-word" class="py-6 text-4xl font-display font-bold tracking-wide select-none">Pronto?</div>
+              <div id="stroop-buttons" class="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full"></div>
+              <button id="stroop-start-btn" type="button" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Iniciar Treino</button>
+            </article>
+          </div>
+
+          <!-- Sub-view: Memória Visual -->
+          <div id="game-subview-memoria" hidden>
+            <article class="max-w-lg mx-auto p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center text-center gap-gutter-md">
+              <h2 class="font-headline text-headline-md">Memória Visual</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Observe os quadrados iluminados por 1,5 segundo e depois reproduza o padrão.</p>
+              <div class="flex items-center gap-4 font-mono text-mono-sm">
+                <span id="mem-level">Nível 1</span>
+                <span id="mem-status">Clique em Iniciar</span>
+              </div>
+              <div id="mem-grid" class="grid grid-cols-4 gap-2.5 w-64 h-64"></div>
+              <button id="mem-start-btn" type="button" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Iniciar</button>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
+        <!-- VIEW 6: CONFIGURAÇÕES, VOZ, IA & GOOGLE DRIVE                    -->
+        <!-- ================================================================ -->
+        <section id="view-configuracoes" class="app-view hidden grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+          <!-- Aparência & Cores do Tema -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Aparência &amp; Cor do Tema</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Escolha uma paleta calma para o seu momento cognitivo (funciona no modo claro e escuro).</p>
+              </div>
+            </div>
+            <div id="settings-color-swatches" class="flex flex-wrap gap-3"></div>
+          </article>
+
+          <!-- Whisper & Superwhisper -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex items-center justify-between">
+              <h2 class="font-headline text-headline-md">Transcrição de Voz (Whisper)</h2>
+              <span id="whisper-status-badge" class="whitespace-nowrap shrink-0 font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Verificando...</span>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Usa o mesmo motor offline <strong>faster-whisper</strong> do seu projeto LMN, rodando localmente sem custo. Você também pode usar o <strong>Superwhisper</strong> em qualquer campo de anotação.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Modelo Whisper</span>
+                <select id="cfg-whisper-model" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                  <option value="tiny">tiny (muito rápido)</option>
+                  <option value="base">base (equilibrado)</option>
+                  <option value="small">small (recomendado p/ PT)</option>
+                  <option value="medium">medium (alta precisão)</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Idioma padrão</span>
+                <select id="cfg-whisper-lang" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                  <option value="pt">Português (pt)</option>
+                  <option value="en">Inglês (en)</option>
+                  <option value="fr">Francês (fr)</option>
+                  <option value="es">Espanhol (es)</option>
+                  <option value="auto">Detecção automática</option>
+                </select>
+              </label>
+            </div>
+          </article>
+
+          <!-- LLM para melhorar transcrições & cadernos -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md">IA para Aprimorar Cadernos (LLM)</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Transforma sua fala transcrita em um caderno limpo com resumo, pontos-chave e perguntas para aprofundar. Chaves ficam salvas apenas localmente.
+            </p>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-label-sm">Provedor de IA</span>
+              <select id="cfg-llm-provider" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                <option value="local">Organizador Local (offline, sem chave)</option>
+                <option value="gemini">Google Gemini API</option>
+                <option value="openai">OpenAI API</option>
+                <option value="ollama">Ollama Local (100% offline)</option>
+              </select>
+            </label>
+
+            <div id="cfg-gemini-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Chave Gemini API <span id="gemini-key-hint" class="opacity-70"></span></span>
+                <input id="cfg-gemini-key" type="password" placeholder="AIza..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Modelo Gemini</span>
+                <input id="cfg-gemini-model" type="text" value="gemini-2.5-flash" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+            </div>
+
+            <div id="cfg-openai-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Chave OpenAI API <span id="openai-key-hint" class="opacity-70"></span></span>
+                <input id="cfg-openai-key" type="password" placeholder="sk-..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Modelo OpenAI</span>
+                <input id="cfg-openai-model" type="text" value="gpt-4o-mini" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+            </div>
+
+            <div id="cfg-ollama-fields" hidden class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">URL Ollama</span>
+                <input id="cfg-ollama-url" type="text" value="http://localhost:11434" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Modelo Ollama</span>
+                <input id="cfg-ollama-model" type="text" value="llama3.2" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+            </div>
+          </article>
+
+          <!-- Backup Local & Google Drive -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-md">Armazenamento Local &amp; Google Drive</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Todos os seus cadernos são salvos automaticamente na pasta local <code>REBRAIN/data/</code> (em JSON e também em arquivos <code>.md</code> fáceis de ler). Para sincronizar automaticamente com o <strong>Google Drive</strong> sem precisar de login complexo, informe abaixo a pasta do seu Google Drive no Windows (ex.: <code>G:\Meu Drive\REBRAIN</code>):
+            </p>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="cfg-drive-folder" type="text" placeholder="Ex.: G:\Meu Drive\REBRAIN ou C:\Users\Helen\Google Drive\REBRAIN" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              <button id="sync-drive-now-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Sincronizar Drive agora</button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap gap-2">
+                <button id="export-json-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">download</span>
+                  <span>Baixar Backup (.json)</span>
+                </button>
+                <label class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">upload</span>
+                  <span>Importar Backup (.json)</span>
+                  <input id="import-json-input" type="file" accept=".json" hidden>
+                </label>
+              </div>
+              <button id="save-settings-btn" type="button" class="px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">Salvar Configurações</button>
+            </div>
+          </article>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: TIMERS & SONS (Unprompted style Settings)                       -->
+  <!-- ====================================================================== -->
+  <div id="timer-settings-modal" role="dialog" aria-modal="true" aria-label="Configurações de timers e sons" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h2 class="font-headline text-headline-md">Timers &amp; Sons</h2>
+        <button id="close-timer-settings-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="flex flex-col gap-4">
+        <label class="flex flex-col gap-1.5">
+          <div class="flex justify-between font-label text-label-sm">
+            <span>Tempo de fala</span>
+            <span id="slider-speak-val" class="font-mono text-light-primary dark:text-soft-neon-pink">1 min</span>
+          </div>
+          <input id="slider-speak-min" type="range" min="1" max="10" value="1" class="accent-vibrant-rose">
+        </label>
+        <label class="flex flex-col gap-1.5">
+          <div class="flex justify-between font-label text-label-sm">
+            <span>Tempo de pesquisa profunda</span>
+            <span id="slider-research-val" class="font-mono text-light-primary dark:text-soft-neon-pink">10 min</span>
+          </div>
+          <input id="slider-research-min" type="range" min="1" max="60" value="10" class="accent-vibrant-rose">
+        </label>
+        <label class="inline-flex items-center gap-2.5 cursor-pointer pt-1">
+          <input id="checkbox-mute-sounds" type="checkbox" class="rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+          <span class="font-body text-body-md">Silenciar efeitos sonoros suaves</span>
+        </label>
+      </div>
+      <button id="done-timer-settings-btn" type="button" class="mt-2 w-full py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer">Pronto</button>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: PESQUISA -> TRANSIÇÃO -> FALA & GRAVAÇÃO (Em Pauta + Unprompted)-->
+  <!-- ====================================================================== -->
+  <div id="session-modal" role="dialog" aria-modal="true" aria-label="Sessão de pesquisa e fala" hidden class="fixed inset-0 z-50 bg-light-background/95 dark:bg-dark-background/95 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-4xl p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-2xl flex flex-col gap-gutter-lg my-auto">
+      <header class="flex items-start justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <span id="modal-phase-badge" class="self-start px-3 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm uppercase tracking-wider">PESQUISANDO</span>
+          <h2 id="modal-topic-title" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface"></h2>
+          <p id="modal-topic-category" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+        </div>
+        <button id="modal-close-btn" type="button" class="p-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+        <!-- Left: Circular Timer & Speech Arc -->
+        <div class="lg:col-span-6 flex flex-col items-center gap-gutter-md">
+          <div class="relative w-52 h-52 flex items-center justify-center">
+            <svg class="w-52 h-52" viewBox="0 0 180 180">
+              <circle cx="90" cy="90" r="80" fill="none" stroke-width="8" class="stroke-light-primary-container dark:stroke-dark-surface-container"></circle>
+              <circle id="modal-timer-ring" cx="90" cy="90" r="80" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="502.65" stroke-dashoffset="0" class="timer-ring-progress stroke-vibrant-rose dark:stroke-soft-neon-pink"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="modal-timer-text" class="font-mono text-4xl font-semibold tabular-nums">10:00</span>
+            </div>
+          </div>
+          <span id="modal-timer-cue" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center">Pesquise com calma.</span>
+
+          <!-- Speech Arc (Unprompted inspired!) -->
+          <div id="modal-speech-arc" hidden class="w-full p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center">Arco da Fala</span>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div id="arc-step-0" class="px-2 py-1.5 rounded-md font-label text-label-sm transition-colors">1. O quê?</div>
+              <div id="arc-step-1" class="px-2 py-1.5 rounded-md font-label text-label-sm transition-colors">2. Por que importa?</div>
+              <div id="arc-step-2" class="px-2 py-1.5 rounded-md font-label text-label-sm transition-colors">3. E agora?</div>
+            </div>
+          </div>
+
+          <!-- Voice Recording Controls inside Speaking Phase -->
+          <div id="modal-voice-controls" hidden class="w-full p-3.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-2">
+            <button id="modal-record-toggle" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">
+              <span id="modal-record-icon" class="material-symbols-outlined text-[18px]">mic</span>
+              <span id="modal-record-label">Gravar minha fala</span>
+            </button>
+            <p id="modal-voice-status" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center">
+              Ao terminar, a transcrição é salva automaticamente no caderno deste tema.
+            </p>
+          </div>
+
+          <!-- Phase action buttons -->
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button id="modal-primary-action" type="button" class="px-5 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg cursor-pointer">Pronto, pesquisei</button>
+            <button id="modal-secondary-action" type="button" class="px-4 py-2.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm cursor-pointer">Pausar</button>
+          </div>
+        </div>
+
+        <!-- Right: Live Scratchpad & Links during Research/Speaking -->
+        <div class="lg:col-span-6 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Caderno rápido da sessão (salvo automaticamente)</span>
+            <select id="modal-voice-lang" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2 py-1">
+              <option value="pt">Transcrição: PT</option>
+              <option value="en">Transcrição: EN</option>
+              <option value="fr">Transcrição: FR</option>
+              <option value="es">Transcrição: ES</option>
+              <option value="auto">Auto</option>
+            </select>
+          </div>
+          <textarea id="modal-scratchpad" rows="7" placeholder="Anote descobertas, palavras-chave ou a estrutura da sua explicação..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-3.5 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
+          <form id="modal-quick-link-form" class="flex gap-2">
+            <input id="modal-quick-link-url" type="url" placeholder="Colar link de estudo (https://...)" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+            <button type="submit" class="px-3.5 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">+ Link</button>
+          </form>
+          <div id="modal-quick-links-list" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/topics.js"></script>
+  <script src="/static/games.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

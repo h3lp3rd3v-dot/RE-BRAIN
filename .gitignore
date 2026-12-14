@@ -1,0 +1,17 @@
+# Dados locais do usuário (cadernos, áudios, backups e chaves de API)
+data/
+*.db
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# SO / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
