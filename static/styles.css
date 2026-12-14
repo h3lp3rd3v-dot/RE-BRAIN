@@ -439,6 +439,11 @@ html {
   color: #f3f4f6;
 }
 
+.has-video-bg .focus-layer-fg {
+  position: relative;
+  z-index: 10;
+}
+
 .focus-yt-bg-wrap {
   position: absolute;
   inset: 0;
@@ -484,47 +489,67 @@ html {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(86vw, 440px);
+  height: min(35vh, 260px);
+  max-width: 82vw;
 }
 
-/* Seamless edge-free blend: pure white disappears mathematically via multiply (light) / screen+invert (dark) */
+/* Seamless edge-free blend: pure white disappears mathematically via multiply (light) / screen+invert (dark).
+   IMPORTANT: parent containers must NOT set z-index/isolation so blend targets .focus-overlay-bg directly! */
 .focus-brain-art {
-  width: 100%;
-  height: auto;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
   display: block;
   mix-blend-mode: multiply;
-  filter: contrast(1.04) saturate(1.08);
+  filter: contrast(1.06) saturate(1.25);
   transition: filter 250ms ease;
 }
 
 .dark .focus-brain-art {
   mix-blend-mode: screen;
-  filter: invert(1) hue-rotate(180deg) brightness(1.06) contrast(1.08) saturate(1.2);
+  filter: invert(1) hue-rotate(180deg) brightness(1.08) contrast(1.08) saturate(1.35);
 }
 
-/* Dynamic theme color tinting for the animated floral Re-Brain */
-[data-theme-color="verde"] .focus-brain-art { filter: hue-rotate(135deg) contrast(1.04) saturate(1.15); }
-[data-theme-color="azul"] .focus-brain-art { filter: hue-rotate(225deg) contrast(1.04) saturate(1.2); }
-[data-theme-color="amarelo"] .focus-brain-art { filter: hue-rotate(55deg) contrast(1.05) saturate(1.25); }
-[data-theme-color="laranja"] .focus-brain-art { filter: hue-rotate(30deg) contrast(1.05) saturate(1.25); }
-[data-theme-color="vermelho"] .focus-brain-art { filter: hue-rotate(12deg) contrast(1.06) saturate(1.3); }
-[data-theme-color="rainbow"] .focus-brain-art { animation: focusRainbowHue 16s linear infinite; }
+/* Vivid theme color tinting for the animated floral Re-Brain (keeps pure white untouched so zero box edges!) */
+[data-theme-color="verde"] .focus-brain-art { filter: hue-rotate(140deg) saturate(2.5) contrast(1.06) brightness(0.95); }
+[data-theme-color="azul"] .focus-brain-art { filter: hue-rotate(222deg) saturate(2.6) contrast(1.06) brightness(0.96); }
+[data-theme-color="amarelo"] .focus-brain-art { filter: hue-rotate(58deg) saturate(3.0) contrast(1.06) brightness(1.02); }
+[data-theme-color="laranja"] .focus-brain-art { filter: hue-rotate(26deg) saturate(2.7) contrast(1.06) brightness(0.99); }
+[data-theme-color="vermelho"] .focus-brain-art { filter: hue-rotate(355deg) saturate(2.9) contrast(1.08) brightness(0.94); }
+[data-theme-color="rainbow"] .focus-brain-art { animation: focusRainbowHue 14s linear infinite; }
 
-.dark[data-theme-color="verde"] .focus-brain-art { filter: invert(1) hue-rotate(315deg) brightness(1.06) saturate(1.25); }
-.dark[data-theme-color="azul"] .focus-brain-art { filter: invert(1) hue-rotate(45deg) brightness(1.06) saturate(1.25); }
-.dark[data-theme-color="amarelo"] .focus-brain-art { filter: invert(1) hue-rotate(235deg) brightness(1.06) saturate(1.25); }
-.dark[data-theme-color="laranja"] .focus-brain-art { filter: invert(1) hue-rotate(210deg) brightness(1.06) saturate(1.25); }
-.dark[data-theme-color="vermelho"] .focus-brain-art { filter: invert(1) hue-rotate(192deg) brightness(1.06) saturate(1.3); }
-.dark[data-theme-color="rainbow"] .focus-brain-art { animation: focusRainbowHueDark 16s linear infinite; }
+.dark[data-theme-color="verde"] .focus-brain-art { filter: invert(1) hue-rotate(320deg) saturate(2.6) brightness(1.06); }
+.dark[data-theme-color="azul"] .focus-brain-art { filter: invert(1) hue-rotate(42deg) saturate(2.7) brightness(1.06); }
+.dark[data-theme-color="amarelo"] .focus-brain-art { filter: invert(1) hue-rotate(238deg) saturate(2.8) brightness(1.08); }
+.dark[data-theme-color="laranja"] .focus-brain-art { filter: invert(1) hue-rotate(206deg) saturate(2.7) brightness(1.06); }
+.dark[data-theme-color="vermelho"] .focus-brain-art { filter: invert(1) hue-rotate(175deg) saturate(2.9) brightness(1.06); }
+.dark[data-theme-color="rainbow"] .focus-brain-art { animation: focusRainbowHueDark 14s linear infinite; }
 
 @keyframes focusRainbowHue {
-  0% { filter: hue-rotate(0deg) saturate(1.2); }
-  100% { filter: hue-rotate(360deg) saturate(1.2); }
+  0% { filter: hue-rotate(0deg) saturate(2.5) contrast(1.06); }
+  100% { filter: hue-rotate(360deg) saturate(2.5) contrast(1.06); }
 }
 
 @keyframes focusRainbowHueDark {
-  0% { filter: invert(1) hue-rotate(180deg) brightness(1.06) saturate(1.25); }
-  100% { filter: invert(1) hue-rotate(540deg) brightness(1.06) saturate(1.25); }
+  0% { filter: invert(1) hue-rotate(180deg) saturate(2.5) brightness(1.06); }
+  100% { filter: invert(1) hue-rotate(540deg) saturate(2.5) brightness(1.06); }
+}
+
+/* Floating Focus Controls Pill (adapts cleanly to Light, Dark & Video modes) */
+.focus-controls-pill {
+  background: rgba(255, 255, 255, 0.78);
+  color: #1f2937;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+}
+
+.dark .focus-controls-pill,
+.has-video-bg .focus-controls-pill {
+  background: rgba(12, 11, 15, 0.56);
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* Compact, Balanced Split-Flap Flip Clock */
@@ -532,17 +557,17 @@ html {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(8px, 2vw, 14px);
+  gap: clamp(8px, 1.8vw, 14px);
 }
 
 .flip-unit {
   position: relative;
-  width: clamp(58px, 14vw, 88px);
-  height: clamp(64px, 15vw, 94px);
+  width: clamp(56px, 13vw, 82px);
+  height: clamp(62px, 14vw, 88px);
   border-radius: clamp(10px, 1.8vw, 14px);
   background: linear-gradient(180deg, #1e1d22 0%, #151418 49.5%, #101013 50.5%, #18171c 100%);
   box-shadow:
-    0 10px 24px rgba(0, 0, 0, 0.32),
+    0 10px 24px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
     inset 0 -1px 0 rgba(0, 0, 0, 0.55);
   display: flex;

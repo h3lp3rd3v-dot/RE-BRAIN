@@ -98,7 +98,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=6">
+  <link rel="stylesheet" href="/static/styles.css?v=7">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -1942,10 +1942,15 @@
                 <span class="font-label text-label-sm">Som ambiente no modo foco</span>
                 <select id="cfg-focus-sound" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
                   <option value="none">🔇 Silencioso</option>
-                  <option value="rain">🌧️ Chuva suave</option>
-                  <option value="brown">☕ Ruído marrom (foco profundo)</option>
+                  <option value="rain">🌧️ Chuva na janela</option>
+                  <option value="thunder">⛈️ Chuva com trovões</option>
                   <option value="waves">🌊 Ondas do mar</option>
-                  <option value="fire">🔥 Lareira suave</option>
+                  <option value="fire">🔥 Lareira crepitando</option>
+                  <option value="forest">🍃 Vento na floresta</option>
+                  <option value="bowls">🎵 Tigelas tibetanas (zen)</option>
+                  <option value="lofi-pad">🎹 Acordes calmos (Lo-fi)</option>
+                  <option value="brown">☕ Ruído marrom (foco profundo)</option>
+                  <option value="alpha">🌌 Ondas Alpha (estudo)</option>
                   <option value="youtube">▶️ Áudio do vídeo YouTube</option>
                 </select>
               </label>
@@ -2321,25 +2326,25 @@
   <!-- ====================================================================== -->
   <!-- OVERLAY: CRONÔMETRO EM TELA CHEIA (MODO FOCO + FLIP CLOCK + SONS)      -->
   <!-- ====================================================================== -->
-  <div id="stopwatch-focus-overlay" role="dialog" aria-modal="true" aria-label="Modo foco do cronômetro" hidden class="focus-overlay-bg fixed inset-0 z-[70] flex flex-col items-center justify-between px-5 py-6 sm:py-10 cursor-pointer select-none overflow-hidden">
+  <div id="stopwatch-focus-overlay" role="dialog" aria-modal="true" aria-label="Modo foco do cronômetro" hidden class="focus-overlay-bg fixed inset-0 z-[70] flex flex-col items-center justify-between px-4 py-5 sm:py-7 gap-3 cursor-pointer select-none overflow-hidden">
     <!-- Optional Fullscreen YouTube Video Background -->
     <div id="focus-yt-bg-wrap" hidden class="focus-yt-bg-wrap"></div>
     <div id="focus-yt-scrim" hidden class="focus-yt-scrim"></div>
 
     <!-- Top: Date & Active Session Mode -->
-    <div class="relative z-10 flex flex-col items-center gap-1 text-center">
-      <p id="focus-date-label" class="font-headline text-[15px] sm:text-[18px] font-medium tracking-wide opacity-75"></p>
-      <span id="focus-mode-badge" class="font-mono text-[11px] uppercase tracking-[0.2em] opacity-55">Foco · Cronômetro</span>
+    <div class="focus-layer-fg flex flex-col items-center gap-0.5 text-center shrink-0">
+      <p id="focus-date-label" class="font-headline text-[14px] sm:text-[17px] font-medium tracking-wide opacity-75"></p>
+      <span id="focus-mode-badge" class="font-mono text-[10px] uppercase tracking-[0.2em] opacity-55">Foco · Cronômetro</span>
     </div>
 
     <!-- Center: Seamless Theme-Colored Animated Floral Re-Brain + Compact Flip Clock Below -->
-    <div class="relative z-10 flex flex-col items-center justify-center gap-5 sm:gap-7 w-full max-w-2xl my-auto">
+    <div class="focus-layer-fg flex flex-col items-center justify-center gap-4 sm:gap-5 w-full max-w-2xl min-h-0">
       <div id="focus-brain-stage" class="focus-brain-stage">
         <img src="/static/focus-brain-clean.webp?v=1" alt="Re-Brain em foco" class="focus-brain-art">
       </div>
 
       <!-- Compact Split-Flap Flip Clock -->
-      <div class="flip-clock-group" aria-live="off">
+      <div class="flip-clock-group shrink-0" aria-live="off">
         <div id="flip-unit-h" class="flip-unit">
           <span id="flip-digits-h" class="flip-digits">00</span>
           <span class="flip-unit-label">h</span>
@@ -2355,33 +2360,38 @@
       </div>
     </div>
 
-    <!-- Bottom: Subtle Current Time + Discreet Background/Sound/Reset Bar + Tap to Pause Hint -->
-    <div class="relative z-10 flex flex-col items-center gap-3 text-center w-full max-w-2xl">
-      <div id="focus-controls-bar" class="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-black/30 dark:bg-white/10 backdrop-blur-md border border-white/15 text-[12px] cursor-default">
-        <select id="focus-quick-bg" aria-label="Fundo do modo foco" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer max-w-[175px] truncate"></select>
-        <button id="focus-quick-yt-toggle" type="button" title="Adicionar novo vídeo do YouTube" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-label text-[11px] cursor-pointer">
+    <!-- Bottom: Always-visible Background/Sound/Reset Bar + Current Time -->
+    <div class="focus-layer-fg flex flex-col items-center gap-2 text-center w-full max-w-2xl shrink-0">
+      <div id="focus-controls-bar" class="focus-controls-pill flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full backdrop-blur-md text-[12px] cursor-default">
+        <select id="focus-quick-bg" aria-label="Fundo do modo foco" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer max-w-[165px] truncate"></select>
+        <button id="focus-quick-yt-toggle" type="button" title="Adicionar novo vídeo do YouTube" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer">
           <span class="material-symbols-outlined text-[14px]">add</span>
           <span>Vídeo</span>
         </button>
         <span class="w-px h-4 bg-current opacity-20"></span>
-        <select id="focus-quick-sound" aria-label="Som ambiente" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer">
+        <select id="focus-quick-sound" aria-label="Som ambiente" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer max-w-[175px] truncate">
           <option value="none" class="text-zinc-900">🔇 Sem som</option>
-          <option value="rain" class="text-zinc-900">🌧️ Chuva</option>
+          <option value="rain" class="text-zinc-900">🌧️ Chuva na janela</option>
+          <option value="thunder" class="text-zinc-900">⛈️ Chuva com trovões</option>
+          <option value="waves" class="text-zinc-900">🌊 Ondas do mar</option>
+          <option value="fire" class="text-zinc-900">🔥 Lareira crepitando</option>
+          <option value="forest" class="text-zinc-900">🍃 Vento na floresta</option>
+          <option value="bowls" class="text-zinc-900">🎵 Tigelas tibetanas</option>
+          <option value="lofi-pad" class="text-zinc-900">🎹 Acordes calmos</option>
           <option value="brown" class="text-zinc-900">☕ Ruído marrom</option>
-          <option value="waves" class="text-zinc-900">🌊 Ondas</option>
-          <option value="fire" class="text-zinc-900">🔥 Lareira</option>
+          <option value="alpha" class="text-zinc-900">🌌 Ondas Alpha</option>
           <option value="youtube" class="text-zinc-900">▶️ Som do vídeo</option>
         </select>
         <input id="focus-quick-volume" type="range" min="5" max="100" value="45" aria-label="Volume do som ambiente" class="w-14 accent-vibrant-rose cursor-pointer">
         <span class="w-px h-4 bg-current opacity-20"></span>
-        <button id="focus-quick-reset" type="button" title="Reiniciar cronômetro (00:00:00)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-label text-[11px] cursor-pointer">
+        <button id="focus-quick-reset" type="button" title="Reiniciar cronômetro (00:00:00)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer">
           <span class="material-symbols-outlined text-[14px]">restart_alt</span>
           <span>Reiniciar</span>
         </button>
       </div>
 
       <!-- Inline add new YouTube background video bar (stops click propagation) -->
-      <form id="focus-quick-yt-form" hidden class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full max-w-lg px-3 py-1.5 rounded-xl sm:rounded-full bg-black/65 backdrop-blur-md border border-white/20 cursor-default">
+      <form id="focus-quick-yt-form" hidden class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full max-w-lg px-3 py-1.5 rounded-xl sm:rounded-full bg-zinc-900/85 backdrop-blur-md border border-white/20 cursor-default">
         <input id="focus-quick-yt-name" type="text" placeholder="Nome (ex.: Lofi Café)" class="w-32 sm:w-36 bg-transparent border-0 text-white placeholder-white/60 text-[12px] px-2 py-0.5 focus:ring-0">
         <span class="hidden sm:inline w-px h-4 bg-white/20"></span>
         <input id="focus-quick-yt-input" type="url" required placeholder="Cole o link do YouTube..." class="flex-1 min-w-[160px] bg-transparent border-0 text-white placeholder-white/60 text-[12px] px-2 py-0.5 focus:ring-0">
@@ -2389,14 +2399,14 @@
       </form>
 
       <div class="flex flex-col items-center gap-0.5">
-        <p id="focus-clock-now" class="font-mono text-[12px] tracking-[0.16em] uppercase opacity-70 tabular-nums"></p>
-        <p class="font-label text-[10px] tracking-[0.22em] uppercase opacity-55">Toque fora da barra para pausar e sair</p>
+        <p id="focus-clock-now" class="font-mono text-[11px] tracking-[0.16em] uppercase opacity-65 tabular-nums"></p>
+        <p class="font-label text-[10px] tracking-[0.2em] uppercase opacity-50">Toque fora da barra para pausar e sair</p>
       </div>
     </div>
   </div>
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>
