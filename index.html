@@ -1598,15 +1598,17 @@
         </p>
       </div>
 
-      <button id="auth-google-btn" type="button" class="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-lg transition-colors cursor-pointer">
-        <span class="material-symbols-outlined text-[20px] text-vibrant-rose dark:text-soft-neon-pink">account_circle</span>
-        <span>Continuar com Google</span>
-      </button>
+      <div id="auth-google-section" hidden class="flex flex-col gap-gutter-md">
+        <button id="auth-google-btn" type="button" class="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-lg transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-[20px] text-vibrant-rose dark:text-soft-neon-pink">account_circle</span>
+          <span>Continuar com Google</span>
+        </button>
 
-      <div class="flex items-center gap-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
-        <span>ou com e-mail</span>
-        <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+        <div class="flex items-center gap-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+          <span>ou com e-mail</span>
+          <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+        </div>
       </div>
 
       <form id="auth-email-form" class="flex flex-col gap-3">
@@ -1623,6 +1625,6 @@
 
   <script src="/static/topics.js?v=2"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

@@ -563,6 +563,21 @@
         // Vercel + Supabase mode
         if (runtimeMode === "vercel" && stData.supabaseConfigured && window.supabase) {
           supabaseClient = window.supabase.createClient(stData.supabaseUrl, stData.supabaseAnonKey);
+
+          // Auto-detect whether Google OAuth is enabled in Supabase so the button never throws 400
+          try {
+            const authCfgRes = await fetch(`${stData.supabaseUrl}/auth/v1/settings`, {
+              headers: { apikey: stData.supabaseAnonKey }
+            });
+            if (authCfgRes.ok) {
+              const authCfg = await authCfgRes.json();
+              const googleSec = document.getElementById("auth-google-section");
+              if (googleSec) googleSec.hidden = !(authCfg && authCfg.external && authCfg.external.google);
+            }
+          } catch {
+            // Keep Google button hidden if settings check fails
+          }
+
           const { data: sessData } = await supabaseClient.auth.getSession();
 
           supabaseClient.auth.onAuthStateChange((_event, session) => {
