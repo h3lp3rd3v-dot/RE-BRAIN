@@ -250,7 +250,12 @@
   let activeLangSubtab = "idiomas";
   let saveDebounce = null;
   let serverOnline = false;
+  let runtimeMode = "local"; // "local" | "vercel"
   let whisperAvailable = false;
+  let geminiCloudReady = false;
+  let supabaseClient = null;
+  let currentUser = null;
+  let currentAccessToken = "";
 
   // Voice recording shared state
   let mediaRecorder = null;
@@ -290,6 +295,114 @@
     if (el) el.textContent = label;
   }
 
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || "");
+        const comma = res.indexOf(",");
+        resolve(comma >= 0 ? res.slice(comma + 1) : res);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function ensureStateIntegrity() {
+    if (!state.reading) state.reading = createDefaultState().reading;
+    if (!state.habits || !Array.isArray(state.habits.items)) state.habits = createDefaultState().habits;
+    if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
+    if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
+    if (state.darkMode) {
+      document.documentElement.classList.add("dark");
+      document.getElementById("theme-icon").textContent = "light_mode";
+      document.getElementById("theme-toggle").setAttribute("aria-pressed", "true");
+    } else {
+      document.documentElement.classList.remove("dark");
+      document.getElementById("theme-icon").textContent = "dark_mode";
+      document.getElementById("theme-toggle").setAttribute("aria-pressed", "false");
+    }
+    applyThemeColor(state.themeColor || "rosa", false);
+    if (!activeNotebookId && state.notebooks.length > 0) {
+      activeNotebookId = state.notebooks[0].id;
+    }
+  }
+
+  async function hydrateCloudAudioUrls() {
+    if (!supabaseClient || !currentUser) return;
+    let changed = false;
+    for (const nb of state.notebooks || []) {
+      for (const rec of nb.recordings || []) {
+        if (rec.storagePath) {
+          try {
+            const { data } = await supabaseClient.storage
+              .from("rebrain-audio")
+              .createSignedUrl(rec.storagePath, 60 * 60 * 12);
+            if (data && data.signedUrl) {
+              rec.audioUrl = data.signedUrl;
+              changed = true;
+            }
+          } catch {
+            // ignore expired/missing file
+          }
+        }
+      }
+    }
+    if (changed && activeView === "cadernos") {
+      renderNotebookEditor();
+    }
+  }
+
+  async function handleSignedInSession(session) {
+    currentUser = session.user;
+    currentAccessToken = session.access_token || "";
+    const overlay = document.getElementById("auth-overlay");
+    if (overlay) overlay.hidden = true;
+    const userBox = document.getElementById("sidebar-user-box");
+    const emailEl = document.getElementById("sidebar-user-email");
+    if (userBox) userBox.hidden = false;
+    if (emailEl) emailEl.textContent = currentUser.email || "Conta conectada";
+
+    updateSaveStatus("Sincronizando nuvem...");
+    try {
+      const { data, error } = await supabaseClient
+        .from("rebrain_states")
+        .select("state")
+        .eq("user_id", currentUser.id)
+        .maybeSingle();
+
+      if (!error && data && data.state && Object.keys(data.state).length > 0) {
+        state = { ...createDefaultState(), ...data.state };
+      } else {
+        state = createDefaultState();
+        await supabaseClient
+          .from("rebrain_states")
+          .upsert({ user_id: currentUser.id, state, updated_at: new Date().toISOString() });
+      }
+      updateSaveStatus("Nuvem (Supabase)");
+    } catch {
+      updateSaveStatus("Salvo no navegador");
+    }
+
+    ensureStateIntegrity();
+    renderAll();
+    hydrateCloudAudioUrls();
+  }
+
+  function showAuthScreen(message = "") {
+    currentUser = null;
+    currentAccessToken = "";
+    const overlay = document.getElementById("auth-overlay");
+    const userBox = document.getElementById("sidebar-user-box");
+    const msgEl = document.getElementById("auth-message");
+    if (overlay) overlay.hidden = false;
+    if (userBox) userBox.hidden = true;
+    if (msgEl) {
+      msgEl.textContent = message;
+      msgEl.hidden = !message;
+    }
+  }
+
   function scheduleSave() {
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
@@ -299,7 +412,28 @@
     updateSaveStatus("Salvando...");
     clearTimeout(saveDebounce);
     saveDebounce = setTimeout(async () => {
-      if (!serverOnline) {
+      // Cloud mode (Vercel + Supabase)
+      if (supabaseClient && currentUser) {
+        try {
+          const { error } = await supabaseClient
+            .from("rebrain_states")
+            .upsert({
+              user_id: currentUser.id,
+              state,
+              updated_at: new Date().toISOString()
+            });
+          if (!error) {
+            updateSaveStatus("Nuvem (Supabase)");
+            return;
+          }
+        } catch {
+          // fall through
+        }
+        updateSaveStatus("Salvo no navegador");
+        return;
+      }
+
+      if (!serverOnline || runtimeMode === "vercel") {
         updateSaveStatus("Salvo no navegador");
         return;
       }
@@ -335,56 +469,65 @@
       // ignore
     }
 
-    // 2. Sync with Python backend if running
+    // 2. Detect Local Python server vs. Vercel Cloud + Supabase
     try {
       const stRes = await fetch("/api/status");
       if (stRes.ok) {
         const stData = await stRes.json();
         serverOnline = true;
+        runtimeMode = stData.mode === "vercel" ? "vercel" : "local";
         whisperAvailable = !!stData.fasterWhisperAvailable;
+        geminiCloudReady = !!stData.geminiConfigured;
         populateSettingsForm(stData.settings || {});
         updateWhisperBadge();
-      }
-      const res = await fetch("/api/state");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.exists && data.state) {
-          state = { ...createDefaultState(), ...data.state };
-        } else {
-          scheduleSave();
+
+        // Vercel + Supabase mode
+        if (runtimeMode === "vercel" && stData.supabaseConfigured && window.supabase) {
+          supabaseClient = window.supabase.createClient(stData.supabaseUrl, stData.supabaseAnonKey);
+          const { data: sessData } = await supabaseClient.auth.getSession();
+
+          supabaseClient.auth.onAuthStateChange((_event, session) => {
+            if (session && session.user) {
+              if (!currentUser || currentUser.id !== session.user.id) {
+                handleSignedInSession(session);
+              } else {
+                currentAccessToken = session.access_token || "";
+              }
+            } else {
+              showAuthScreen();
+            }
+          });
+
+          if (sessData && sessData.session) {
+            await handleSignedInSession(sessData.session);
+          } else {
+            ensureStateIntegrity();
+            renderAll();
+            showAuthScreen();
+          }
+          return;
+        }
+
+        // Local Python server mode
+        if (runtimeMode === "local") {
+          const res = await fetch("/api/state");
+          if (res.ok) {
+            const data = await res.json();
+            if (data.exists && data.state) {
+              state = { ...createDefaultState(), ...data.state };
+            } else {
+              scheduleSave();
+            }
+          }
         }
       }
     } catch {
       serverOnline = false;
-      updateSaveStatus("Modo navegador (sem servidor Python)");
+      updateSaveStatus("Modo navegador (offline)");
       updateWhisperBadge();
     }
 
-    if (state.darkMode) {
-      document.documentElement.classList.add("dark");
-      document.getElementById("theme-icon").textContent = "light_mode";
-      document.getElementById("theme-toggle").setAttribute("aria-pressed", "true");
-    }
-
-    // Ensure reading, habits & multi-language profiles exist for older saved states
-    if (!state.reading) {
-      state.reading = createDefaultState().reading;
-    }
-    if (!state.habits || !Array.isArray(state.habits.items)) {
-      state.habits = createDefaultState().habits;
-    }
-    if (!state.languages || !Array.isArray(state.languages.profiles)) {
-      state.languages = createDefaultState().languages;
-    }
-    if (!Array.isArray(state.languages.flashcards)) {
-      state.languages.flashcards = createDefaultState().languages.flashcards;
-    }
-    applyThemeColor(state.themeColor || "rosa", false);
-
-    if (!activeNotebookId && state.notebooks.length > 0) {
-      activeNotebookId = state.notebooks[0].id;
-    }
-
+    ensureStateIntegrity();
     renderAll();
   }
 
@@ -1593,22 +1736,63 @@
         ? document.getElementById("modal-voice-lang").value
         : document.getElementById("nb-voice-lang").value;
 
-    const form = new FormData();
-    form.append("audio", blob, "gravacao.webm");
-    form.append("language", lang);
-
     const durLabel = `${Math.floor(durationSec / 60)}m ${durationSec % 60}s`;
 
     try {
-      const res = await fetch("/api/transcribe", { method: "POST", body: form });
-      const data = await res.json();
+      let data = null;
+      let cloudStoragePath = null;
+      let cloudSignedUrl = null;
 
-      if (data.ok) {
+      if (runtimeMode === "vercel") {
+        // Upload audio to Supabase Storage (if signed in) and transcribe via Gemini API on Vercel
+        const audioBase64 = await blobToBase64(blob);
+        const headers = { "Content-Type": "application/json" };
+        if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+
+        if (supabaseClient && currentUser) {
+          try {
+            const path = `${currentUser.id}/voz_${Date.now()}_${uid().slice(-5)}.webm`;
+            const { error: upErr } = await supabaseClient.storage
+              .from("rebrain-audio")
+              .upload(path, blob, { contentType: blob.type || "audio/webm" });
+            if (!upErr) {
+              cloudStoragePath = path;
+              const { data: signed } = await supabaseClient.storage
+                .from("rebrain-audio")
+                .createSignedUrl(path, 60 * 60 * 12);
+              if (signed && signed.signedUrl) cloudSignedUrl = signed.signedUrl;
+            }
+          } catch {
+            // Audio storage optional if bucket not created yet
+          }
+        }
+
+        const res = await fetch("/api/transcribe", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            audioBase64,
+            mimeType: blob.type || "audio/webm",
+            language: lang
+          })
+        });
+        data = await res.json();
+      } else {
+        // Local Python faster-whisper flow
+        const form = new FormData();
+        form.append("audio", blob, "gravacao.webm");
+        form.append("language", lang);
+        const res = await fetch("/api/transcribe", { method: "POST", body: form });
+        data = await res.json();
+      }
+
+      if (data && data.ok) {
         const rec = {
           id: uid(),
           createdAt: new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
           durationLabel: durLabel,
-          audioUrl: data.audioUrl,
+          audioUrl: cloudSignedUrl || data.audioUrl || "",
+          storagePath: cloudStoragePath || null,
           transcript: data.transcript || "(nenhuma fala detectada)",
           model: data.model || "whisper"
         };
@@ -1633,12 +1817,16 @@
           renderNotebookEditor();
         }
       } else {
-        setRecordingUI(target, false, data.error || "Falha na transcrição.");
-        showToast(data.error || "Erro ao transcrever.");
+        setRecordingUI(target, false, (data && data.error) || "Falha na transcrição.");
+        showToast((data && data.error) || "Erro ao transcrever.");
       }
     } catch {
-      setRecordingUI(target, false, "Servidor Python offline. Rode iniciar_rebrain.bat para ativar o Whisper local.");
-      showToast("Inicie o servidor Python local (iniciar_rebrain.bat) para usar a transcrição Whisper.");
+      const hint =
+        runtimeMode === "vercel"
+          ? "Não foi possível transcrever agora. Verifique GEMINI_API_KEY na Vercel."
+          : "Servidor Python offline. Rode iniciar_rebrain.bat para ativar o Whisper local.";
+      setRecordingUI(target, false, hint);
+      showToast(hint);
     }
   }
 
@@ -1809,9 +1997,11 @@
     const labelEl = document.getElementById("nb-enhance-label");
     labelEl.textContent = "Organizando com IA...";
     try {
+      const headers = { "Content-Type": "application/json" };
+      if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
       const res = await fetch("/api/enhance", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
           transcript: sourceText,
           topic: nb.title,
@@ -2438,6 +2628,10 @@
   function updateWhisperBadge() {
     const badge = document.getElementById("whisper-status-badge");
     if (!badge) return;
+    if (runtimeMode === "vercel") {
+      badge.textContent = geminiCloudReady ? "Gemini Áudio & IA ativo ✓" : "Configure GEMINI_API_KEY";
+      return;
+    }
     if (!serverOnline) {
       badge.textContent = "Servidor offline";
     } else if (whisperAvailable) {
@@ -2469,6 +2663,73 @@
 
   // ==================== BIND EVENTS ====================
   function bindEvents() {
+    // Supabase Auth controls (Vercel / Web mode)
+    const setAuthMsg = (msg) => {
+      const el = document.getElementById("auth-message");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.hidden = !msg;
+    };
+
+    const googleBtn = document.getElementById("auth-google-btn");
+    if (googleBtn) {
+      googleBtn.addEventListener("click", async () => {
+        if (!supabaseClient) return;
+        setAuthMsg("Redirecionando para o Google...");
+        const { error } = await supabaseClient.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: window.location.origin }
+        });
+        if (error) setAuthMsg(error.message);
+      });
+    }
+
+    const emailForm = document.getElementById("auth-email-form");
+    if (emailForm) {
+      emailForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!supabaseClient) return;
+        const email = document.getElementById("auth-email-input").value.trim();
+        const password = document.getElementById("auth-password-input").value;
+        setAuthMsg("Entrando...");
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) setAuthMsg("E-mail ou senha incorretos (" + error.message + ")");
+        else setAuthMsg("");
+      });
+    }
+
+    const signupBtn = document.getElementById("auth-signup-btn");
+    if (signupBtn) {
+      signupBtn.addEventListener("click", async () => {
+        if (!supabaseClient) return;
+        const email = document.getElementById("auth-email-input").value.trim();
+        const password = document.getElementById("auth-password-input").value;
+        if (!email || password.length < 6) {
+          setAuthMsg("Informe um e-mail válido e uma senha com pelo menos 6 caracteres.");
+          return;
+        }
+        setAuthMsg("Criando sua conta...");
+        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) {
+          setAuthMsg(error.message);
+        } else if (data && data.session) {
+          setAuthMsg("");
+          showToast("Conta criada e conectada!");
+        } else {
+          setAuthMsg("Conta criada! Verifique seu e-mail para confirmar o acesso.");
+        }
+      });
+    }
+
+    const logoutBtn = document.getElementById("auth-logout-btn");
+    if (logoutBtn) {
+      logoutBtn.addEventListener("click", async () => {
+        if (!supabaseClient) return;
+        await supabaseClient.auth.signOut();
+        showAuthScreen("Você saiu da sua conta.");
+      });
+    }
+
     // Theme toggle
     document.getElementById("theme-toggle").addEventListener("click", () => {
       const isDark = document.documentElement.classList.toggle("dark");

@@ -1,0 +1,74 @@
+-- ============================================================================
+-- REBRAIN — Schema Supabase (Postgres + Row Level Security + Storage de Áudio)
+-- Cole e execute este script inteiro no SQL Editor do seu projeto Supabase.
+-- ============================================================================
+
+-- 1. Tabela principal de estado do usuário (cadernos, hábitos, idiomas, leitura, temas)
+create table if not exists public.rebrain_states (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  state jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- Ativa proteção por usuário (RLS): apenas a própria conta logada acessa seus dados
+alter table public.rebrain_states enable row level security;
+
+drop policy if exists "rebrain_select_own" on public.rebrain_states;
+create policy "rebrain_select_own"
+  on public.rebrain_states
+  for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "rebrain_insert_own" on public.rebrain_states;
+create policy "rebrain_insert_own"
+  on public.rebrain_states
+  for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "rebrain_update_own" on public.rebrain_states;
+create policy "rebrain_update_own"
+  on public.rebrain_states
+  for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "rebrain_delete_own" on public.rebrain_states;
+create policy "rebrain_delete_own"
+  on public.rebrain_states
+  for delete
+  using (auth.uid() = user_id);
+
+-- 2. Bucket privado de Storage para gravações de voz (cada usuário só acessa a própria pasta)
+insert into storage.buckets (id, name, public)
+values ('rebrain-audio', 'rebrain-audio', false)
+on conflict (id) do nothing;
+
+drop policy if exists "rebrain_audio_select_own" on storage.objects;
+create policy "rebrain_audio_select_own"
+  on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'rebrain-audio'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "rebrain_audio_insert_own" on storage.objects;
+create policy "rebrain_audio_insert_own"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'rebrain-audio'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "rebrain_audio_delete_own" on storage.objects;
+create policy "rebrain_audio_delete_own"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'rebrain-audio'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

@@ -90,6 +90,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
 
@@ -214,8 +215,19 @@
 
         <button type="button" data-nav="configuracoes" class="nav-item w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
           <span class="material-symbols-outlined text-headline-md" aria-hidden="true">tune</span>
-          <span class="font-label text-label-sm">Voz, IA &amp; Google Drive</span>
+          <span class="font-label text-label-sm">Voz, IA &amp; Backup</span>
         </button>
+
+        <!-- Cloud User Account Bar (visible only in Supabase/Web mode) -->
+        <div id="sidebar-user-box" hidden class="flex items-center justify-between gap-2 px-gutter-md py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="min-w-0">
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Conectado</p>
+            <p id="sidebar-user-email" class="font-body text-label-sm truncate"></p>
+          </div>
+          <button id="auth-logout-btn" type="button" title="Sair da conta" class="p-1.5 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+            <span class="material-symbols-outlined text-[18px]">logout</span>
+          </button>
+        </div>
       </div>
     </aside>
 
@@ -1473,6 +1485,44 @@
           <div id="modal-quick-links-list" class="flex flex-wrap gap-1.5"></div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- OVERLAY: LOGIN PESSOAL SUPABASE (Versão Web / Vercel)                  -->
+  <!-- ====================================================================== -->
+  <div id="auth-overlay" role="dialog" aria-modal="true" aria-label="Entrar no rebrain" hidden class="fixed inset-0 z-[60] bg-light-background dark:bg-dark-background flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex flex-col items-center text-center gap-2">
+        <span class="w-12 h-12 rounded-lg bg-light-primary-container dark:bg-dark-primary-container flex items-center justify-center text-vibrant-rose dark:text-soft-neon-pink">
+          <span class="material-symbols-outlined text-3xl" aria-hidden="true">neurology</span>
+        </span>
+        <h2 class="font-headline text-headline-lg">Bem-vinda ao rebrain</h2>
+        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Entre na sua conta para sincronizar seus cadernos, hábitos, leituras e gravações de voz com privacidade.
+        </p>
+      </div>
+
+      <button id="auth-google-btn" type="button" class="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-lg transition-colors cursor-pointer">
+        <span class="material-symbols-outlined text-[20px] text-vibrant-rose dark:text-soft-neon-pink">account_circle</span>
+        <span>Continuar com Google</span>
+      </button>
+
+      <div class="flex items-center gap-3 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+        <span>ou com e-mail</span>
+        <span class="flex-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant"></span>
+      </div>
+
+      <form id="auth-email-form" class="flex flex-col gap-3">
+        <input id="auth-email-input" type="email" required placeholder="seu@email.com" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2.5 focus:border-vibrant-rose focus:ring-vibrant-rose">
+        <input id="auth-password-input" type="password" required minlength="6" placeholder="Senha (mínimo 6 caracteres)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2.5 focus:border-vibrant-rose focus:ring-vibrant-rose">
+        <p id="auth-message" hidden class="font-body text-label-sm text-light-primary dark:text-soft-neon-pink"></p>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button id="auth-login-submit" type="submit" data-auth-action="login" class="py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">Entrar</button>
+          <button id="auth-signup-btn" type="button" class="py-2.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg hover:opacity-90 cursor-pointer">Criar conta</button>
+        </div>
+      </form>
     </div>
   </div>
 
