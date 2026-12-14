@@ -147,6 +147,15 @@
                 <span id="sidebar-nb-count" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
               </button>
             </li>
+            <li>
+              <button type="button" data-nav="diario" class="nav-item w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">edit_calendar</span>
+                  <span class="font-label text-label-lg">Diário</span>
+                </span>
+                <span id="sidebar-journal-count" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
+              </button>
+            </li>
           </ul>
 
           <!-- Práticas Diárias (Ordem limpa e sem repetições) -->
@@ -910,6 +919,90 @@
         </section>
 
         <!-- ================================================================ -->
+        <!-- VIEW 3.5: DIÁRIO (Anotações + Sugestões de Frases Diárias)       -->
+        <!-- ================================================================ -->
+        <section id="view-diario" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Sugestão / Frase Reflexiva do Dia -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+            <div class="flex items-start gap-3">
+              <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined">wb_twilight</span>
+              </span>
+              <div class="flex flex-col gap-1">
+                <span class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">Sugestão de reflexão do dia</span>
+                <p id="journal-daily-prompt" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-relaxed"></p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button id="journal-use-prompt-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">edit</span>
+                <span>Responder no diário</span>
+              </button>
+              <button id="journal-shuffle-prompt-btn" type="button" class="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">refresh</span>
+                <span>Outra frase</span>
+              </button>
+            </div>
+          </article>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <!-- Left: Entries History -->
+            <aside class="lg:col-span-4 p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="font-headline text-headline-md">Entradas</h2>
+                <button id="journal-today-btn" type="button" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">Hoje</button>
+              </div>
+              <input id="journal-search" type="search" placeholder="Buscar nas suas reflexões..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+              <div id="journal-entries-list" class="flex flex-col gap-2 max-h-[520px] overflow-y-auto pr-1"></div>
+            </aside>
+
+            <!-- Right: Calm Daily Journal Canvas -->
+            <article class="lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="journal-date-input" type="date" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm px-3 py-1.5">
+                  <span id="journal-date-pretty" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="journal-record-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span id="journal-record-icon" class="material-symbols-outlined text-[16px]">mic</span>
+                    <span id="journal-record-label">Falar no diário</span>
+                  </button>
+                  <button id="journal-delete-btn" type="button" hidden title="Apagar entrada deste dia" class="p-1.5 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                  </button>
+                </div>
+              </div>
+
+              <p id="journal-voice-status" hidden class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+
+              <!-- Mood / Energy Pills -->
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Como está sua mente hoje:</span>
+                <div id="journal-mood-pills" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <!-- Optional Short Title -->
+              <input id="journal-title-input" type="text" placeholder="Título curto do dia (opcional)..." class="w-full bg-transparent border-0 border-b border-light-outline-variant dark:border-dark-outline-variant focus:border-vibrant-rose focus:ring-0 px-0 py-1.5 font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+
+              <!-- Main Journal Textarea -->
+              <textarea id="journal-body-textarea" rows="10" placeholder="Escreva livremente sobre seu dia, suas descobertas, ideias ou use a sugestão de frase acima..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-lg p-gutter-md focus:border-vibrant-rose focus:ring-vibrant-rose leading-relaxed"></textarea>
+
+              <!-- Gratitude / Highlight of the day -->
+              <div class="flex flex-col gap-1.5">
+                <label for="journal-highlight-input" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Destaque ou gratidão do dia (opcional)</label>
+                <input id="journal-highlight-input" type="text" placeholder="Uma coisa boa ou marcante de hoje..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span id="journal-word-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 palavras · salvo automaticamente</span>
+                <button id="journal-save-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar entrada</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
         <!-- VIEW 4: IDIOMAS (Multi-idioma + Flashcards MemHack & AnkiWeb)    -->
         <!-- ================================================================ -->
         <section id="view-idiomas" class="app-view hidden flex flex-col gap-gutter-lg">
@@ -1631,8 +1724,8 @@
     </div>
   </div>
 
-  <script src="/static/topics.js?v=2"></script>
+  <script src="/static/topics.js?v=3"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

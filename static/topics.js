@@ -458,3 +458,36 @@ window.REBRAIN_LANGUAGE_PROMPTS_BY_CODE = {
   ]
 };
 window.REBRAIN_LANGUAGE_PROMPTS = window.REBRAIN_LANGUAGE_PROMPTS_BY_CODE.en;
+
+window.REBRAIN_JOURNAL_PROMPTS = [
+  "O que despertou sua curiosidade hoje que vale a pena aprofundar com calma?",
+  "Qual foi um pequeno momento de paz ou clareza que você viveu hoje?",
+  "Se você pudesse guardar apenas um aprendizado de hoje para lembrar daqui a um ano, qual seria?",
+  "Que pensamento está ocupando espaço na sua mente agora e fica mais leve ao passar para o papel?",
+  "Qual frase de um livro, conversa ou estudo ficou ecoando em você hoje?",
+  "O que você conseguiu fazer hoje mesmo sem vontade — e como se sentiu depois?",
+  "Se o seu dia de hoje fosse o capítulo de um livro, qual título ele teria?",
+  "Que detalhe simples do seu cotidiano você notou hoje que normalmente passaria despercebido?",
+  "O que você gostaria de fazer com mais calma e menos pressa amanhã?",
+  "Qual foi uma pergunta interessante que surgiu na sua cabeça hoje?",
+  "Pelo que, grande ou pequeno, você sente gratidão ao encerrar este dia?",
+  "Qual ideia antiga sua mudou um pouco depois de algo que você leu ou ouviu recentemente?",
+  "O que drenou sua energia hoje e o que a recarregou?",
+  "Se você pudesse conversar por uma hora com qualquer pensador ou personagem histórico, o que perguntaria hoje?",
+  "Qual pequeno passo de hoje te aproximou da rotina cognitiva que você deseja construir?",
+  "Como está o ritmo da sua mente hoje: acelerado, sereno, disperso ou curioso? Por quê?",
+  "Qual hábito tem sido mais natural para você manter ultimamente?",
+  "Escreva três palavras que resumem o seu dia e explique brevemente cada uma.",
+  "Que tipo de assunto você sente vontade de explorar nos próximos dias?",
+  "Qual conselho gentil você daria a si mesma para começar o dia de amanhã?",
+  "O que você aprendeu recentemente que conectou duas áreas diferentes (ex.: história e biologia, filosofia e cotidiano)?",
+  "Existe algo que você está adiando só por perfeccionismo? Qual seria a menor versão possível de começar?",
+  "Qual música, lugar ou ambiente te ajudou a focar melhor ultimamente?",
+  "O que te fez sorrir ou sentir encantamento hoje?",
+  "Como você lidou com um desafio ou distração hoje? O que funcionou bem?",
+  "Que palavra ou expressão nova (em português, inglês ou francês) você achou bonita recentemente?",
+  "Se hoje você pudesse abrir mão de uma obrigação desnecessária, qual seria?",
+  "Qual memória boa voltou à sua mente nos últimos dias?",
+  "O que significa 'estudar com prazer' para você neste momento da vida?",
+  "Antes de fechar o dia: qual intenção simples você quer plantar para amanhã?"
+];

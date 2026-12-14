@@ -222,6 +222,7 @@
         items: [
           { id: "h_temas", name: "Estudar tema & falar", icon: "record_voice_over", autoKey: "temas", nav: "temas", custom: false },
           { id: "h_caderno", name: "Registrar no caderno (voz ou nota)", icon: "menu_book", autoKey: "caderno", nav: "cadernos", custom: false },
+          { id: "h_diario", name: "Diário & reflexão do dia", icon: "edit_calendar", autoKey: "diario", nav: "diario", custom: false },
           { id: "h_idiomas", name: "Praticar idiomas (Inglês / Francês)", icon: "translate", autoKey: "idiomas", nav: "idiomas", custom: false },
           { id: "h_flashcards", name: "Flashcards & memorização (MemHack / Anki)", icon: "style", autoKey: "flashcards", nav: "idiomas", custom: false },
           { id: "h_leitura", name: "Leitura de livro", icon: "auto_stories", autoKey: "leitura", nav: "leitura", custom: false },
@@ -230,6 +231,9 @@
         ],
         completions: {},
         activityLog: []
+      },
+      journal: {
+        entries: {}
       },
       gamesCompletedByDate: {}
     };
@@ -314,6 +318,17 @@
   function ensureStateIntegrity() {
     if (!state.reading) state.reading = createDefaultState().reading;
     if (!state.habits || !Array.isArray(state.habits.items)) state.habits = createDefaultState().habits;
+    if (!state.habits.items.some((h) => h.autoKey === "diario")) {
+      state.habits.items.splice(2, 0, {
+        id: "h_diario",
+        name: "Diário & reflexão do dia",
+        icon: "edit_calendar",
+        autoKey: "diario",
+        nav: "diario",
+        custom: false
+      });
+    }
+    if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
     if (state.darkMode) {
@@ -672,6 +687,8 @@
 
   let activeShelfTab = "lendo"; // lendo | biblioteca | fila
   let activeBooksSort = "recent"; // recent | rating | favorites
+  let activeJournalDate = todayKey();
+  let journalPromptOffset = 0;
   let pendingUploadedCoverDataUrl = "";
   let oralRecorder = null;
   let oralChunks = [];
@@ -691,6 +708,7 @@
     "habitos": { title: () => "Hábitos Cognitivos", subtitle: () => "Integrado automaticamente às suas atividades diárias no rebrain." },
     "temas": { title: () => "Temas & Oratória", subtitle: () => "Em Pauta + Unprompted + seus temas de aprofundamento, com voz integrada." },
     "cadernos": { title: () => "Cadernos de Estudo", subtitle: () => "Anote o que aprendeu, salve links, grave em voz e organize com IA." },
+    "diario": { title: () => "Diário & Reflexões", subtitle: () => "Um espaço calmo para registrar seu dia, ideias e responder à sugestão diária." },
     "idiomas": { title: () => "Idiomas", subtitle: () => "Múltiplos idiomas, testes CEFR, flashcards e prática oral avaliada por IA." },
     "leitura": { title: () => "Leitura & Biblioteca", subtitle: () => "Tempo de leitura, capas, estrelas, ranking e biblioteca de livros lidos." },
     "digitacao": { title: () => "Digitação & VocaType", subtitle: () => "Prática consciente de velocidade, precisão e vocabulário." },
@@ -730,6 +748,9 @@
     }
     if (view === "cadernos") {
       renderNotebooksView();
+    }
+    if (view === "diario") {
+      renderJournal();
     }
     if (view === "leitura") {
       renderReading();
@@ -1949,16 +1970,29 @@
       document.getElementById("modal-record-label").textContent = isRecording ? "Parar e transcrever" : "Gravar minha fala";
       btn.classList.toggle("mic-recording", isRecording);
       document.getElementById("modal-voice-status").textContent = statusText || "";
+    } else if (target === "journal") {
+      const btn = document.getElementById("journal-record-btn");
+      document.getElementById("journal-record-icon").textContent = isRecording ? "stop" : "mic";
+      document.getElementById("journal-record-label").textContent = isRecording ? "Parar e transcrever" : "Falar no diário";
+      btn.classList.toggle("mic-recording", isRecording);
+      const st = document.getElementById("journal-voice-status");
+      if (st) {
+        st.textContent = statusText || "";
+        st.hidden = !statusText;
+      }
     }
   }
 
   async function uploadAndTranscribe(blob, target, durationSec) {
+    const isJournal = target === "journal";
     const nbId = target === "modal" ? modalState.notebookId : activeNotebookId;
-    const nb = state.notebooks.find((n) => n.id === nbId);
-    if (!nb) return;
+    const nb = isJournal ? null : state.notebooks.find((n) => n.id === nbId);
+    if (!isJournal && !nb) return;
 
     const lang =
-      target === "modal"
+      isJournal
+        ? "pt"
+        : target === "modal"
         ? document.getElementById("modal-voice-lang").value
         : document.getElementById("nb-voice-lang").value;
 
@@ -2013,6 +2047,19 @@
       }
 
       if (data && data.ok) {
+        if (isJournal) {
+          const ta = document.getElementById("journal-body-textarea");
+          if (ta && data.transcript) {
+            const prefix = ta.value.trim() ? ta.value.trim() + "\n\n" : "";
+            ta.value = `${prefix}${data.transcript}`;
+          }
+          saveJournalEntry(false);
+          addXP(20, Math.max(1, Math.round(durationSec / 60)));
+          setRecordingUI("journal", false, `Transcrito em ${data.processingSeconds}s (${data.model}).`);
+          showToast("Fala transcrita e adicionada ao seu diário!");
+          return;
+        }
+
         const rec = {
           id: uid(),
           createdAt: new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
@@ -2282,6 +2329,185 @@
       showToast("Servidor Python offline — inicie iniciar_rebrain.bat para aprimorar com IA.");
     } finally {
       labelEl.textContent = "Melhorar caderno com IA";
+    }
+  }
+
+  // ==================== DIÁRIO & REFLEXÕES DIÁRIAS ====================
+  const JOURNAL_MOODS = [
+    { id: "calma", label: "Calma", emoji: "🌿" },
+    { id: "focada", label: "Focada", emoji: "✨" },
+    { id: "curiosa", label: "Curiosa", emoji: "🔎" },
+    { id: "grata", label: "Grata", emoji: "💛" },
+    { id: "cansada", label: "Cansada", emoji: "🌙" }
+  ];
+
+  function getDailyJournalPrompt(offset = 0) {
+    const prompts = window.REBRAIN_JOURNAL_PROMPTS || [
+      "O que despertou sua curiosidade hoje?"
+    ];
+    const now = new Date();
+    const startOfYear = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - startOfYear) / 86400000);
+    const idx = (dayOfYear + offset) % prompts.length;
+    return prompts[idx < 0 ? idx + prompts.length : idx];
+  }
+
+  function formatPrettyDateKey(dateKey) {
+    try {
+      const [y, m, d] = dateKey.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const str = dt.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    } catch {
+      return dateKey;
+    }
+  }
+
+  function renderJournal() {
+    if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
+    const entriesObj = state.journal.entries;
+    const allKeys = Object.keys(entriesObj).sort().reverse();
+
+    const sideCount = document.getElementById("sidebar-journal-count");
+    if (sideCount) sideCount.textContent = String(allKeys.length);
+
+    // Daily prompt banner
+    const promptEl = document.getElementById("journal-daily-prompt");
+    if (promptEl) promptEl.textContent = getDailyJournalPrompt(journalPromptOffset);
+
+    // Entries history list
+    const query = (document.getElementById("journal-search")?.value || "").toLowerCase().trim();
+    const filteredKeys = allKeys.filter((k) => {
+      if (!query) return true;
+      const e = entriesObj[k] || {};
+      return (
+        k.includes(query) ||
+        (e.title || "").toLowerCase().includes(query) ||
+        (e.body || "").toLowerCase().includes(query) ||
+        (e.highlight || "").toLowerCase().includes(query)
+      );
+    });
+
+    const listEl = document.getElementById("journal-entries-list");
+    if (listEl) {
+      listEl.innerHTML = filteredKeys.length
+        ? filteredKeys
+            .map((k) => {
+              const e = entriesObj[k];
+              const isCur = k === activeJournalDate;
+              const moodObj = JOURNAL_MOODS.find((m) => m.id === e.mood);
+              return `<button type="button" data-open-journal="${k}" class="w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
+                isCur
+                  ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose/50"
+                  : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/40"
+              }">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${k.split("-").reverse().join("/")}</span>
+                  ${moodObj ? `<span class="text-[11px] font-label">${moodObj.emoji} ${moodObj.label}</span>` : ""}
+                </div>
+                <p class="font-title text-title-md line-clamp-1">${escapeHtml(e.title || "Reflexão do dia")}</p>
+                <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2 mt-0.5">${escapeHtml(e.body || e.highlight || "")}</p>
+              </button>`;
+            })
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhuma entrada salva ainda. Escreva sua primeira reflexão ao lado.</p>`;
+
+      listEl.querySelectorAll("[data-open-journal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeJournalDate = btn.dataset.openJournal;
+          renderJournal();
+        });
+      });
+    }
+
+    // Active entry editor
+    const entry = entriesObj[activeJournalDate] || { title: "", body: "", highlight: "", mood: "" };
+    const dateInp = document.getElementById("journal-date-input");
+    const datePretty = document.getElementById("journal-date-pretty");
+    const delBtn = document.getElementById("journal-delete-btn");
+    if (dateInp && dateInp.value !== activeJournalDate) dateInp.value = activeJournalDate;
+    if (datePretty) datePretty.textContent = formatPrettyDateKey(activeJournalDate);
+    if (delBtn) delBtn.hidden = !entriesObj[activeJournalDate];
+
+    const titleInp = document.getElementById("journal-title-input");
+    const bodyTa = document.getElementById("journal-body-textarea");
+    const hlInp = document.getElementById("journal-highlight-input");
+    if (titleInp && document.activeElement !== titleInp) titleInp.value = entry.title || "";
+    if (bodyTa && document.activeElement !== bodyTa) bodyTa.value = entry.body || "";
+    if (hlInp && document.activeElement !== hlInp) hlInp.value = entry.highlight || "";
+
+    // Mood pills
+    const moodBox = document.getElementById("journal-mood-pills");
+    if (moodBox) {
+      moodBox.innerHTML = JOURNAL_MOODS.map((m) => {
+        const active = entry.mood === m.id;
+        return `<button type="button" data-journal-mood="${m.id}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
+          active
+            ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/60"
+            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/50"
+        }">
+          <span>${m.emoji}</span>
+          <span>${m.label}</span>
+        </button>`;
+      }).join("");
+
+      moodBox.querySelectorAll("[data-journal-mood]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cur = state.journal.entries[activeJournalDate] || { title: "", body: "", highlight: "", mood: "" };
+          cur.mood = cur.mood === btn.dataset.journalMood ? "" : btn.dataset.journalMood;
+          cur.updatedAt = new Date().toISOString();
+          state.journal.entries[activeJournalDate] = cur;
+          scheduleSave();
+          renderJournal();
+        });
+      });
+    }
+
+    updateJournalWordCount();
+  }
+
+  function updateJournalWordCount() {
+    const body = (document.getElementById("journal-body-textarea")?.value || "").trim();
+    const words = body ? body.split(/\s+/).length : 0;
+    const wc = document.getElementById("journal-word-count");
+    if (wc) wc.textContent = `${words} palavra${words === 1 ? "" : "s"} · salvo automaticamente`;
+  }
+
+  function saveJournalEntry(showFeedback = false) {
+    if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
+    const title = (document.getElementById("journal-title-input")?.value || "").trim();
+    const body = (document.getElementById("journal-body-textarea")?.value || "").trim();
+    const highlight = (document.getElementById("journal-highlight-input")?.value || "").trim();
+    const existing = state.journal.entries[activeJournalDate] || {};
+
+    if (!title && !body && !highlight && !existing.mood) {
+      updateJournalWordCount();
+      return;
+    }
+
+    state.journal.entries[activeJournalDate] = {
+      title,
+      body,
+      highlight,
+      mood: existing.mood || "",
+      updatedAt: new Date().toISOString()
+    };
+
+    scheduleSave();
+    updateJournalWordCount();
+
+    const sideCount = document.getElementById("sidebar-journal-count");
+    if (sideCount) sideCount.textContent = String(Object.keys(state.journal.entries).length);
+    const delBtn = document.getElementById("journal-delete-btn");
+    if (delBtn) delBtn.hidden = false;
+
+    if (activeJournalDate === todayKey() && (body.length >= 10 || highlight.length >= 5)) {
+      completeHabitAuto("diario", title || "Reflexão registrada no diário");
+    }
+    if (showFeedback) {
+      addXP(15, 0);
+      renderJournal();
+      showToast("Entrada do diário salva!");
     }
   }
 
@@ -3972,6 +4198,68 @@
       }
     });
 
+    // Journal events
+    const jShuffle = document.getElementById("journal-shuffle-prompt-btn");
+    if (jShuffle) {
+      jShuffle.addEventListener("click", () => {
+        journalPromptOffset++;
+        const el = document.getElementById("journal-daily-prompt");
+        if (el) el.textContent = getDailyJournalPrompt(journalPromptOffset);
+      });
+    }
+    const jUse = document.getElementById("journal-use-prompt-btn");
+    if (jUse) {
+      jUse.addEventListener("click", () => {
+        const prompt = getDailyJournalPrompt(journalPromptOffset);
+        const ta = document.getElementById("journal-body-textarea");
+        if (!ta) return;
+        const prefix = ta.value.trim() ? ta.value.trim() + "\n\n" : "";
+        ta.value = `${prefix}✦ ${prompt}\n`;
+        ta.focus();
+        saveJournalEntry(false);
+      });
+    }
+    const jToday = document.getElementById("journal-today-btn");
+    if (jToday) {
+      jToday.addEventListener("click", () => {
+        activeJournalDate = todayKey();
+        renderJournal();
+      });
+    }
+    const jDate = document.getElementById("journal-date-input");
+    if (jDate) {
+      jDate.addEventListener("change", () => {
+        if (jDate.value) {
+          activeJournalDate = jDate.value;
+          renderJournal();
+        }
+      });
+    }
+    const jSearch = document.getElementById("journal-search");
+    if (jSearch) jSearch.addEventListener("input", renderJournal);
+
+    ["journal-title-input", "journal-body-textarea", "journal-highlight-input"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", () => saveJournalEntry(false));
+    });
+    const jSaveBtn = document.getElementById("journal-save-btn");
+    if (jSaveBtn) jSaveBtn.addEventListener("click", () => saveJournalEntry(true));
+
+    const jRecBtn = document.getElementById("journal-record-btn");
+    if (jRecBtn) jRecBtn.addEventListener("click", () => toggleVoiceRecording("journal"));
+
+    const jDelBtn = document.getElementById("journal-delete-btn");
+    if (jDelBtn) {
+      jDelBtn.addEventListener("click", () => {
+        if (state.journal && state.journal.entries && state.journal.entries[activeJournalDate]) {
+          delete state.journal.entries[activeJournalDate];
+          scheduleSave();
+          renderJournal();
+          showToast("Entrada do diário removida.");
+        }
+      });
+    }
+
     // Languages & Typing events
     const toggleAddLangBtn = document.getElementById("toggle-add-lang-btn");
     const addLangForm = document.getElementById("add-language-form");
@@ -4179,6 +4467,7 @@
     renderHabits();
     renderStudio();
     renderNotebooksView();
+    renderJournal();
     renderLanguagesView();
     renderReading();
     renderGamesHub();
