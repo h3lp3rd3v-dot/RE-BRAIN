@@ -270,6 +270,12 @@
           }
         ]
       },
+      focusPrefs: {
+        bgMode: "brain",
+        youtubeUrl: "https://www.youtube.com/watch?v=2igRYwRW69k",
+        soundMode: "none",
+        volume: 45
+      },
       gamesCompletedByDate: {}
     };
   }
@@ -287,6 +293,9 @@
   function getActiveHobby() {
     if (!state.hobbies || !Array.isArray(state.hobbies.items) || !state.hobbies.items.length) {
       state.hobbies = createDefaultState().hobbies;
+    }
+    if (!state.focusPrefs || typeof state.focusPrefs !== "object") {
+      state.focusPrefs = createDefaultState().focusPrefs;
     }
     return (
       state.hobbies.items.find((h) => h.id === state.hobbies.activeHobbyId) ||
@@ -382,6 +391,9 @@
     if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
     if (!state.hobbies || !Array.isArray(state.hobbies.items) || !state.hobbies.items.length) {
       state.hobbies = createDefaultState().hobbies;
+    }
+    if (!state.focusPrefs || typeof state.focusPrefs !== "object") {
+      state.focusPrefs = createDefaultState().focusPrefs;
     }
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
@@ -3292,7 +3304,7 @@
           </div>`
             )
             .join("")
-        : `<p class="col-span-full font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma foto anexada ainda. Clique em "Adicionar foto" para guardar tiragens de tarot, partituras ou registros.</p>`;
+        : `<p class="col-span-full font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma foto anexada ainda. Clique em "Adicionar foto" para guardar imagens e referências neste caderno.</p>`;
 
       imgsEl.querySelectorAll("[data-del-hobby-img]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -3319,7 +3331,7 @@
           </div>`
             )
             .join("")
-        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum link salvo ainda (ex.: vocalizes no YouTube, playlists ou guias).</p>`;
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum link de referência salvo ainda.</p>`;
 
       linksEl.querySelectorAll("[data-del-hobby-link]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -3357,7 +3369,7 @@
           </div>`
             )
             .join("")
-        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique em "Gravar áudio" acima para registrar um treino de canto, ideia musical ou leitura de tarot falada.</p>`;
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique em "Gravar áudio" acima para salvar uma gravação de prática ou reflexão falada.</p>`;
 
       recsEl.querySelectorAll("[data-enhance-hobby-rec]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -3891,6 +3903,18 @@
     if (dailyEl && document.activeElement !== dailyEl) dailyEl.value = String(state.dailyGoalMinutes || 20);
     if (wkStudyEl && document.activeElement !== wkStudyEl) wkStudyEl.value = String(state.weeklyStudyGoalMinutes || 210);
     if (wkReadEl && document.activeElement !== wkReadEl) wkReadEl.value = String((state.reading && state.reading.weeklyGoalMinutes) || 150);
+
+    const fp = state.focusPrefs || createDefaultState().focusPrefs;
+    const fBg = document.getElementById("cfg-focus-bg");
+    const fYt = document.getElementById("cfg-focus-yt-url");
+    const fSnd = document.getElementById("cfg-focus-sound");
+    const fVol = document.getElementById("cfg-focus-volume");
+    const fVolLbl = document.getElementById("cfg-focus-vol-label");
+    if (fBg) fBg.value = fp.bgMode || "brain";
+    if (fYt && document.activeElement !== fYt) fYt.value = fp.youtubeUrl || "https://www.youtube.com/watch?v=2igRYwRW69k";
+    if (fSnd) fSnd.value = fp.soundMode || "none";
+    if (fVol) fVol.value = String(fp.volume ?? 45);
+    if (fVolLbl) fVolLbl.textContent = `${fp.volume ?? 45}%`;
   }
 
   // ==================== TYPING TRAINER (VOCATYPE STYLE) ====================
@@ -4513,11 +4537,23 @@
       renderRoutine();
     });
 
-    // ==================== FULLSCREEN FOCUS OVERLAY (FLIP CLOCK) ====================
+    // ==================== FULLSCREEN FOCUS OVERLAY (FLIP CLOCK + BACKGROUNDS + AMBIENT SOUNDS) ====================
+    const DEFAULT_FOCUS_YT_ID = "2igRYwRW69k";
     const focusOverlay = document.getElementById("stopwatch-focus-overlay");
     const focusDateEl = document.getElementById("focus-date-label");
     const focusModeEl = document.getElementById("focus-mode-badge");
     const focusNowEl = document.getElementById("focus-clock-now");
+    const focusBrainStage = document.getElementById("focus-brain-stage");
+    const focusYtWrap = document.getElementById("focus-yt-bg-wrap");
+    const focusYtScrim = document.getElementById("focus-yt-scrim");
+    const focusControlsBar = document.getElementById("focus-controls-bar");
+    const focusQuickBg = document.getElementById("focus-quick-bg");
+    const focusQuickSound = document.getElementById("focus-quick-sound");
+    const focusQuickVol = document.getElementById("focus-quick-volume");
+    const focusQuickYtToggle = document.getElementById("focus-quick-yt-toggle");
+    const focusQuickYtForm = document.getElementById("focus-quick-yt-form");
+    const focusQuickYtInput = document.getElementById("focus-quick-yt-input");
+
     const flipUnits = {
       h: { box: document.getElementById("flip-unit-h"), digits: document.getElementById("flip-digits-h"), prev: "" },
       m: { box: document.getElementById("flip-unit-m"), digits: document.getElementById("flip-digits-m"), prev: "" },
@@ -4525,6 +4561,298 @@
     };
     let focusOverlayKind = null; // "study" | "reading" | null
     let focusWakeLock = null;
+    let currentFocusYtSrc = "";
+
+    const getFocusPrefs = () => {
+      if (!state.focusPrefs || typeof state.focusPrefs !== "object") {
+        state.focusPrefs = createDefaultState().focusPrefs;
+      }
+      return state.focusPrefs;
+    };
+
+    const extractYouTubeId = (raw) => {
+      const s = (raw || "").trim();
+      if (!s) return DEFAULT_FOCUS_YT_ID;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      try {
+        const u = new URL(s);
+        if (u.hostname.includes("youtu.be")) {
+          const id = u.pathname.replace("/", "").slice(0, 11);
+          if (/^[a-zA-Z0-9_-]{11}$/.test(id)) return id;
+        }
+        const v = u.searchParams.get("v");
+        if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+        const m = u.pathname.match(/\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      } catch {
+        // fallback regex
+        const m = s.match(/([a-zA-Z0-9_-]{11})/);
+        if (m) return m[1];
+      }
+      return DEFAULT_FOCUS_YT_ID;
+    };
+
+    // Web Audio API Ambient Sound Engine (zero external audio dependencies)
+    let ambientCtx = null;
+    let ambientMasterGain = null;
+    let ambientStopCallbacks = [];
+
+    const stopAmbientSound = () => {
+      ambientStopCallbacks.forEach((fn) => {
+        try { fn(); } catch {}
+      });
+      ambientStopCallbacks = [];
+      if (ambientMasterGain && ambientCtx) {
+        try {
+          ambientMasterGain.gain.setTargetAtTime(0.0001, ambientCtx.currentTime, 0.08);
+        } catch {}
+      }
+    };
+
+    const setAmbientVolume = (volPct) => {
+      if (ambientMasterGain && ambientCtx) {
+        const gainVal = Math.max(0.001, Math.min(0.65, (Number(volPct) / 100) * 0.45));
+        ambientMasterGain.gain.setTargetAtTime(gainVal, ambientCtx.currentTime, 0.08);
+      }
+    };
+
+    const startAmbientSound = (mode, volPct) => {
+      stopAmbientSound();
+      if (!mode || mode === "none" || mode === "youtube") return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!ambientCtx) ambientCtx = new AudioCtx();
+        if (ambientCtx.state === "suspended") ambientCtx.resume();
+
+        const master = ambientCtx.createGain();
+        const targetGain = Math.max(0.001, Math.min(0.65, (Number(volPct || 45) / 100) * 0.45));
+        master.gain.setValueAtTime(0.001, ambientCtx.currentTime);
+        master.gain.exponentialRampToValueAtTime(targetGain, ambientCtx.currentTime + 0.5);
+        master.connect(ambientCtx.destination);
+        ambientMasterGain = master;
+
+        const sr = ambientCtx.sampleRate;
+        const bufLen = sr * 4;
+        const buf = ambientCtx.createBuffer(1, bufLen, sr);
+        const data = buf.getChannelData(0);
+
+        if (mode === "brown" || mode === "waves" || mode === "fire") {
+          let last = 0;
+          for (let i = 0; i < bufLen; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (last + 0.02 * white) / 1.02;
+            last = data[i];
+            data[i] *= 3.2;
+          }
+        } else {
+          // Pink noise approximation for soft rain
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < bufLen; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.09;
+            b6 = white * 0.115926;
+          }
+        }
+
+        const src = ambientCtx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = ambientCtx.createBiquadFilter();
+        if (mode === "rain") {
+          filter.type = "bandpass";
+          filter.frequency.value = 1100;
+          filter.Q.value = 0.45;
+          src.connect(filter);
+          filter.connect(master);
+        } else if (mode === "brown") {
+          filter.type = "lowpass";
+          filter.frequency.value = 340;
+          src.connect(filter);
+          filter.connect(master);
+        } else if (mode === "waves") {
+          filter.type = "lowpass";
+          filter.frequency.value = 480;
+          const waveGain = ambientCtx.createGain();
+          waveGain.gain.value = 0.55;
+          const lfo = ambientCtx.createOscillator();
+          const lfoDepth = ambientCtx.createGain();
+          lfo.frequency.value = 0.11;
+          lfoDepth.gain.value = 0.42;
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(waveGain.gain);
+          src.connect(filter);
+          filter.connect(waveGain);
+          waveGain.connect(master);
+          lfo.start();
+          ambientStopCallbacks.push(() => lfo.stop());
+        } else if (mode === "fire") {
+          filter.type = "lowpass";
+          filter.frequency.value = 210;
+          src.connect(filter);
+          filter.connect(master);
+          // Soft occasional fireplace crackle
+          const crackleTimer = setInterval(() => {
+            if (!ambientCtx || !ambientMasterGain) return;
+            if (Math.random() > 0.45) return;
+            const osc = ambientCtx.createOscillator();
+            const g = ambientCtx.createGain();
+            osc.type = "triangle";
+            osc.frequency.value = 700 + Math.random() * 1400;
+            g.gain.setValueAtTime(0.08 * Math.random(), ambientCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, ambientCtx.currentTime + 0.035);
+            osc.connect(g);
+            g.connect(master);
+            osc.start();
+            osc.stop(ambientCtx.currentTime + 0.04);
+          }, 260);
+          ambientStopCallbacks.push(() => clearInterval(crackleTimer));
+        }
+
+        src.start();
+        ambientStopCallbacks.push(() => src.stop());
+      } catch {
+        // Web Audio unavailable
+      }
+    };
+
+    const syncFocusControlsUI = () => {
+      const fp = getFocusPrefs();
+      if (focusQuickBg) focusQuickBg.value = fp.bgMode || "brain";
+      if (focusQuickSound) focusQuickSound.value = fp.soundMode || "none";
+      if (focusQuickVol) focusQuickVol.value = String(fp.volume ?? 45);
+      if (focusQuickYtToggle) focusQuickYtToggle.hidden = fp.bgMode !== "yt-custom";
+      if (focusQuickYtInput && document.activeElement !== focusQuickYtInput) {
+        focusQuickYtInput.value = fp.youtubeUrl || `https://www.youtube.com/watch?v=${DEFAULT_FOCUS_YT_ID}`;
+      }
+      renderProfileGoalsForm();
+    };
+
+    const applyFocusEnvironment = (isOpen) => {
+      const fp = getFocusPrefs();
+      if (!isOpen) {
+        stopAmbientSound();
+        if (focusYtWrap) {
+          focusYtWrap.innerHTML = "";
+          focusYtWrap.hidden = true;
+        }
+        if (focusYtScrim) focusYtScrim.hidden = true;
+        currentFocusYtSrc = "";
+        return;
+      }
+
+      const isVideoBg = fp.bgMode === "yt-default" || fp.bgMode === "yt-custom";
+      if (focusOverlay) focusOverlay.classList.toggle("has-video-bg", isVideoBg);
+      if (focusBrainStage) focusBrainStage.hidden = fp.bgMode !== "brain";
+
+      if (isVideoBg && focusYtWrap && focusYtScrim) {
+        const ytId = fp.bgMode === "yt-custom" ? extractYouTubeId(fp.youtubeUrl) : DEFAULT_FOCUS_YT_ID;
+        const muteParam = fp.soundMode === "youtube" ? 0 : 1;
+        const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteParam}&loop=1&playlist=${ytId}&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3`;
+        focusYtWrap.hidden = false;
+        focusYtScrim.hidden = false;
+        if (currentFocusYtSrc !== src) {
+          currentFocusYtSrc = src;
+          focusYtWrap.innerHTML = `<iframe src="${src}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" title="Fundo em vídeo do modo foco"></iframe>`;
+        }
+      } else {
+        if (focusYtWrap) {
+          focusYtWrap.innerHTML = "";
+          focusYtWrap.hidden = true;
+        }
+        if (focusYtScrim) focusYtScrim.hidden = true;
+        currentFocusYtSrc = "";
+      }
+
+      if (fp.soundMode === "youtube") {
+        stopAmbientSound();
+        if (!isVideoBg) {
+          showToast("Escolha um fundo de vídeo YouTube para ouvir o áudio do vídeo.");
+        }
+      } else {
+        startAmbientSound(fp.soundMode, fp.volume ?? 45);
+      }
+    };
+
+    // Bind Configurações Focus Prefs + In-Overlay Quick Controls (with stopPropagation!)
+    const updateFocusPref = (patch) => {
+      const fp = getFocusPrefs();
+      Object.assign(fp, patch);
+      scheduleSave();
+      syncFocusControlsUI();
+      if (focusOverlay && !focusOverlay.hidden) {
+        applyFocusEnvironment(true);
+      }
+    };
+
+    if (focusControlsBar) focusControlsBar.addEventListener("click", (e) => e.stopPropagation());
+    if (focusQuickYtForm) {
+      focusQuickYtForm.addEventListener("click", (e) => e.stopPropagation());
+      focusQuickYtForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const url = (focusQuickYtInput?.value || "").trim();
+        if (!url) return;
+        updateFocusPref({ bgMode: "yt-custom", youtubeUrl: url });
+        focusQuickYtForm.hidden = true;
+        showToast("Vídeo de fundo atualizado!");
+      });
+    }
+    if (focusQuickYtToggle && focusQuickYtForm) {
+      focusQuickYtToggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        focusQuickYtForm.hidden = !focusQuickYtForm.hidden;
+        if (!focusQuickYtForm.hidden) focusQuickYtInput?.focus();
+      });
+    }
+    if (focusQuickBg) {
+      focusQuickBg.addEventListener("change", () => {
+        const mode = focusQuickBg.value;
+        updateFocusPref({ bgMode: mode });
+        if (focusQuickYtForm) focusQuickYtForm.hidden = mode !== "yt-custom";
+      });
+    }
+    if (focusQuickSound) {
+      focusQuickSound.addEventListener("change", () => updateFocusPref({ soundMode: focusQuickSound.value }));
+    }
+    if (focusQuickVol) {
+      focusQuickVol.addEventListener("input", () => {
+        const v = Number(focusQuickVol.value);
+        getFocusPrefs().volume = v;
+        setAmbientVolume(v);
+        const cfgVol = document.getElementById("cfg-focus-volume");
+        const cfgLbl = document.getElementById("cfg-focus-vol-label");
+        if (cfgVol) cfgVol.value = String(v);
+        if (cfgLbl) cfgLbl.textContent = `${v}%`;
+        scheduleSave();
+      });
+    }
+
+    // Bind Configurações card inputs for Focus Mode
+    const cfgFocusBg = document.getElementById("cfg-focus-bg");
+    const cfgFocusYt = document.getElementById("cfg-focus-yt-url");
+    const cfgFocusSound = document.getElementById("cfg-focus-sound");
+    const cfgFocusVol = document.getElementById("cfg-focus-volume");
+    if (cfgFocusBg) cfgFocusBg.addEventListener("change", () => updateFocusPref({ bgMode: cfgFocusBg.value }));
+    if (cfgFocusYt) cfgFocusYt.addEventListener("change", () => updateFocusPref({ youtubeUrl: cfgFocusYt.value.trim() }));
+    if (cfgFocusSound) cfgFocusSound.addEventListener("change", () => updateFocusPref({ soundMode: cfgFocusSound.value }));
+    if (cfgFocusVol) {
+      cfgFocusVol.addEventListener("input", () => {
+        const v = Number(cfgFocusVol.value);
+        getFocusPrefs().volume = v;
+        const lbl = document.getElementById("cfg-focus-vol-label");
+        if (lbl) lbl.textContent = `${v}%`;
+        if (focusQuickVol) focusQuickVol.value = String(v);
+        setAmbientVolume(v);
+        scheduleSave();
+      });
+    }
 
     const formatFlipDate = () => {
       const now = new Date();
@@ -4598,9 +4926,12 @@
           focusModeEl.textContent = "Foco · Cronômetro de Estudos";
         }
       }
+      syncFocusControlsUI();
+      if (focusQuickYtForm) focusQuickYtForm.hidden = true;
       updateFocusFlipClock(totalSec, false);
       focusOverlay.hidden = false;
       document.body.classList.add("overflow-hidden");
+      applyFocusEnvironment(true);
       requestFocusWakeLock();
     };
 
@@ -4609,6 +4940,7 @@
       focusOverlay.hidden = true;
       focusOverlayKind = null;
       document.body.classList.remove("overflow-hidden");
+      applyFocusEnvironment(false);
       releaseFocusWakeLock();
     };
 
@@ -4728,7 +5060,13 @@
     if (focusOverlay) {
       focusOverlay.addEventListener("click", pauseActiveAndExitFocus);
       document.addEventListener("keydown", (e) => {
-        if (!focusOverlay.hidden && (e.key === "Escape" || e.key === " ")) {
+        if (focusOverlay.hidden) return;
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
+          if (e.key === "Escape") pauseActiveAndExitFocus();
+          return;
+        }
+        if (e.key === "Escape" || e.key === " ") {
           e.preventDefault();
           pauseActiveAndExitFocus();
         }

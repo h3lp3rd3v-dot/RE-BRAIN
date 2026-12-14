@@ -98,7 +98,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=6">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -1739,7 +1739,7 @@
                 <h3 class="font-title text-title-md">Cadernos &amp; Registros</h3>
                 <span id="hobby-entries-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
               </div>
-              <input id="hobby-entries-search" type="search" placeholder="Buscar anotações, tiragens, músicas..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+              <input id="hobby-entries-search" type="search" placeholder="Buscar por título, tag ou anotação..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
               <div id="hobby-entries-list" class="flex flex-col gap-2 max-h-[540px] overflow-y-auto pr-1"></div>
             </aside>
 
@@ -1749,7 +1749,7 @@
                 <span id="hobby-empty-icon" class="material-symbols-outlined text-4xl text-vibrant-rose dark:text-soft-neon-pink">palette</span>
                 <h3 id="hobby-empty-title" class="font-headline text-headline-md">Comece um caderno para este hobby</h3>
                 <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-md">
-                  Escreva suas notas, grave áudios de treino de canto ou reflexões, anexe fotos de tiragens de tarot ou partituras e salve links de referência — tudo sincronizado na nuvem.
+                  Escreva suas anotações, grave áudios de prática ou reflexões, anexe fotos e salve links de referência — tudo organizado por hobby e sincronizado na nuvem.
                 </p>
                 <button id="hobby-empty-new-btn" type="button" class="mt-2 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Criar primeiro caderno</button>
               </article>
@@ -1758,14 +1758,14 @@
                 <!-- Title & Meta -->
                 <div class="flex flex-col gap-3 pb-4 border-b border-light-outline-variant dark:border-dark-outline-variant">
                   <div class="flex items-start justify-between gap-3">
-                    <input id="hobby-entry-title" type="text" placeholder="Ex.: Tiragem de Lua Nova, Treino Vocal — Música X..." class="flex-1 bg-transparent border-0 border-b border-transparent focus:border-vibrant-rose focus:ring-0 px-0 py-1 font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+                    <input id="hobby-entry-title" type="text" placeholder="Título do caderno ou registro..." class="flex-1 bg-transparent border-0 border-b border-transparent focus:border-vibrant-rose focus:ring-0 px-0 py-1 font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
                     <button id="hobby-entry-delete-btn" type="button" title="Excluir caderno" class="p-2 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
                       <span class="material-symbols-outlined text-[20px]">delete</span>
                     </button>
                   </div>
 
                   <div class="flex flex-wrap items-center gap-2">
-                    <input id="hobby-entry-tag" type="text" placeholder="Subtema / Tag (ex.: Repertório, Arcanos Maiores...)" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5 w-60">
+                    <input id="hobby-entry-tag" type="text" placeholder="Subtema ou tag (opcional)" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5 w-60">
                     <select id="hobby-entry-status" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5">
                       <option value="em-estudo">Praticando</option>
                       <option value="para-pesquisar">Ideia / Para explorar</option>
@@ -1781,7 +1781,7 @@
                       <span id="hobby-record-icon" class="material-symbols-outlined text-[18px]">mic</span>
                       <span id="hobby-record-label">Gravar áudio</span>
                     </button>
-                    <label class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer" title="Desmarque para gravar canto ou música apenas para ouvir depois">
+                    <label class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer" title="Desmarque para salvar apenas o áudio para ouvir depois">
                       <input id="hobby-transcribe-toggle" type="checkbox" class="rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
                       <span>Transcrever fala</span>
                     </label>
@@ -1812,7 +1812,7 @@
                     <label for="hobby-entry-notes" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Anotações do caderno</label>
                     <button id="hobby-preview-toggle" type="button" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Visualizar formatado</button>
                   </div>
-                  <textarea id="hobby-entry-notes" rows="7" placeholder="Anote letras, técnicas vocais, cartas tiradas no tarot, interpretações, ideias ou impressões da prática..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-lg p-gutter-md focus:border-vibrant-rose focus:ring-vibrant-rose leading-relaxed"></textarea>
+                  <textarea id="hobby-entry-notes" rows="7" placeholder="Escreva suas anotações, ideias, referências ou impressões da prática..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-lg p-gutter-md focus:border-vibrant-rose focus:ring-vibrant-rose leading-relaxed"></textarea>
                   <div id="hobby-notes-preview" hidden class="notebook-prose p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md"></div>
                 </div>
 
@@ -1821,7 +1821,7 @@
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h4 class="font-title text-title-md">Fotos &amp; Imagens</h4>
-                      <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Anexe fotos das suas tiragens de tarot, partituras, referências ou registros visuais.</p>
+                      <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Anexe fotos, referências visuais ou registros do seu progresso.</p>
                     </div>
                     <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
                       <span class="material-symbols-outlined text-[16px]">add_photo_alternate</span>
@@ -1837,7 +1837,7 @@
                   <h4 class="font-title text-title-md">Links &amp; Referências</h4>
                   <form id="hobby-add-link-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                     <input id="hobby-link-url" type="url" required placeholder="https://..." class="sm:col-span-6 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
-                    <input id="hobby-link-title" type="text" placeholder="Título (ex.: Vocalize YouTube, Guia de Arcanos)" class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                    <input id="hobby-link-title" type="text" placeholder="Título do link (opcional)" class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
                     <button type="submit" class="sm:col-span-1 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm px-2 py-1.5 cursor-pointer">+</button>
                   </form>
                   <div id="hobby-links-list" class="flex flex-col gap-2"></div>
@@ -1913,6 +1913,46 @@
               </div>
             </div>
             <div id="settings-color-swatches" class="flex flex-wrap gap-3"></div>
+          </article>
+
+          <!-- Modo Foco do Cronômetro (Fundo, Vídeo YouTube & Sons Ambientes) -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div>
+              <h2 class="font-headline text-headline-md">Modo Foco do Cronômetro (Fundo &amp; Sons)</h2>
+              <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Escolha o fundo do modo tela cheia (Cérebro Floral na cor do tema, vídeo do YouTube ou minimalista) e o som ambiente enquanto o cronômetro roda.
+              </p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Fundo em tela cheia</span>
+                <select id="cfg-focus-bg" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                  <option value="brain">🌸 Cérebro Floral (cor do tema)</option>
+                  <option value="yt-default">🎬 Vídeo Lofi / Estudo (YouTube)</option>
+                  <option value="yt-custom">🔗 Outro vídeo do YouTube</option>
+                  <option value="minimal">✨ Minimalista (apenas Flip Clock)</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Link do YouTube personalizado</span>
+                <input id="cfg-focus-yt-url" type="url" placeholder="https://www.youtube.com/watch?v=..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Som ambiente no modo foco</span>
+                <select id="cfg-focus-sound" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                  <option value="none">🔇 Silencioso</option>
+                  <option value="rain">🌧️ Chuva suave</option>
+                  <option value="brown">☕ Ruído marrom (foco profundo)</option>
+                  <option value="waves">🌊 Ondas do mar</option>
+                  <option value="fire">🔥 Lareira suave</option>
+                  <option value="youtube">▶️ Áudio do vídeo YouTube</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Volume do som (<span id="cfg-focus-vol-label">45%</span>)</span>
+                <input id="cfg-focus-volume" type="range" min="5" max="100" value="45" class="accent-vibrant-rose mt-2">
+              </label>
+            </div>
           </article>
 
           <!-- Instalar no Celular (PWA) -->
@@ -2264,25 +2304,26 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- OVERLAY: CRONÔMETRO EM TELA CHEIA (MODO FOCO + FLIP CLOCK)             -->
+  <!-- OVERLAY: CRONÔMETRO EM TELA CHEIA (MODO FOCO + FLIP CLOCK + SONS)      -->
   <!-- ====================================================================== -->
-  <div id="stopwatch-focus-overlay" role="dialog" aria-modal="true" aria-label="Modo foco do cronômetro" hidden class="focus-overlay-bg fixed inset-0 z-[70] flex flex-col items-center justify-between px-6 py-8 sm:py-12 cursor-pointer select-none">
+  <div id="stopwatch-focus-overlay" role="dialog" aria-modal="true" aria-label="Modo foco do cronômetro" hidden class="focus-overlay-bg fixed inset-0 z-[70] flex flex-col items-center justify-between px-5 py-6 sm:py-10 cursor-pointer select-none overflow-hidden">
+    <!-- Optional Fullscreen YouTube Video Background -->
+    <div id="focus-yt-bg-wrap" hidden class="focus-yt-bg-wrap"></div>
+    <div id="focus-yt-scrim" hidden class="focus-yt-scrim"></div>
+
     <!-- Top: Date & Active Session Mode -->
-    <div class="flex flex-col items-center gap-1.5 text-center">
-      <p id="focus-date-label" class="font-headline text-[18px] sm:text-[22px] font-medium tracking-wide text-zinc-400"></p>
-      <span id="focus-mode-badge" class="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-500">Foco · Cronômetro</span>
+    <div class="relative z-10 flex flex-col items-center gap-1 text-center">
+      <p id="focus-date-label" class="font-headline text-[15px] sm:text-[18px] font-medium tracking-wide opacity-75"></p>
+      <span id="focus-mode-badge" class="font-mono text-[11px] uppercase tracking-[0.2em] opacity-55">Foco · Cronômetro</span>
     </div>
 
-    <!-- Center: Gently Animated Floral Re-Brain + Flip Clock Below -->
-    <div class="flex flex-col items-center justify-center gap-7 sm:gap-10 w-full max-w-3xl my-auto">
-      <div class="focus-brain-halo">
-        <picture>
-          <source srcset="/static/focus-brain.webp?v=1" type="image/webp">
-          <img src="/static/focus-brain.png?v=1" alt="Re-Brain em foco" class="focus-brain-art w-56 sm:w-64 md:w-72 h-auto object-contain">
-        </picture>
+    <!-- Center: Seamless Theme-Colored Animated Floral Re-Brain + Compact Flip Clock Below -->
+    <div class="relative z-10 flex flex-col items-center justify-center gap-5 sm:gap-7 w-full max-w-2xl my-auto">
+      <div id="focus-brain-stage" class="focus-brain-stage">
+        <img src="/static/focus-brain-clean.webp?v=1" alt="Re-Brain em foco" class="focus-brain-art">
       </div>
 
-      <!-- Split-Flap Flip Clock -->
+      <!-- Compact Split-Flap Flip Clock -->
       <div class="flip-clock-group" aria-live="off">
         <div id="flip-unit-h" class="flip-unit">
           <span id="flip-digits-h" class="flip-digits">00</span>
@@ -2299,15 +2340,43 @@
       </div>
     </div>
 
-    <!-- Bottom: Subtle Current Time + Tap to Pause Hint -->
-    <div class="flex flex-col items-center gap-1 text-center">
-      <p id="focus-clock-now" class="font-mono text-[13px] tracking-[0.18em] uppercase text-zinc-400 tabular-nums"></p>
-      <p class="font-label text-[11px] tracking-[0.22em] uppercase text-zinc-500">Toque na tela para pausar</p>
+    <!-- Bottom: Subtle Current Time + Discreet Background/Sound Bar + Tap to Pause Hint -->
+    <div class="relative z-10 flex flex-col items-center gap-3 text-center w-full max-w-xl">
+      <div id="focus-controls-bar" class="flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-black/25 dark:bg-white/10 backdrop-blur-md border border-white/15 text-[12px] cursor-default">
+        <select id="focus-quick-bg" aria-label="Fundo do modo foco" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer">
+          <option value="brain" class="text-zinc-900">🌸 Floral (tema)</option>
+          <option value="yt-default" class="text-zinc-900">🎬 Vídeo Lofi</option>
+          <option value="yt-custom" class="text-zinc-900">🔗 YouTube (link)</option>
+          <option value="minimal" class="text-zinc-900">✨ Minimalista</option>
+        </select>
+        <span class="w-px h-4 bg-current opacity-20"></span>
+        <select id="focus-quick-sound" aria-label="Som ambiente" class="bg-transparent border-0 text-current font-label text-[12px] py-0.5 pl-1 pr-6 focus:ring-0 cursor-pointer">
+          <option value="none" class="text-zinc-900">🔇 Sem som</option>
+          <option value="rain" class="text-zinc-900">🌧️ Chuva</option>
+          <option value="brown" class="text-zinc-900">☕ Ruído marrom</option>
+          <option value="waves" class="text-zinc-900">🌊 Ondas</option>
+          <option value="fire" class="text-zinc-900">🔥 Lareira</option>
+          <option value="youtube" class="text-zinc-900">▶️ Som do vídeo</option>
+        </select>
+        <input id="focus-quick-volume" type="range" min="5" max="100" value="45" aria-label="Volume do som ambiente" class="w-16 accent-vibrant-rose cursor-pointer">
+        <button id="focus-quick-yt-toggle" type="button" hidden title="Trocar link do YouTube" class="inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-label text-[11px] cursor-pointer">URL</button>
+      </div>
+
+      <!-- Optional inline custom YouTube URL bar (stops click propagation) -->
+      <form id="focus-quick-yt-form" hidden class="flex items-center gap-1.5 w-full max-w-md px-2.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 cursor-default">
+        <input id="focus-quick-yt-input" type="url" placeholder="Cole o link do YouTube (ex.: https://youtu.be/...)" class="flex-1 bg-transparent border-0 text-white placeholder-white/60 text-[12px] px-2 py-0.5 focus:ring-0">
+        <button type="submit" class="px-3 py-1 rounded-full bg-vibrant-rose text-white font-label text-[11px] cursor-pointer">Aplicar</button>
+      </form>
+
+      <div class="flex flex-col items-center gap-0.5">
+        <p id="focus-clock-now" class="font-mono text-[12px] tracking-[0.16em] uppercase opacity-70 tabular-nums"></p>
+        <p class="font-label text-[10px] tracking-[0.22em] uppercase opacity-55">Toque fora da barra para pausar e sair</p>
+      </div>
     </div>
   </div>
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=10"></script>
+  <script src="/static/app.js?v=11"></script>
 </body>
 </html>
