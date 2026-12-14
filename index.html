@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>rebrain — Espaço Cognitivo & Cadernos</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png?v=1">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
     globalThis.tailwind = globalThis.tailwind || {};
@@ -105,9 +106,7 @@
         <!-- Brand -->
         <div class="flex items-center justify-between px-gutter-sm">
           <button type="button" data-nav="visao-geral" class="flex items-center gap-gutter-sm group text-left cursor-pointer">
-            <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container flex items-center justify-center text-vibrant-rose dark:text-soft-neon-pink">
-              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">neurology</span>
-            </span>
+            <img src="/static/logo.png?v=1" alt="rebrain" class="w-11 h-11 object-contain shrink-0">
             <span class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface tracking-tight">rebrain</span>
           </button>
           <button id="close-sidebar-btn" type="button" aria-label="Fechar navegação" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-primary-container dark:hover:bg-dark-primary-container">
@@ -1589,9 +1588,7 @@
   <div id="auth-overlay" role="dialog" aria-modal="true" aria-label="Entrar no rebrain" hidden class="fixed inset-0 z-[60] bg-light-background dark:bg-dark-background flex items-center justify-center p-4">
     <div class="w-full max-w-md p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
       <div class="flex flex-col items-center text-center gap-2">
-        <span class="w-12 h-12 rounded-lg bg-light-primary-container dark:bg-dark-primary-container flex items-center justify-center text-vibrant-rose dark:text-soft-neon-pink">
-          <span class="material-symbols-outlined text-3xl" aria-hidden="true">neurology</span>
-        </span>
+        <img src="/static/logo.png?v=1" alt="rebrain" class="w-24 h-24 object-contain">
         <h2 class="font-headline text-headline-lg">Bem-vinda ao rebrain</h2>
         <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
           Entre na sua conta para sincronizar seus cadernos, hábitos, leituras e gravações de voz com privacidade.
