@@ -131,27 +131,18 @@
               </button>
             </li>
             <li>
+              <button type="button" data-nav="agenda" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">calendar_month</span>
+                <span class="font-label text-label-lg">Agenda</span>
+              </button>
+            </li>
+            <li>
               <button type="button" data-nav="habitos" class="nav-item w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
                 <span class="flex items-center gap-gutter-md">
                   <span class="material-symbols-outlined text-headline-md" aria-hidden="true">task_alt</span>
                   <span class="font-label text-label-lg">Hábitos</span>
                 </span>
                 <span id="sidebar-habits-badge" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0/6</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" data-nav="temas" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
-                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">record_voice_over</span>
-                <span class="font-label text-label-lg">Temas &amp; Oratória</span>
-              </button>
-            </li>
-            <li>
-              <button type="button" data-nav="cadernos" class="nav-item w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
-                <span class="flex items-center gap-gutter-md">
-                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
-                  <span class="font-label text-label-lg">Cadernos</span>
-                </span>
-                <span id="sidebar-nb-count" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
               </button>
             </li>
             <li>
@@ -164,9 +155,12 @@
               </button>
             </li>
             <li>
-              <button type="button" data-nav="agenda" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
-                <span class="material-symbols-outlined text-headline-md" aria-hidden="true">calendar_month</span>
-                <span class="font-label text-label-lg">Agenda</span>
+              <button type="button" data-nav="cadernos" class="nav-item w-full flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                <span class="flex items-center gap-gutter-md">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">menu_book</span>
+                  <span class="font-label text-label-lg">Cadernos</span>
+                </span>
+                <span id="sidebar-nb-count" class="font-mono text-mono-sm px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant">0</span>
               </button>
             </li>
           </ul>
@@ -175,6 +169,12 @@
           <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
             <span class="px-gutter-md py-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Práticas</span>
             <ul class="flex flex-col gap-gutter-xs">
+              <li>
+                <button type="button" data-nav="temas" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                  <span class="material-symbols-outlined text-headline-md" aria-hidden="true">record_voice_over</span>
+                  <span class="font-label text-label-lg">Temas &amp; Oratória</span>
+                </button>
+              </li>
               <li>
                 <button type="button" data-nav="jogos" class="nav-item w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
                   <span class="material-symbols-outlined text-headline-md" aria-hidden="true">extension</span>
@@ -414,6 +414,28 @@
                   <span>Reiniciar</span>
                 </button>
               </div>
+            </article>
+          </section>
+
+          <!-- Agenda de Hoje (Direcionamento rápido + resumo de compromissos e status Done) -->
+          <section aria-label="Agenda de hoje">
+            <article class="p-gutter-md sm:p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-gutter-sm">
+              <header class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[20px]">calendar_month</span>
+                  </span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-headline text-headline-md">Agenda de Hoje</h2>
+                    <span id="home-agenda-badge" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Google Calendar</span>
+                  </div>
+                </div>
+                <button type="button" data-nav="agenda" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 transition-opacity cursor-pointer">
+                  <span>Ver Agenda</span>
+                  <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+                </button>
+              </header>
+              <div id="home-agenda-preview" class="flex flex-col gap-2"></div>
             </article>
           </section>
 
@@ -2702,6 +2724,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
 </body>
 </html>

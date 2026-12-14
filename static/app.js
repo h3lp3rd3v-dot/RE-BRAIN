@@ -1204,6 +1204,7 @@
 
     // Keep reading summary & bars synced on Visão Geral
     renderReading();
+    renderHomeAgendaPreview();
   }
 
   // ==================== HÁBITOS (AUTO-INTEGRADO ÀS PRÁTICAS) ====================
@@ -3312,7 +3313,7 @@
         scheduleSave();
         renderSkincare();
         renderHabits();
-        renderOverview();
+        renderHeaderAndDashboard();
         renderGcalEventsList();
         showToast(nextDone ? `${info.label} marcada como Done ✓` : `${info.label} desmarcada.`);
         return;
@@ -3513,6 +3514,117 @@
 
     box.querySelectorAll("[data-del-gcal]").forEach((btn) => {
       btn.addEventListener("click", () => deleteGoogleCalendarEvent(btn.dataset.delGcal));
+    });
+
+    renderHomeAgendaPreview();
+  }
+
+  let gcalAutoFetchedHome = false;
+
+  function renderHomeAgendaPreview() {
+    const previewEl = document.getElementById("home-agenda-preview");
+    const badgeEl = document.getElementById("home-agenda-badge");
+    if (!previewEl) return;
+
+    const token = getGoogleCalendarToken();
+    if (!token) {
+      if (badgeEl) {
+        badgeEl.textContent = "Google Calendar";
+        badgeEl.className = "font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant";
+      }
+      previewEl.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          Acompanhe seus compromissos reais do dia e veja os hábitos concluídos marcados como <strong>Done</strong>.
+        </p>
+      </div>`;
+      return;
+    }
+
+    if (!gcalAutoFetchedHome && !gcalLoading && !gcalEventsCache.length) {
+      gcalAutoFetchedHome = true;
+      fetchGoogleCalendarEvents();
+    }
+
+    if (gcalLoading && !gcalEventsCache.length) {
+      if (badgeEl) badgeEl.textContent = "Sincronizando...";
+      previewEl.innerHTML = `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Carregando compromissos de hoje...</p>`;
+      return;
+    }
+
+    const today = todayKey();
+    const todayEvents = gcalEventsCache.filter((ev) => {
+      const startRaw = (ev.start && (ev.start.dateTime || ev.start.date)) || "";
+      if (startRaw.length === 10) return startRaw === today;
+      if (!startRaw) return false;
+      const dt = new Date(startRaw);
+      const k = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      return k === today;
+    });
+
+    if (!todayEvents.length) {
+      if (badgeEl) {
+        badgeEl.textContent = "Conectado ✓";
+        badgeEl.className = "font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container";
+      }
+      previewEl.innerHTML = `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        Nenhum compromisso listado para hoje. Abra a Agenda para ver os próximos dias ou agendar um bloco de foco.
+      </p>`;
+      return;
+    }
+
+    const doneCount = todayEvents.filter((ev) => getAgendaEventDoneState(ev, today).done).length;
+    if (badgeEl) {
+      badgeEl.textContent = `${doneCount}/${todayEvents.length} done hoje`;
+      badgeEl.className = "font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container";
+    }
+
+    const fmtTime = (ev) => {
+      if (ev.start && ev.start.date && !ev.start.dateTime) return "Dia todo";
+      try {
+        const s = new Date(ev.start.dateTime);
+        return s.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      } catch {
+        return "";
+      }
+    };
+
+    const visible = todayEvents.slice(0, 4);
+    const extraCount = todayEvents.length - visible.length;
+
+    previewEl.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      ${visible
+        .map((ev) => {
+          const st = getAgendaEventDoneState(ev, today);
+          return `<div class="gcal-event-card ${st.done ? "gcal-event-done" : ""} px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <button type="button" data-home-gcal-done="${escapeHtml(ev.id)}" title="${st.done ? "Desmarcar Done" : "Marcar como Done"}" class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                st.done
+                  ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                  : "border-2 border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose text-transparent"
+              }">
+                <span class="material-symbols-outlined text-[13px]">check</span>
+              </button>
+              <span class="gcal-event-time font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">${escapeHtml(fmtTime(ev))}</span>
+              <span class="gcal-event-title font-label text-label-sm truncate">${escapeHtml(ev.summary || "(Sem título)")}</span>
+            </div>
+            ${
+              st.done
+                ? `<span class="font-mono text-[9px] uppercase font-semibold px-1.5 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0">Done</span>`
+                : ""
+            }
+          </div>`;
+        })
+        .join("")}
+    </div>${
+      extraCount > 0
+        ? `<p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">+ ${extraCount} ${extraCount === 1 ? "outro compromisso" : "outros compromissos"} hoje · clique em <strong>Ver Agenda</strong>.</p>`
+        : ""
+    }`;
+
+    previewEl.querySelectorAll("[data-home-gcal-done]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toggleAgendaEventDone(btn.dataset.homeGcalDone, today);
+      });
     });
   }
 
