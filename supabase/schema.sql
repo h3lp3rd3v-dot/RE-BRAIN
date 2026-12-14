@@ -72,3 +72,39 @@ create policy "rebrain_audio_delete_own"
     bucket_id = 'rebrain-audio'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- 3. Bucket privado de Storage para imagens (capas de livros e anexos de cadernos)
+-- (Expansão futura: pode ser migrado facilmente para Cloudflare R2 caso ultrapasse 1 GB)
+insert into storage.buckets (id, name, public)
+values ('rebrain-media', 'rebrain-media', false)
+on conflict (id) do nothing;
+
+drop policy if exists "rebrain_media_select_own" on storage.objects;
+create policy "rebrain_media_select_own"
+  on storage.objects
+  for select
+  to authenticated
+  using (
+    bucket_id = 'rebrain-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "rebrain_media_insert_own" on storage.objects;
+create policy "rebrain_media_insert_own"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'rebrain-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "rebrain_media_delete_own" on storage.objects;
+create policy "rebrain_media_delete_own"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'rebrain-media'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

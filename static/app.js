@@ -330,6 +330,68 @@
     }
   }
 
+  function compressImageToBlob(file, maxWidth = 1200, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) resolve({ blob, dataUrl: canvas.toDataURL("image/jpeg", quality) });
+              else reject(new Error("Falha ao comprimir imagem."));
+            },
+            "image/jpeg",
+            quality
+          );
+        };
+        img.onerror = reject;
+        img.src = String(reader.result);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /**
+   * Central media upload adapter.
+   * Today: Supabase Storage ('rebrain-media') in Cloud mode, or local Flask '/api/upload-image'.
+   * Future expansion: swap this single adapter to Cloudflare R2 ('/api/upload-r2') without changing callers.
+   */
+  async function uploadMediaImage(file, folder = "notebooks") {
+    const { blob, dataUrl } = await compressImageToBlob(file, 1200, 0.82);
+
+    if (runtimeMode === "vercel" && supabaseClient && currentUser) {
+      const path = `${currentUser.id}/${folder}/img_${Date.now()}_${uid().slice(-5)}.jpg`;
+      const { error } = await supabaseClient.storage
+        .from("rebrain-media")
+        .upload(path, blob, { contentType: "image/jpeg" });
+      if (!error) {
+        const { data } = await supabaseClient.storage
+          .from("rebrain-media")
+          .createSignedUrl(path, 60 * 60 * 12);
+        return { url: (data && data.signedUrl) || dataUrl, storagePath: path, bucket: "rebrain-media" };
+      }
+    }
+
+    if (runtimeMode === "local" && serverOnline) {
+      const form = new FormData();
+      form.append("image", blob, "anexo.jpg");
+      const res = await fetch("/api/upload-image", { method: "POST", body: form });
+      const data = await res.json();
+      if (data && data.ok) {
+        return { url: data.url, storagePath: null, bucket: null };
+      }
+    }
+
+    return { url: dataUrl, storagePath: null, bucket: null };
+  }
+
   async function hydrateCloudAudioUrls() {
     if (!supabaseClient || !currentUser) return;
     let changed = false;
@@ -346,6 +408,21 @@
             }
           } catch {
             // ignore expired/missing file
+          }
+        }
+      }
+      for (const img of nb.images || []) {
+        if (img.storagePath) {
+          try {
+            const { data } = await supabaseClient.storage
+              .from(img.bucket || "rebrain-media")
+              .createSignedUrl(img.storagePath, 60 * 60 * 12);
+            if (data && data.signedUrl) {
+              img.url = data.signedUrl;
+              changed = true;
+            }
+          } catch {
+            // ignore
           }
         }
       }
@@ -2106,6 +2183,37 @@
       });
     });
 
+    // Images & Visual Attachments
+    const imgsEl = document.getElementById("nb-images-list");
+    if (imgsEl) {
+      const imgs = nb.images || [];
+      imgsEl.innerHTML = imgs.length
+        ? imgs
+            .map(
+              (im) => `
+          <div class="group relative rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container">
+            <a href="${escapeHtml(im.url)}" target="_blank" rel="noopener" title="Abrir imagem em tamanho real">
+              <img src="${escapeHtml(im.url)}" alt="${escapeHtml(im.name || "Anexo")}" class="w-full h-32 object-cover">
+            </a>
+            <div class="px-2 py-1.5 flex items-center justify-between gap-1 text-[11px]">
+              <span class="truncate text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(im.name || "Imagem")}</span>
+              <button type="button" data-del-img="${im.id}" title="Remover imagem" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
+            </div>
+          </div>`
+            )
+            .join("")
+        : `<p class="col-span-3 font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma imagem anexada ainda.</p>`;
+
+      imgsEl.querySelectorAll("[data-del-img]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          nb.images = (nb.images || []).filter((x) => x.id !== btn.dataset.delImg);
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderNotebookEditor();
+        });
+      });
+    }
+
     // Recordings list
     const recs = nb.recordings || [];
     document.getElementById("nb-recordings-count").textContent = `${recs.length} gravação(ões)`;
@@ -3775,6 +3883,39 @@
       renderNotebookEditor();
       completeHabitAuto("caderno", `Link salvo: ${title || url}`);
     });
+
+    const nbImgInput = document.getElementById("nb-image-file-input");
+    if (nbImgInput) {
+      nbImgInput.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        const nb = state.notebooks.find((n) => n.id === activeNotebookId);
+        if (!file || !nb) return;
+        const lbl = document.getElementById("nb-image-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          const uploaded = await uploadMediaImage(file, "notebooks");
+          nb.images = nb.images || [];
+          nb.images.unshift({
+            id: uid(),
+            name: file.name,
+            url: uploaded.url,
+            storagePath: uploaded.storagePath,
+            bucket: uploaded.bucket,
+            createdAt: new Date().toISOString()
+          });
+          nb.updatedAt = new Date().toISOString();
+          scheduleSave();
+          renderNotebookEditor();
+          completeHabitAuto("caderno", `Imagem anexada em "${nb.title}"`);
+          showToast("Imagem salva no caderno!");
+        } catch {
+          showToast("Não foi possível enviar a imagem.");
+        } finally {
+          if (lbl) lbl.textContent = "Adicionar imagem";
+          nbImgInput.value = "";
+        }
+      });
+    }
 
     document.getElementById("nb-record-btn").addEventListener("click", () => toggleVoiceRecording("notebook"));
     document.getElementById("nb-enhance-ai-btn").addEventListener("click", () => {

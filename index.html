@@ -892,6 +892,22 @@
                 <div id="nb-links-list" class="flex flex-col gap-2"></div>
               </div>
 
+              <!-- Notebook Images & Visual Notes -->
+              <div class="flex flex-col gap-3 pt-4 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-title text-title-md">Imagens &amp; Anexos Visuais</h3>
+                    <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Salve mapas mentais, fotos de livros, esquemas ou prints (salvos no Supabase Storage / local).</p>
+                  </div>
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">add_photo_alternate</span>
+                    <span id="nb-image-upload-label">Adicionar imagem</span>
+                    <input id="nb-image-file-input" type="file" accept="image/*" hidden>
+                  </label>
+                </div>
+                <div id="nb-images-list" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+              </div>
+
               <!-- Voice Recordings & Transcripts -->
               <div class="flex flex-col gap-3 pt-4 border-t border-light-outline-variant dark:border-dark-outline-variant">
                 <div class="flex items-center justify-between">

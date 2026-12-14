@@ -12,11 +12,21 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 AUDIO_DIR = DATA_DIR / "audio"
+IMAGES_DIR = DATA_DIR / "images"
 NOTEBOOKS_MD_DIR = DATA_DIR / "notebooks"
 STATE_FILE = DATA_DIR / "rebrain_data.json"
 SETTINGS_FILE = DATA_DIR / "settings.json"
 
-for d in (DATA_DIR, AUDIO_DIR, NOTEBOOKS_MD_DIR):
+# Carrega .env local (se o usuário criar um) sem precisar de python-dotenv
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if _line and not _line.startswith("#") and "=" in _line:
+            _k, _v = _line.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
+for d in (DATA_DIR, AUDIO_DIR, IMAGES_DIR, NOTEBOOKS_MD_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__, static_folder=str(BASE_DIR / "static"), static_url_path="/static")
@@ -247,6 +257,25 @@ def api_sync_drive():
 @app.route("/api/audio/<path:filename>", methods=["GET"])
 def api_audio(filename):
     return send_from_directory(AUDIO_DIR, filename)
+
+
+@app.route("/api/images/<path:filename>", methods=["GET"])
+def api_images(filename):
+    return send_from_directory(IMAGES_DIR, filename)
+
+
+@app.route("/api/upload-image", methods=["POST"])
+def api_upload_image():
+    if "image" not in request.files:
+        return jsonify({"ok": False, "error": "Nenhuma imagem enviada."}), 400
+    img = request.files["image"]
+    ext = Path(img.filename or "img.jpg").suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+        ext = ".jpg"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    fname = f"img_{stamp}_{uuid.uuid4().hex[:6]}{ext}"
+    img.save(IMAGES_DIR / fname)
+    return jsonify({"ok": True, "url": f"/api/images/{fname}", "filename": fname})
 
 
 def _get_whisper_model(model_size: str):
