@@ -491,3 +491,48 @@ window.REBRAIN_JOURNAL_PROMPTS = [
   "O que significa 'estudar com prazer' para você neste momento da vida?",
   "Antes de fechar o dia: qual intenção simples você quer plantar para amanhã?"
 ];
+
+window.REBRAIN_QUOTES = [
+  { text: "Não é porque as coisas são difíceis que não ousamos; é porque não ousamos que elas são difíceis.", author: "Sêneca" },
+  { text: "A felicidade da sua vida depende da qualidade dos seus pensamentos.", author: "Marco Aurélio" },
+  { text: "Renda-se, como eu me rendi. Mergulhe no que você não conhece como eu mergulhei.", author: "Clarice Lispector" },
+  { text: "O que vale na vida não é o ponto de partida e sim a caminhada. Caminhando e semeando, no fim terás o que colher.", author: "Cora Coralina" },
+  { text: "Somos o que fazemos repetidamente. A excelência, portanto, não é um ato, mas um hábito.", author: "Will Durant (sobre Aristóteles)" },
+  { text: "Em algum lugar, algo incrível está esperando para ser descoberto.", author: "Carl Sagan" },
+  { text: "Nada na vida deve ser temido, somente compreendido. Agora é hora de compreender mais para temer menos.", author: "Marie Curie" },
+  { text: "O real não está na saída nem na chegada: ele se dispõe para a gente é no meio da travessia.", author: "Guimarães Rosa" },
+  { text: "A disciplina é a ponte entre metas e realizações.", author: "Jim Rohn" },
+  { text: "Não tenho pressa: a pressa é inimiga da perfeição e da presença.", author: "Provérbio" },
+  { text: "Pedras no caminho? Eu guardo todas. Um dia vou construir um castelo.", author: "Nemo Nox" },
+  { text: "Entre o estímulo e a resposta há um espaço. Nesse espaço está o nosso poder de escolher nossa resposta.", author: "Viktor Frankl" },
+  { text: "Ler é sonhar pela mão de outrem.", author: "Fernando Pessoa" },
+  { text: "A mente que se abre a uma nova ideia jamais voltará ao seu tamanho original.", author: "Oliver Wendell Holmes" },
+  { text: "Pequenos passos constantes levam mais longe do que grandes impulsos passageiros.", author: "Sabedoria Cotidiana" },
+  { text: "Não apresse o rio; ele flui sozinho.", author: "Barry Stevens" },
+  { text: "Quem olha para fora sonha; quem olha para dentro desperta.", author: "Carl Jung" },
+  { text: "A curiosidade é o pavio na vela do aprendizado.", author: "William Arthur Ward" },
+  { text: "Escrever é uma forma de conversar sem ser interrompida.", author: "Jules Renard" },
+  { text: "A calma é uma superpotência em um mundo apressado.", author: "Anônimo" },
+  { text: "Você não precisa ver toda a escada, apenas dê o primeiro passo.", author: "Martin Luther King Jr." },
+  { text: "Todo jardim começa com a decisão de plantar uma única semente.", author: "Sabedoria Popular" },
+  { text: "Atenção é a forma mais rara e mais pura de generosidade.", author: "Simone Weil" },
+  { text: "Conhecer a si mesmo é o começo de toda sabedoria.", author: "Aristóteles" },
+  { text: "Não podemos dirigir o vento, mas podemos ajustar as velas.", author: "Sêneca" },
+  { text: "O silêncio é o espaço onde as melhores ideias criam raízes.", author: "Anônimo" },
+  { text: "A vida encolhe ou se expande na proporção da nossa coragem.", author: "Anaïs Nin" },
+  { text: "Aprender outro idioma é possuir uma segunda alma.", author: "Carlos Magno" },
+  { text: "A gratidão transforma o que temos em suficiente.", author: "Melody Beattie" },
+  { text: "Cuidar da mente e do corpo é preparar a casa onde você vai morar a vida inteira.", author: "Sabedoria Cotidiana" }
+];
+
+window.REBRAIN_BIBLE_BOOKS = [
+  "Gênesis","Êxodo","Levítico","Números","Deuteronômio","Josué","Juízes","Rute",
+  "1 Samuel","2 Samuel","1 Reis","2 Reis","1 Crônicas","2 Crônicas","Esdras","Neemias","Ester",
+  "Jó","Salmos","Provérbios","Eclesiastes","Cantares","Isaías","Jeremias","Lamentações",
+  "Ezequiel","Daniel","Oséias","Joel","Amós","Obadias","Jonas","Miquéias","Naum","Habacuque",
+  "Sofonias","Ageu","Zacarias","Malaquias",
+  "Mateus","Marcos","Lucas","João","Atos","Romanos","1 Coríntios","2 Coríntios","Gálatas",
+  "Efésios","Filipenses","Colossenses","1 Tessalonicenses","2 Tessalonicenses","1 Timóteo",
+  "2 Timóteo","Tito","Filemom","Hebreus","Tiago","1 Pedro","2 Pedro","1 João","2 João",
+  "3 João","Judas","Apocalipse"
+];

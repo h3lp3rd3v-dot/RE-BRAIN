@@ -227,13 +227,26 @@
           { id: "h_flashcards", name: "Flashcards & memorização (MemHack / Anki)", icon: "style", autoKey: "flashcards", nav: "idiomas", custom: false },
           { id: "h_leitura", name: "Leitura de livro", icon: "auto_stories", autoKey: "leitura", nav: "leitura", custom: false },
           { id: "h_digitacao", name: "Treino de digitação", icon: "keyboard", autoKey: "digitacao", nav: "digitacao", custom: false },
-          { id: "h_jogos", name: "Jogo cognitivo do dia", icon: "extension", autoKey: "jogos", nav: "jogos", custom: false }
+          { id: "h_jogos", name: "Jogo cognitivo do dia", icon: "extension", autoKey: "jogos", nav: "jogos", custom: false },
+          { id: "h_biblia", name: "Leitura da Bíblia / Devocional", icon: "volunteer_activism", autoKey: "biblia", nav: "biblia", custom: false },
+          { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
+          { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false }
         ],
         completions: {},
         activityLog: []
       },
       journal: {
         entries: {}
+      },
+      bible: {
+        entries: []
+      },
+      workouts: {
+        entries: []
+      },
+      skincare: {
+        products: [],
+        logsByDate: {}
       },
       gamesCompletedByDate: {}
     };
@@ -318,17 +331,22 @@
   function ensureStateIntegrity() {
     if (!state.reading) state.reading = createDefaultState().reading;
     if (!state.habits || !Array.isArray(state.habits.items)) state.habits = createDefaultState().habits;
-    if (!state.habits.items.some((h) => h.autoKey === "diario")) {
-      state.habits.items.splice(2, 0, {
-        id: "h_diario",
-        name: "Diário & reflexão do dia",
-        icon: "edit_calendar",
-        autoKey: "diario",
-        nav: "diario",
-        custom: false
-      });
-    }
+    const requiredAutoHabits = [
+      { id: "h_diario", name: "Diário & reflexão do dia", icon: "edit_calendar", autoKey: "diario", nav: "diario", custom: false },
+      { id: "h_biblia", name: "Leitura da Bíblia / Devocional", icon: "volunteer_activism", autoKey: "biblia", nav: "biblia", custom: false },
+      { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
+      { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false }
+    ];
+    requiredAutoHabits.forEach((h) => {
+      if (!state.habits.items.some((x) => x.autoKey === h.autoKey)) {
+        state.habits.items.push(h);
+      }
+    });
     if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
+    if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
+    if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
+    if (!state.skincare || !Array.isArray(state.skincare.products)) state.skincare = { products: [], logsByDate: {} };
+    if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
     if (state.darkMode) {
@@ -443,8 +461,26 @@
         }
       }
     }
+    for (const prod of (state.skincare && state.skincare.products) || []) {
+      if (prod.storagePath) {
+        try {
+          const { data } = await supabaseClient.storage
+            .from(prod.bucket || "rebrain-media")
+            .createSignedUrl(prod.storagePath, 60 * 60 * 12);
+          if (data && data.signedUrl) {
+            prod.imageUrl = data.signedUrl;
+            changed = true;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
     if (changed && activeView === "cadernos") {
       renderNotebookEditor();
+    }
+    if (changed && activeView === "skincare") {
+      renderSkincare();
     }
   }
 
@@ -689,6 +725,9 @@
   let activeBooksSort = "recent"; // recent | rating | favorites
   let activeJournalDate = todayKey();
   let journalPromptOffset = 0;
+  let journalQuoteOffset = 0;
+  let activeSkinTab = "all"; // all | manha | noite
+  let pendingSkinUpload = null;
   let pendingUploadedCoverDataUrl = "";
   let oralRecorder = null;
   let oralChunks = [];
@@ -705,7 +744,7 @@
   // ==================== NAVIGATION ====================
   const VIEW_META = {
     "visao-geral": { title: () => getGreetingTitle(), subtitle: () => new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) },
-    "habitos": { title: () => "Hábitos Cognitivos", subtitle: () => "Integrado automaticamente às suas atividades diárias no rebrain." },
+    "habitos": { title: () => "Hábitos Cognitivos", subtitle: () => "Integrado automaticamente às suas atividades diárias no Re-Brain." },
     "temas": { title: () => "Temas & Oratória", subtitle: () => "Em Pauta + Unprompted + seus temas de aprofundamento, com voz integrada." },
     "cadernos": { title: () => "Cadernos de Estudo", subtitle: () => "Anote o que aprendeu, salve links, grave em voz e organize com IA." },
     "diario": { title: () => "Diário & Reflexões", subtitle: () => "Um espaço calmo para registrar seu dia, ideias e responder à sugestão diária." },
@@ -713,6 +752,10 @@
     "leitura": { title: () => "Leitura & Biblioteca", subtitle: () => "Tempo de leitura, capas, estrelas, ranking e biblioteca de livros lidos." },
     "digitacao": { title: () => "Digitação & VocaType", subtitle: () => "Prática consciente de velocidade, precisão e vocabulário." },
     "jogos": { title: () => "Hub de Jogos", subtitle: () => "Pausa consciente para estimular semântica, lógica e atenção." },
+    "biblia": { title: () => "Bíblia & Devocional", subtitle: () => "Registre capítulos, versículos lidos e suas reflexões devocionais." },
+    "exercicios": { title: () => "Exercícios", subtitle: () => "Acompanhe seus treinos, duração e constância integrada aos hábitos." },
+    "skincare": { title: () => "Skincare", subtitle: () => "Rotina da manhã e da noite com produtos, fotos e composição." },
+    "financeiro": { title: () => "Registro Financeiro", subtitle: () => "Espaço reservado para seu futuro controle financeiro." },
     "configuracoes": { title: () => "Configurações", subtitle: () => "Perfil, metas diárias e semanais, tema, voz, IA e armazenamento." }
   };
 
@@ -754,6 +797,15 @@
     }
     if (view === "leitura") {
       renderReading();
+    }
+    if (view === "biblia") {
+      renderBible();
+    }
+    if (view === "exercicios") {
+      renderWorkouts();
+    }
+    if (view === "skincare") {
+      renderSkincare();
     }
 
     // Close mobile sidebar
@@ -856,18 +908,47 @@
     // Routine checklist
     renderRoutine();
 
-    // Home language summary (active language)
+    // Home language summary (active language + quick switcher pills)
+    const profiles = (state.languages && state.languages.profiles) || [];
     const activeLang = getActiveLanguage();
     const skillEntries = Object.entries(activeLang.skills || {});
     const avgLang = skillEntries.length
       ? Math.round(skillEntries.reduce((acc, [, v]) => acc + Number(v), 0) / skillEntries.length)
       : 0;
-    const allNames = (state.languages.profiles || []).map((p) => p.name).join(" · ");
+    const allNames = profiles.map((p) => p.name).join(" · ");
     const langSub = document.getElementById("home-lang-subtitle");
     if (langSub) langSub.textContent = `${allNames} · Flashcards`;
     document.getElementById("home-lang-badge").textContent = `${activeLang.name} ${activeLang.level} · ${avgLang}%`;
     document.getElementById("home-lang-bar").style.width = `${avgLang}%`;
     document.getElementById("pillar-lang-pct").textContent = `${avgLang}%`;
+
+    const homeLangPills = document.getElementById("home-lang-pills");
+    if (homeLangPills) {
+      homeLangPills.innerHTML = profiles
+        .map((p) => {
+          const pSkills = Object.values(p.skills || {});
+          const pAvg = pSkills.length ? Math.round(pSkills.reduce((a, v) => a + Number(v), 0) / pSkills.length) : 0;
+          const isCur = p.id === activeLang.id;
+          return `<button type="button" data-home-lang="${p.id}" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
+            isCur
+              ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/60"
+          }">
+            <span>${escapeHtml(p.name)}</span>
+            <span class="font-mono text-[11px] opacity-85">${escapeHtml(p.level)} · ${pAvg}%</span>
+          </button>`;
+        })
+        .join("");
+
+      homeLangPills.querySelectorAll("[data-home-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.languages.activeLanguageId = btn.dataset.homeLang;
+          scheduleSave();
+          renderHeaderAndDashboard();
+          renderLanguagesView();
+        });
+      });
+    }
 
     document.getElementById("home-lang-skills").innerHTML = skillEntries
       .map(
@@ -2352,6 +2433,25 @@
     return prompts[idx < 0 ? idx + prompts.length : idx];
   }
 
+  function getDailyQuote(offset = 0) {
+    const quotes = window.REBRAIN_QUOTES || [
+      { text: "A disciplina é a ponte entre metas e conquistas.", author: "Jim Rohn" }
+    ];
+    const now = new Date();
+    const startOfYear = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - startOfYear) / 86400000);
+    const idx = (dayOfYear + offset) % quotes.length;
+    return quotes[idx < 0 ? idx + quotes.length : idx];
+  }
+
+  function renderJournalQuote() {
+    const q = getDailyQuote(journalQuoteOffset);
+    const textEl = document.getElementById("journal-quote-text");
+    const authorEl = document.getElementById("journal-quote-author");
+    if (textEl) textEl.textContent = `"${q.text}"`;
+    if (authorEl) authorEl.textContent = `— ${q.author}`;
+  }
+
   function formatPrettyDateKey(dateKey) {
     try {
       const [y, m, d] = dateKey.split("-").map(Number);
@@ -2371,9 +2471,10 @@
     const sideCount = document.getElementById("sidebar-journal-count");
     if (sideCount) sideCount.textContent = String(allKeys.length);
 
-    // Daily prompt banner
+    // Daily prompt banner & bottom Quote of the Day
     const promptEl = document.getElementById("journal-daily-prompt");
     if (promptEl) promptEl.textContent = getDailyJournalPrompt(journalPromptOffset);
+    renderJournalQuote();
 
     // Entries history list
     const query = (document.getElementById("journal-search")?.value || "").toLowerCase().trim();
@@ -2509,6 +2610,298 @@
       renderJournal();
       showToast("Entrada do diário salva!");
     }
+  }
+
+  // ==================== BÍBLIA & DEVOCIONAL ====================
+  function renderBible() {
+    if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
+
+    const bookSel = document.getElementById("bible-book-select");
+    if (bookSel && bookSel.options.length === 0) {
+      const books = window.REBRAIN_BIBLE_BOOKS || ["Salmos", "Provérbios", "Mateus", "João"];
+      bookSel.innerHTML = books.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+      if (books.includes("Salmos")) bookSel.value = "Salmos";
+    }
+
+    const dateInp = document.getElementById("bible-date-input");
+    if (dateInp && !dateInp.value) dateInp.value = todayKey();
+
+    const entries = state.bible.entries;
+    const badge = document.getElementById("bible-total-badge");
+    if (badge) badge.textContent = `${entries.length} ${entries.length === 1 ? "registro" : "registros"}`;
+
+    const query = (document.getElementById("bible-search-input")?.value || "").toLowerCase().trim();
+    const filtered = entries
+      .slice()
+      .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""))
+      .filter((e) => {
+        if (!query) return true;
+        return (
+          (e.book || "").toLowerCase().includes(query) ||
+          (e.chapter || "").toLowerCase().includes(query) ||
+          (e.verse || "").toLowerCase().includes(query) ||
+          (e.highlight || "").toLowerCase().includes(query) ||
+          (e.notes || "").toLowerCase().includes(query)
+        );
+      });
+
+    const listEl = document.getElementById("bible-entries-list");
+    if (!listEl) return;
+
+    listEl.innerHTML = filtered.length
+      ? filtered
+          .map((e) => {
+            const ref = `${e.book} ${e.chapter}${e.verse ? `:${e.verse}` : ""}`;
+            const dateFmt = (e.date || "").split("-").reverse().join("/");
+            return `<article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">${escapeHtml(ref)}</span>
+                  <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(dateFmt)}</span>
+                </div>
+                <button type="button" data-del-bible="${e.id}" title="Remover registro" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>
+              ${
+                e.highlight
+                  ? `<blockquote class="pl-3 border-l-2 border-vibrant-rose/60 italic font-body text-body-md text-light-on-surface dark:text-dark-on-surface">"${escapeHtml(e.highlight)}"</blockquote>`
+                  : ""
+              }
+              ${
+                e.notes
+                  ? `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-pre-wrap leading-relaxed">${escapeHtml(e.notes)}</p>`
+                  : ""
+              }
+            </article>`;
+          })
+          .join("")
+      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhuma leitura bíblica registrada ainda. Use o formulário ao lado para anotar seu devocional.</p>`;
+
+    listEl.querySelectorAll("[data-del-bible]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.bible.entries = state.bible.entries.filter((x) => x.id !== btn.dataset.delBible);
+        scheduleSave();
+        renderBible();
+        showToast("Registro devocional removido.");
+      });
+    });
+  }
+
+  // ==================== EXERCÍCIOS FÍSICOS ====================
+  const WORKOUT_QUICK_TYPES = [
+    "Musculação",
+    "Caminhada",
+    "Corrida",
+    "Pilates",
+    "Yoga",
+    "Bike",
+    "Dança",
+    "Natação",
+    "Alongamento"
+  ];
+
+  function renderWorkouts() {
+    if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
+
+    const chipsEl = document.getElementById("workout-quick-chips");
+    if (chipsEl && !chipsEl.dataset.ready) {
+      chipsEl.dataset.ready = "1";
+      chipsEl.innerHTML = WORKOUT_QUICK_TYPES.map(
+        (t) => `<button type="button" data-workout-chip="${escapeHtml(t)}" class="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose font-label text-label-sm cursor-pointer">${escapeHtml(t)}</button>`
+      ).join("");
+      chipsEl.querySelectorAll("[data-workout-chip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const inp = document.getElementById("workout-type-input");
+          if (inp) {
+            inp.value = btn.dataset.workoutChip;
+            inp.focus();
+          }
+        });
+      });
+    }
+
+    const dateInp = document.getElementById("workout-date-input");
+    if (dateInp && !dateInp.value) dateInp.value = todayKey();
+
+    const entries = state.workouts.entries;
+    const today = todayKey();
+    const todayEntry = entries.find((e) => e.date === today);
+
+    const last7Set = new Set(lastNDaysKeys(7).map((d) => d.key));
+    const weekEntries = entries.filter((e) => last7Set.has(e.date));
+    const weekMins = weekEntries.reduce((acc, e) => acc + (Number(e.duration) || 0), 0);
+
+    const statusEl = document.getElementById("workout-today-status");
+    if (statusEl) {
+      statusEl.textContent = todayEntry ? `Feito ✓ · ${todayEntry.type}` : "Ainda não registrado";
+    }
+    const countEl = document.getElementById("workout-week-count");
+    if (countEl) countEl.textContent = String(weekEntries.length);
+    const minsEl = document.getElementById("workout-week-minutes");
+    if (minsEl) minsEl.textContent = `${weekMins} min`;
+
+    const listEl = document.getElementById("workout-entries-list");
+    if (!listEl) return;
+
+    const sorted = entries
+      .slice()
+      .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""));
+
+    listEl.innerHTML = sorted.length
+      ? sorted
+          .map((e) => {
+            const dateFmt = (e.date || "").split("-").reverse().join("/");
+            return `<article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-title text-title-md">${escapeHtml(e.type)}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-[11px]">${Number(e.duration) || 0} min</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-[11px]">${escapeHtml(e.intensity || "Moderada")}</span>
+                  <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(dateFmt)}</span>
+                </div>
+                <button type="button" data-del-workout="${e.id}" title="Remover treino" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>
+              ${
+                e.notes
+                  ? `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-pre-wrap">${escapeHtml(e.notes)}</p>`
+                  : ""
+              }
+            </article>`;
+          })
+          .join("")
+      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhum exercício registrado ainda. Registre seu treino ao lado para marcar automaticamente nos seus hábitos.</p>`;
+
+    listEl.querySelectorAll("[data-del-workout]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.workouts.entries = state.workouts.entries.filter((x) => x.id !== btn.dataset.delWorkout);
+        scheduleSave();
+        renderWorkouts();
+        showToast("Treino removido.");
+      });
+    });
+  }
+
+  // ==================== SKINCARE (MANHÃ & NOITE + FOTO + COMPOSIÇÃO) ====================
+  const SKINCARE_STEP_ORDER = [
+    "Limpeza",
+    "Tônico / Essência",
+    "Sérum / Tratamento",
+    "Hidratante",
+    "Protetor Solar",
+    "Olhos / Lábios",
+    "Máscara / Esfoliante"
+  ];
+
+  function renderSkincare() {
+    if (!state.skincare || typeof state.skincare !== "object") {
+      state.skincare = { products: [], logsByDate: {} };
+    }
+    if (!Array.isArray(state.skincare.products)) state.skincare.products = [];
+    if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+
+    const today = todayKey();
+    const todayLog = state.skincare.logsByDate[today] || { manha: false, noite: false };
+
+    const btnManha = document.getElementById("skincare-done-manha");
+    const btnNoite = document.getElementById("skincare-done-noite");
+    if (btnManha) {
+      btnManha.className = `inline-flex items-center gap-2 px-4 py-2 rounded-full border font-label text-label-sm cursor-pointer transition-colors ${
+        todayLog.manha
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+          : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose"
+      }`;
+      btnManha.innerHTML = todayLog.manha ? "<span>☀️ Manhã concluída ✓</span>" : "<span>☀️ Marcar Manhã</span>";
+    }
+    if (btnNoite) {
+      btnNoite.className = `inline-flex items-center gap-2 px-4 py-2 rounded-full border font-label text-label-sm cursor-pointer transition-colors ${
+        todayLog.noite
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+          : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose"
+      }`;
+      btnNoite.innerHTML = todayLog.noite ? "<span>🌙 Noite concluída ✓</span>" : "<span>🌙 Marcar Noite</span>";
+    }
+
+    document.querySelectorAll(".skin-tab-btn").forEach((btn) => {
+      const active = btn.dataset.skinTab === activeSkinTab;
+      btn.className = `skin-tab-btn px-3 py-1 rounded-md font-label text-label-sm cursor-pointer ${
+        active
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+          : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+      }`;
+    });
+
+    const filtered = state.skincare.products
+      .filter((p) => {
+        if (activeSkinTab === "manha") return p.timing === "manha" || p.timing === "ambos";
+        if (activeSkinTab === "noite") return p.timing === "noite" || p.timing === "ambos";
+        return true;
+      })
+      .sort((a, b) => {
+        const ia = SKINCARE_STEP_ORDER.indexOf(a.step);
+        const ib = SKINCARE_STEP_ORDER.indexOf(b.step);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+
+    const grid = document.getElementById("skincare-products-grid");
+    if (!grid) return;
+
+    const timingLabel = (t) =>
+      t === "manha" ? "☀️ Manhã" : t === "noite" ? "🌙 Noite" : "☀️🌙 Manhã & Noite";
+
+    grid.innerHTML = filtered.length
+      ? filtered
+          .map((p) => {
+            const imgBlock = p.imageUrl
+              ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="w-20 h-20 rounded-lg object-cover border border-light-outline-variant dark:border-dark-outline-variant shrink-0 bg-light-surface dark:bg-dark-surface">`
+              : `<div class="w-20 h-20 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-2xl">spa</span>
+                </div>`;
+            return `<article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex gap-3 items-start">
+              ${imgBlock}
+              <div class="flex-1 min-w-0 flex flex-col gap-1.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h3 class="font-title text-title-md leading-snug">${escapeHtml(p.name)}</h3>
+                    ${p.brand ? `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(p.brand)}</p>` : ""}
+                  </div>
+                  <button type="button" data-del-skin="${p.id}" title="Remover produto" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                    <span class="material-symbols-outlined text-[16px]">delete</span>
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px]">${escapeHtml(p.step || "Rotina")}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-[11px]">${timingLabel(p.timing)}</span>
+                </div>
+                ${
+                  p.composition
+                    ? `<div class="p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant/60 dark:border-dark-outline-variant/60">
+                        <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink block">Composição / Ativos</span>
+                        <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant leading-snug">${escapeHtml(p.composition)}</p>
+                      </div>`
+                    : ""
+                }
+                ${
+                  p.notes
+                    ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(p.notes)}</p>`
+                    : ""
+                }
+              </div>
+            </article>`;
+          })
+          .join("")
+      : `<p class="md:col-span-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhum produto cadastrado neste período. Adicione acima com nome, horário, foto e composição.</p>`;
+
+    grid.querySelectorAll("[data-del-skin]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.skincare.products = state.skincare.products.filter((x) => x.id !== btn.dataset.delSkin);
+        scheduleSave();
+        renderSkincare();
+        showToast("Produto removido da rotina.");
+      });
+    });
   }
 
   // ==================== IDIOMAS (MULTI-IDIOMA + FLASHCARDS) ====================
@@ -4260,6 +4653,204 @@
       });
     }
 
+    const jNextQuote = document.getElementById("journal-next-quote-btn");
+    if (jNextQuote) {
+      jNextQuote.addEventListener("click", () => {
+        journalQuoteOffset++;
+        renderJournalQuote();
+      });
+    }
+    const jCopyQuote = document.getElementById("journal-copy-quote-btn");
+    if (jCopyQuote) {
+      jCopyQuote.addEventListener("click", () => {
+        const q = getDailyQuote(journalQuoteOffset);
+        const ta = document.getElementById("journal-body-textarea");
+        if (!ta) return;
+        const prefix = ta.value.trim() ? ta.value.trim() + "\n\n" : "";
+        ta.value = `${prefix}"${q.text}" — ${q.author}\n`;
+        ta.focus();
+        saveJournalEntry(false);
+        showToast("Frase adicionada ao seu diário!");
+      });
+    }
+
+    // Bíblia & Devocional events
+    const bibleForm = document.getElementById("bible-form");
+    if (bibleForm) {
+      bibleForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
+        const book = document.getElementById("bible-book-select")?.value || "Salmos";
+        const date = document.getElementById("bible-date-input")?.value || todayKey();
+        const chapter = (document.getElementById("bible-chapter-input")?.value || "").trim();
+        const verse = (document.getElementById("bible-verse-input")?.value || "").trim();
+        const highlight = (document.getElementById("bible-highlight-input")?.value || "").trim();
+        const notes = (document.getElementById("bible-notes-input")?.value || "").trim();
+        if (!chapter) return;
+
+        state.bible.entries.unshift({
+          id: "bib_" + uid(),
+          book,
+          date,
+          chapter,
+          verse,
+          highlight,
+          notes,
+          createdAt: new Date().toISOString()
+        });
+
+        document.getElementById("bible-chapter-input").value = "";
+        document.getElementById("bible-verse-input").value = "";
+        document.getElementById("bible-highlight-input").value = "";
+        document.getElementById("bible-notes-input").value = "";
+
+        scheduleSave();
+        addXP(20, 5);
+        renderBible();
+        const refLabel = `${book} ${chapter}${verse ? `:${verse}` : ""}`;
+        if (date === todayKey()) {
+          completeHabitAuto("biblia", `Leitura bíblica: ${refLabel}`);
+        }
+        showToast(`Devocional salvo (${refLabel})!`);
+      });
+    }
+    const bibleSearch = document.getElementById("bible-search-input");
+    if (bibleSearch) bibleSearch.addEventListener("input", renderBible);
+
+    // Exercícios events
+    const workoutForm = document.getElementById("workout-form");
+    if (workoutForm) {
+      workoutForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
+        const type = (document.getElementById("workout-type-input")?.value || "").trim();
+        const date = document.getElementById("workout-date-input")?.value || todayKey();
+        const duration = Math.max(1, parseInt(document.getElementById("workout-duration-input")?.value || "30", 10) || 30);
+        const intensity = document.getElementById("workout-intensity-select")?.value || "Moderada";
+        const notes = (document.getElementById("workout-notes-input")?.value || "").trim();
+        if (!type) return;
+
+        state.workouts.entries.unshift({
+          id: "wk_" + uid(),
+          type,
+          date,
+          duration,
+          intensity,
+          notes,
+          createdAt: new Date().toISOString()
+        });
+
+        document.getElementById("workout-type-input").value = "";
+        document.getElementById("workout-notes-input").value = "";
+
+        scheduleSave();
+        addXP(30, duration);
+        renderWorkouts();
+        if (date === todayKey()) {
+          completeHabitAuto("exercicio", `${type} (${duration} min)`);
+        }
+        showToast(`Exercício registrado: ${type}!`);
+      });
+    }
+
+    // Skincare events
+    const toggleSkincareLog = (period) => {
+      if (!state.skincare) state.skincare = { products: [], logsByDate: {} };
+      if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+      const today = todayKey();
+      const cur = state.skincare.logsByDate[today] || { manha: false, noite: false };
+      cur[period] = !cur[period];
+      state.skincare.logsByDate[today] = cur;
+      scheduleSave();
+      renderSkincare();
+      if (cur[period]) {
+        addXP(15, 0);
+        completeHabitAuto("skincare", period === "manha" ? "Skincare da manhã concluída" : "Skincare da noite concluída");
+        showToast(period === "manha" ? "Rotina de skincare da manhã marcada ✓" : "Rotina de skincare da noite marcada ✓");
+      }
+    };
+    const skinManhaBtn = document.getElementById("skincare-done-manha");
+    if (skinManhaBtn) skinManhaBtn.addEventListener("click", () => toggleSkincareLog("manha"));
+    const skinNoiteBtn = document.getElementById("skincare-done-noite");
+    if (skinNoiteBtn) skinNoiteBtn.addEventListener("click", () => toggleSkincareLog("noite"));
+
+    document.querySelectorAll(".skin-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeSkinTab = btn.dataset.skinTab || "all";
+        renderSkincare();
+      });
+    });
+
+    const skinImgFile = document.getElementById("skin-img-file");
+    if (skinImgFile) {
+      skinImgFile.addEventListener("change", async () => {
+        const file = skinImgFile.files?.[0];
+        if (!file) return;
+        const lbl = document.getElementById("skin-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          pendingSkinUpload = await uploadMediaImage(file, "skincare");
+          if (lbl) lbl.textContent = "Foto ✓";
+          showToast("Foto do produto carregada!");
+        } catch {
+          pendingSkinUpload = null;
+          if (lbl) lbl.textContent = "Foto";
+          showToast("Não foi possível carregar a foto.");
+        } finally {
+          skinImgFile.value = "";
+        }
+      });
+    }
+
+    const skincareForm = document.getElementById("skincare-form");
+    if (skincareForm) {
+      skincareForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!state.skincare) state.skincare = { products: [], logsByDate: {} };
+        if (!Array.isArray(state.skincare.products)) state.skincare.products = [];
+
+        const name = (document.getElementById("skin-name-input")?.value || "").trim();
+        const brand = (document.getElementById("skin-brand-input")?.value || "").trim();
+        const step = document.getElementById("skin-step-select")?.value || "Limpeza";
+        const timing = document.getElementById("skin-time-select")?.value || "manha";
+        const composition = (document.getElementById("skin-composition-input")?.value || "").trim();
+        const manualUrl = (document.getElementById("skin-img-url")?.value || "").trim();
+        const notes = (document.getElementById("skin-notes-input")?.value || "").trim();
+        if (!name) return;
+
+        const imageUrl = (pendingSkinUpload && pendingSkinUpload.url) || manualUrl || "";
+        const storagePath = (pendingSkinUpload && pendingSkinUpload.storagePath) || null;
+        const bucket = (pendingSkinUpload && pendingSkinUpload.bucket) || null;
+
+        state.skincare.products.push({
+          id: "skin_" + uid(),
+          name,
+          brand,
+          step,
+          timing,
+          composition,
+          imageUrl,
+          storagePath,
+          bucket,
+          notes,
+          createdAt: new Date().toISOString()
+        });
+
+        pendingSkinUpload = null;
+        const lbl = document.getElementById("skin-upload-label");
+        if (lbl) lbl.textContent = "Foto";
+        document.getElementById("skin-name-input").value = "";
+        document.getElementById("skin-brand-input").value = "";
+        document.getElementById("skin-composition-input").value = "";
+        document.getElementById("skin-img-url").value = "";
+        document.getElementById("skin-notes-input").value = "";
+
+        scheduleSave();
+        renderSkincare();
+        showToast(`Produto "${name}" adicionado à sua rotina!`);
+      });
+    }
+
     // Languages & Typing events
     const toggleAddLangBtn = document.getElementById("toggle-add-lang-btn");
     const addLangForm = document.getElementById("add-language-form");
@@ -4468,6 +5059,9 @@
     renderStudio();
     renderNotebooksView();
     renderJournal();
+    renderBible();
+    renderWorkouts();
+    renderSkincare();
     renderLanguagesView();
     renderReading();
     renderGamesHub();
