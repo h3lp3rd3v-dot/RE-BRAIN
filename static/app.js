@@ -804,6 +804,7 @@
   let activeShelfTab = "lendo"; // lendo | biblioteca | fila
   let activeBooksSort = "recent"; // recent | rating | favorites
   let activeJournalDate = todayKey();
+  let selectedHeatmapDate = todayKey();
   let journalPromptOffset = 0;
   let journalQuoteOffset = 0;
   let activeSkinTab = "all"; // all | manha | noite
@@ -948,8 +949,11 @@
     document.getElementById("kpi-notebooks-sub").textContent = `${state.notebooks.length} cadernos`;
     document.getElementById("kpi-study-time").textContent = `${totalWeekMins} min`;
     const studyGoalEl = document.getElementById("kpi-study-goal-label");
-    if (studyGoalEl) studyGoalEl.textContent = `Meta: ${state.weeklyStudyGoalMinutes || 210} min`;
-    document.getElementById("weekly-minutes-label").textContent = `${totalWeekMins} min registrados esta semana`;
+    const wkStudyGoal = state.weeklyStudyGoalMinutes || 210;
+    if (studyGoalEl) studyGoalEl.textContent = `Meta: ${wkStudyGoal} min`;
+    document.getElementById("weekly-minutes-label").textContent = `${totalWeekMins} / ${wkStudyGoal} min registrados esta semana`;
+    const homeStudyBar = document.getElementById("home-study-goal-bar");
+    if (homeStudyBar) homeStudyBar.style.width = `${Math.min(100, Math.round((totalWeekMins / wkStudyGoal) * 100))}%`;
     if (activeView === "visao-geral") {
       document.getElementById("page-title").textContent = getGreetingTitle();
     }
@@ -1260,14 +1264,18 @@
       });
     }
 
-    // 28-day calm heatmap
+    // 28-day clickable calm heatmap
     const heatmap = document.getElementById("habits-heatmap");
     if (heatmap) {
       const last28 = lastNDaysKeys(28);
+      if (!last28.some((d) => d.key === selectedHeatmapDate)) {
+        selectedHeatmapDate = today;
+      }
       heatmap.innerHTML = last28
         .map((d) => {
           const cnt = (completions[d.key] || []).filter((id) => items.some((h) => h.id === id)).length;
           const ratio = items.length ? cnt / items.length : 0;
+          const isSelected = d.key === selectedHeatmapDate;
           const cls =
             ratio === 0
               ? "bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
@@ -1276,31 +1284,110 @@
               : ratio < 0.85
               ? "bg-rose-soft/80 dark:bg-soft-neon-pink/50 text-light-on-surface dark:text-dark-on-surface"
               : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold";
-          return `<div title="${d.dayNum} (${d.shortDay}): ${cnt}/${items.length} hábitos" class="h-9 rounded-md flex items-center justify-center font-mono text-[11px] ${cls} ${
-            d.isToday ? "ring-2 ring-vibrant-rose/60" : ""
-          }">${d.dayNum}</div>`;
+          return `<button type="button" data-heatmap-date="${d.key}" title="${d.key.split("-").reverse().join("/")} (${d.shortDay}): ${cnt}/${items.length} hábitos — clique para ver" class="h-9 rounded-md flex items-center justify-center font-mono text-[11px] transition-all cursor-pointer hover:border-vibrant-rose ${cls} ${
+            isSelected
+              ? "ring-2 ring-vibrant-rose dark:ring-soft-neon-pink scale-[1.04]"
+              : d.isToday
+              ? "ring-1 ring-vibrant-rose/50"
+              : ""
+          }">${d.dayNum}</button>`;
         })
         .join("");
+
+      heatmap.querySelectorAll("[data-heatmap-date]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedHeatmapDate = btn.dataset.heatmapDate;
+          renderHabits();
+        });
+      });
     }
 
-    // Today's automatic activity log
+    // Selected day's full activity & habit log (clickable from 28-day heatmap!)
+    const logHeading = document.getElementById("habits-log-heading");
+    const logTodayBtn = document.getElementById("habits-log-today-btn");
+    const logBadge = document.getElementById("habits-log-badge");
+    const isSelToday = selectedHeatmapDate === today;
+    const selPretty = selectedHeatmapDate.split("-").reverse().slice(0, 2).join("/");
+
+    if (logHeading) {
+      logHeading.textContent = isSelToday
+        ? "Atividades Registradas Hoje"
+        : `Atividades em ${selPretty}`;
+    }
+    if (logTodayBtn) logTodayBtn.hidden = isSelToday;
+
     const logEl = document.getElementById("habits-auto-log");
     if (logEl) {
-      const todayLogs = (state.habits.activityLog || []).filter((l) => l.date === today);
-      logEl.innerHTML = todayLogs.length
-        ? todayLogs
+      const autoLogs = (state.habits.activityLog || []).filter((l) => l.date === selectedHeatmapDate);
+      const rows = autoLogs.map((l) => ({
+        title: l.habitName,
+        detail: l.detail,
+        time: l.time || "",
+        icon: "check_circle"
+      }));
+
+      // Include any habits completed manually on this day that aren't already listed in autoLogs
+      const doneIds = completions[selectedHeatmapDate] || [];
+      doneIds.forEach((hId) => {
+        const h = items.find((x) => x.id === hId);
+        if (!h) return;
+        const alreadyListed = autoLogs.some((l) => l.habitName === h.name);
+        if (!alreadyListed) {
+          rows.push({
+            title: h.name,
+            detail: "Hábito marcado no dia",
+            time: "manual",
+            icon: h.icon || "check_circle"
+          });
+        }
+      });
+
+      // Also include Journal, Bible, Workout, Skincare records saved on this day if not already shown
+      const jEntry = state.journal && state.journal.entries && state.journal.entries[selectedHeatmapDate];
+      if (jEntry && !rows.some((r) => /di[aá]rio/i.test(r.title))) {
+        rows.push({
+          title: "Diário",
+          detail: jEntry.title || (jEntry.body || "").slice(0, 60) || "Entrada registrada",
+          time: "diário",
+          icon: "edit_calendar"
+        });
+      }
+      ((state.bible && state.bible.entries) || [])
+        .filter((e) => e.date === selectedHeatmapDate)
+        .forEach((e) => {
+          const ref = `${e.book} ${e.chapter}${e.verse ? `:${e.verse}` : ""}`;
+          if (!rows.some((r) => (r.detail || "").includes(ref))) {
+            rows.push({ title: "Bíblia & Devocional", detail: ref, time: "leitura", icon: "volunteer_activism" });
+          }
+        });
+      ((state.workouts && state.workouts.entries) || [])
+        .filter((w) => w.date === selectedHeatmapDate)
+        .forEach((w) => {
+          if (!rows.some((r) => (r.detail || "").includes(w.type))) {
+            rows.push({ title: "Exercício", detail: `${w.type} (${w.duration} min)`, time: w.intensity || "", icon: "fitness_center" });
+          }
+        });
+
+      if (logBadge) logBadge.textContent = `${rows.length} ${rows.length === 1 ? "item" : "itens"}`;
+
+      logEl.innerHTML = rows.length
+        ? rows
             .map(
-              (l) => `
+              (r) => `
           <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="material-symbols-outlined text-[16px] text-vibrant-rose dark:text-soft-neon-pink">check_circle</span>
-              <span class="font-body text-body-md truncate"><strong>${escapeHtml(l.habitName)}</strong> · ${escapeHtml(l.detail)}</span>
+              <span class="material-symbols-outlined text-[16px] text-vibrant-rose dark:text-soft-neon-pink shrink-0">${escapeHtml(r.icon)}</span>
+              <span class="font-body text-body-md truncate"><strong>${escapeHtml(r.title)}</strong> · ${escapeHtml(r.detail)}</span>
             </div>
-            <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(l.time)}</span>
+            ${r.time ? `<span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(r.time)}</span>` : ""}
           </div>`
             )
             .join("")
-        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma atividade automática registrada hoje ainda. Assim que você estudar um tema, ler, digitar, estudar idiomas ou jogar no Hub, ela aparecerá aqui automaticamente.</p>`;
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">${
+            isSelToday
+              ? "Nenhuma atividade registrada hoje ainda. Assim que você estudar um tema, ler, digitar, estudar idiomas, cuidar da pele ou praticar hobbies, ela aparecerá aqui automaticamente."
+              : `Nenhuma atividade registrada em ${selPretty}.`
+          }</p>`;
     }
   }
 
@@ -5524,6 +5611,39 @@
           showToast("+15 min de leitura registrados!");
         });
     });
+
+    const clearWeeklyStudyMinutes = () => {
+      state.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+      state.todayMinutes = 0;
+      scheduleSave();
+      renderHeaderAndDashboard();
+      showToast("Minutos de estudo da semana zerados!");
+    };
+    ["clear-study-week-btn", "temas-clear-week-btn"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", clearWeeklyStudyMinutes);
+    });
+
+    const clearWeeklyReadingMinutes = () => {
+      if (!state.reading) state.reading = createDefaultState().reading;
+      state.reading.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+      scheduleSave();
+      renderHeaderAndDashboard();
+      renderReading();
+      showToast("Minutos de leitura da semana zerados!");
+    };
+    ["clear-reading-week-btn", "read-view-clear-week"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", clearWeeklyReadingMinutes);
+    });
+
+    const habitsLogTodayBtn = document.getElementById("habits-log-today-btn");
+    if (habitsLogTodayBtn) {
+      habitsLogTodayBtn.addEventListener("click", () => {
+        selectedHeatmapDate = todayKey();
+        renderHabits();
+      });
+    }
 
     const readingGoalInp = document.getElementById("reading-goal-input");
     if (readingGoalInp) {
