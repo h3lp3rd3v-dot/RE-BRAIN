@@ -552,6 +552,43 @@
     }
   }
 
+  let hasWarnedMissingSchema = false;
+
+  async function pushStateToSupabase() {
+    if (!supabaseClient || !currentUser) return false;
+    try {
+      const { error } = await supabaseClient
+        .from("rebrain_states")
+        .upsert(
+          {
+            user_id: currentUser.id,
+            state,
+            updated_at: state._lastModified || new Date().toISOString()
+          },
+          { onConflict: "user_id" }
+        );
+      if (!error) {
+        updateSaveStatus("Nuvem (Supabase)");
+        return true;
+      }
+      console.error("[Re-Brain] Erro ao salvar no Supabase:", error);
+      if (error.code === "PGRST205" || error.code === "42P01") {
+        updateSaveStatus("Tabela Supabase pendente (salvo local)");
+        if (!hasWarnedMissingSchema) {
+          hasWarnedMissingSchema = true;
+          showToast("Execute supabase/schema.sql no SQL Editor do Supabase para ativar o salvamento na nuvem.");
+        }
+      } else {
+        updateSaveStatus("Erro nuvem (salvo local)");
+      }
+      return false;
+    } catch (err) {
+      console.error("[Re-Brain] Falha de rede ao salvar no Supabase:", err);
+      updateSaveStatus("Offline (salvo local)");
+      return false;
+    }
+  }
+
   async function handleSignedInSession(session) {
     currentUser = session.user;
     currentAccessToken = session.access_token || "";
@@ -566,20 +603,44 @@
     try {
       const { data, error } = await supabaseClient
         .from("rebrain_states")
-        .select("state")
+        .select("state, updated_at")
         .eq("user_id", currentUser.id)
         .maybeSingle();
 
-      if (!error && data && data.state && Object.keys(data.state).length > 0) {
-        state = { ...createDefaultState(), ...data.state };
+      if (error) {
+        // NEVER wipe localStorage state when Supabase returns an error!
+        console.error("[Re-Brain] Erro ao ler estado do Supabase:", error);
+        if (error.code === "PGRST205" || error.code === "42P01") {
+          updateSaveStatus("Tabela Supabase pendente (salvo local)");
+          if (!hasWarnedMissingSchema) {
+            hasWarnedMissingSchema = true;
+            showToast("Tabela rebrain_states ainda não foi criada no Supabase. Seus dados estão seguros no navegador.");
+          }
+        } else {
+          updateSaveStatus("Erro nuvem (salvo local)");
+        }
+      } else if (data && data.state && Object.keys(data.state).length > 0) {
+        const localTs = Date.parse(state._lastModified || 0) || 0;
+        const remoteTs = Date.parse(data.state._lastModified || data.updated_at || 0) || 0;
+        if (localTs > remoteTs) {
+          // Local browser has newer unsynced changes — keep them and push to cloud!
+          await pushStateToSupabase();
+        } else {
+          state = { ...createDefaultState(), ...data.state };
+          try {
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+          } catch {
+            // ignore
+          }
+          updateSaveStatus("Nuvem (Supabase)");
+        }
       } else {
-        state = createDefaultState();
-        await supabaseClient
-          .from("rebrain_states")
-          .upsert({ user_id: currentUser.id, state, updated_at: new Date().toISOString() });
+        // First time creating row in Supabase — preserve any existing local state instead of wiping!
+        state._lastModified = state._lastModified || new Date().toISOString();
+        await pushStateToSupabase();
       }
-      updateSaveStatus("Nuvem (Supabase)");
-    } catch {
+    } catch (err) {
+      console.error("[Re-Brain] Falha ao sincronizar com Supabase:", err);
       updateSaveStatus("Salvo no navegador");
     }
 
@@ -603,7 +664,43 @@
     }
   }
 
+  let hasPendingCloudSave = false;
+
+  async function flushSaveNow() {
+    clearTimeout(saveDebounce);
+    hasPendingCloudSave = false;
+    // Cloud mode (Vercel + Supabase)
+    if (supabaseClient && currentUser) {
+      await pushStateToSupabase();
+      return;
+    }
+
+    if (!serverOnline || runtimeMode === "vercel") {
+      updateSaveStatus("Salvo no navegador");
+      return;
+    }
+    try {
+      const res = await fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(state)
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (data.driveSync && data.driveSync.synced) {
+          updateSaveStatus("Local + Google Drive");
+        } else {
+          updateSaveStatus("Salvo localmente (.json + .md)");
+        }
+      }
+    } catch {
+      updateSaveStatus("Salvo no navegador");
+    }
+  }
+
   function scheduleSave() {
+    state._lastModified = new Date().toISOString();
+    hasPendingCloudSave = true;
     try {
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -611,51 +708,17 @@
     }
     updateSaveStatus("Salvando...");
     clearTimeout(saveDebounce);
-    saveDebounce = setTimeout(async () => {
-      // Cloud mode (Vercel + Supabase)
-      if (supabaseClient && currentUser) {
-        try {
-          const { error } = await supabaseClient
-            .from("rebrain_states")
-            .upsert({
-              user_id: currentUser.id,
-              state,
-              updated_at: new Date().toISOString()
-            });
-          if (!error) {
-            updateSaveStatus("Nuvem (Supabase)");
-            return;
-          }
-        } catch {
-          // fall through
-        }
-        updateSaveStatus("Salvo no navegador");
-        return;
-      }
-
-      if (!serverOnline || runtimeMode === "vercel") {
-        updateSaveStatus("Salvo no navegador");
-        return;
-      }
-      try {
-        const res = await fetch("/api/state", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(state)
-        });
-        const data = await res.json();
-        if (data.ok) {
-          if (data.driveSync && data.driveSync.synced) {
-            updateSaveStatus("Local + Google Drive");
-          } else {
-            updateSaveStatus("Salvo localmente (.json + .md)");
-          }
-        }
-      } catch {
-        updateSaveStatus("Salvo no navegador");
-      }
-    }, 450);
+    saveDebounce = setTimeout(flushSaveNow, 250);
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && hasPendingCloudSave) {
+      flushSaveNow();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    if (hasPendingCloudSave) flushSaveNow();
+  });
 
   async function loadInitialData() {
     // 1. Load localStorage immediately for instant paint
