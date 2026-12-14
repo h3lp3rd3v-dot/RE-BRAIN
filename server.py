@@ -489,6 +489,157 @@ def api_enhance():
     return jsonify(_smart_local_enhance(transcript, topic, category, mode))
 
 
+@app.route("/api/evaluate-speech", methods=["POST"])
+def api_evaluate_speech():
+    import base64
+    import requests as http_requests
+
+    if "audio" not in request.files:
+        return jsonify({"ok": False, "error": "Nenhum arquivo de áudio enviado."}), 400
+
+    audio_file = request.files["audio"]
+    ext = Path(audio_file.filename or "fala.webm").suffix or ".webm"
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    fname = f"oral_{stamp}_{uuid.uuid4().hex[:6]}{ext}"
+    saved_path = AUDIO_DIR / fname
+    audio_file.save(saved_path)
+
+    language_name = (request.form.get("languageName") or "Inglês").strip()
+    lang_code = (request.form.get("languageCode") or "en").strip()
+    level = (request.form.get("level") or "B1").strip()
+    prompt_topic = (request.form.get("prompt") or "").strip()
+    raw_mime = (request.form.get("mimeType") or "audio/webm").split(";")[0].strip() or "audio/webm"
+
+    settings = _load_settings()
+    gemini_key = (settings.get("geminiApiKey") or os.environ.get("GEMINI_API_KEY") or "").strip()
+
+    # 1. Best path: Gemini multimodal listens directly to the audio (pronunciation + intonation!)
+    if gemini_key:
+        model = settings.get("geminiModel") or "gemini-2.5-flash"
+        audio_b64 = base64.b64encode(saved_path.read_bytes()).decode("ascii")
+        instruction = (
+            f"Você é um(a) avaliador(a) acolhedor(a) e preciso(a) de {language_name} (nível declarado: {level}).\n"
+            + (f'Tema proposto: "{prompt_topic}".\n' if prompt_topic else "")
+            + "OUÇA o áudio e responda ESTRITAMENTE em JSON válido com esta estrutura:\n"
+            + "{\n"
+            + f'  "transcript": "transcrição fiel em {language_name}",\n'
+            + '  "scores": {"pronuncia": 0, "entonacao": 0, "vocabulario": 0, "acuracia": 0, "fluencia": 0},\n'
+            + '  "estimatedCefr": "A1|A2|B1|B2|C1|C2",\n'
+            + '  "feedback": {"pronuncia": "...", "entonacao": "...", "vocabulario": "...", "acuracia": "...", "fluencia": "..."},\n'
+            + f'  "naturalVersion": "versão fluente e natural em {language_name}",\n'
+            + '  "strengths": ["ponto forte 1", "ponto forte 2"],\n'
+            + '  "nextTips": ["dica 1", "dica 2", "dica 3"]\n'
+            + "}\n"
+            + "Notas de 0 a 10 (inteiros). Comentários sempre em português (pt-BR)."
+        )
+        try:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                f"?key={gemini_key}"
+            )
+            resp = http_requests.post(
+                url,
+                json={
+                    "contents": [
+                        {
+                            "parts": [
+                                {"text": instruction},
+                                {"inline_data": {"mime_type": raw_mime, "data": audio_b64}},
+                            ]
+                        }
+                    ],
+                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.3},
+                },
+                timeout=60,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            raw_text = "".join(
+                p.get("text", "") for p in data["candidates"][0]["content"]["parts"]
+            ).strip()
+            cleaned_json = re.sub(r"^```json\s*|\s*```$", "", raw_text, flags=re.IGNORECASE).strip()
+            evaluation = json.loads(cleaned_json)
+            return jsonify(
+                {
+                    "ok": True,
+                    "provider": f"Gemini Áudio ({model})",
+                    "audioAnalyzed": True,
+                    "audioUrl": f"/api/audio/{fname}",
+                    "evaluation": evaluation,
+                }
+            )
+        except Exception as exc:
+            # Fall through to local whisper fallback below
+            gemini_err = str(exc)
+    else:
+        gemini_err = None
+
+    # 2. Local offline fallback using faster-whisper + heuristic / text-LLM evaluation
+    transcript = ""
+    duration_sec = 0.0
+    if _has_faster_whisper():
+        try:
+            model_size = settings.get("whisperModel") or "small"
+            w_model = _get_whisper_model(model_size)
+            language_arg = None if lang_code in ("", "auto") else lang_code
+            segments, info = w_model.transcribe(str(saved_path), language=language_arg, vad_filter=True)
+            transcript = " ".join(seg.text.strip() for seg in segments if seg.text.strip()).strip()
+            duration_sec = float(getattr(info, "duration", 0.0) or 0.0)
+        except Exception as exc:
+            return jsonify({"ok": False, "error": f"Erro ao transcrever localmente: {exc}"}), 500
+
+    words = [w for w in re.findall(r"\b[\w']+\b", transcript) if len(w) > 1]
+    unique_ratio = len(set(w.lower() for w in words)) / max(1, len(words))
+    wpm = round((len(words) / max(0.1, duration_sec / 60.0))) if duration_sec > 0 else 0
+    vocab_score = min(9, max(4, int(round(unique_ratio * 10)))) if words else 0
+    fluency_score = min(9, max(4, 7 if 80 <= wpm <= 165 else 6)) if words else 0
+
+    note_audio = (
+        "Configure sua chave gratuita do Google Gemini em Configurações para análise real de som (pronúncia e entonação)."
+        if not gemini_err
+        else f"Gemini indisponível ({gemini_err}); aplicado modo local via Whisper."
+    )
+
+    evaluation = {
+        "transcript": transcript or "(nenhuma fala detectada)",
+        "scores": {
+            "pronuncia": 7 if words else 0,
+            "entonacao": 7 if words else 0,
+            "vocabulario": vocab_score,
+            "acuracia": 7 if words else 0,
+            "fluencia": fluency_score,
+        },
+        "estimatedCefr": level,
+        "feedback": {
+            "pronuncia": f"Transcrição local capturou {len(words)} palavras com clareza. {note_audio}",
+            "entonacao": f"Ritmo estimado de ~{wpm} palavras/minuto. {note_audio}",
+            "vocabulario": f"Diversidade lexical de {int(unique_ratio * 100)}% ({len(set(w.lower() for w in words))} palavras únicas).",
+            "acuracia": "Revise a transcrição acima em busca de concordâncias verbais e conectivos.",
+            "fluencia": "Ótimo passo praticar em voz alta! Tente manter frases contínuas sem traduzir palavra por palavra.",
+        },
+        "naturalVersion": transcript or "",
+        "strengths": [
+            f"Prática ativa de fala em {language_name} ({len(words)} palavras).",
+            "Áudio salvo para você reouvir sua própria pronúncia e comparar sua evolução.",
+        ],
+        "nextTips": [
+            "Reouça sua gravação acompanhando a transcrição para notar ritmo e sílabas tônicas.",
+            "Configure a chave gratuita do Gemini em Configurações para análise detalhada de pronúncia e entonação direto do áudio.",
+            "Escolha 3 palavras novas relacionadas ao tema e grave novamente amanhã.",
+        ],
+    }
+
+    return jsonify(
+        {
+            "ok": True,
+            "provider": "Whisper Local (configure Gemini p/ áudio completo)",
+            "audioAnalyzed": False,
+            "audioUrl": f"/api/audio/{fname}",
+            "evaluation": evaluation,
+        }
+    )
+
+
 @app.route("/api/export/json", methods=["GET"])
 def api_export_json():
     if not STATE_FILE.exists():

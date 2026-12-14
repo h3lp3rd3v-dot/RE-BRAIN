@@ -134,10 +134,12 @@
     return {
       darkMode: false,
       themeColor: "rosa",
+      userName: "",
       xp: 0,
       streakDays: 0,
       sessionsCompleted: 0,
       dailyGoalMinutes: 20,
+      weeklyStudyGoalMinutes: 210,
       todayMinutes: 0,
       weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
       weeklyCognitivePct: [0, 0, 0, 0, 0, 0, 0],
@@ -599,17 +601,32 @@
     renderHeaderAndDashboard();
   }
 
+  let activeShelfTab = "lendo"; // lendo | biblioteca | fila
+  let activeBooksSort = "recent"; // recent | rating | favorites
+  let pendingUploadedCoverDataUrl = "";
+  let oralRecorder = null;
+  let oralChunks = [];
+  let lastOralEval = null;
+
+  function getGreetingTitle() {
+    const name = (state.userName || "").trim();
+    if (!name) return "Seu momento cognitivo";
+    const h = new Date().getHours();
+    const part = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+    return `${part}, ${name}`;
+  }
+
   // ==================== NAVIGATION ====================
   const VIEW_META = {
-    "visao-geral": { title: "Seu momento cognitivo", subtitle: () => new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) },
-    "habitos": { title: "Hábitos Cognitivos", subtitle: () => "Integrado automaticamente às suas atividades diárias no rebrain." },
-    "temas": { title: "Temas & Oratória", subtitle: () => "Em Pauta + Unprompted + seus temas de aprofundamento, com voz integrada." },
-    "cadernos": { title: "Cadernos de Estudo", subtitle: () => "Anote o que aprendeu, salve links, grave em voz e organize com IA." },
-    "idiomas": { title: "Idiomas", subtitle: () => "Acompanhamento Duolingo, Fluency Academy e Open English + prática oral." },
-    "leitura": { title: "Leitura de Livros", subtitle: () => "Rastreio de tempo de leitura, estante de livros e cadernos de reflexões." },
-    "digitacao": { title: "Digitação & VocaType", subtitle: () => "Prática consciente de velocidade, precisão e vocabulário." },
-    "jogos": { title: "Hub de Jogos", subtitle: () => "Pausa consciente para estimular semântica, lógica e atenção." },
-    "configuracoes": { title: "Voz, IA & Google Drive", subtitle: () => "Transcrição local Whisper, provedor de IA e sincronização de backups." }
+    "visao-geral": { title: () => getGreetingTitle(), subtitle: () => new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) },
+    "habitos": { title: () => "Hábitos Cognitivos", subtitle: () => "Integrado automaticamente às suas atividades diárias no rebrain." },
+    "temas": { title: () => "Temas & Oratória", subtitle: () => "Em Pauta + Unprompted + seus temas de aprofundamento, com voz integrada." },
+    "cadernos": { title: () => "Cadernos de Estudo", subtitle: () => "Anote o que aprendeu, salve links, grave em voz e organize com IA." },
+    "idiomas": { title: () => "Idiomas", subtitle: () => "Múltiplos idiomas, testes CEFR, flashcards e prática oral avaliada por IA." },
+    "leitura": { title: () => "Leitura & Biblioteca", subtitle: () => "Tempo de leitura, capas, estrelas, ranking e biblioteca de livros lidos." },
+    "digitacao": { title: () => "Digitação & VocaType", subtitle: () => "Prática consciente de velocidade, precisão e vocabulário." },
+    "jogos": { title: () => "Hub de Jogos", subtitle: () => "Pausa consciente para estimular semântica, lógica e atenção." },
+    "configuracoes": { title: () => "Configurações", subtitle: () => "Perfil, metas diárias e semanais, tema, voz, IA e armazenamento." }
   };
 
   function navigateTo(view, opts = {}) {
@@ -632,7 +649,7 @@
     });
 
     const meta = VIEW_META[view] || VIEW_META["visao-geral"];
-    document.getElementById("page-title").textContent = meta.title;
+    document.getElementById("page-title").textContent = typeof meta.title === "function" ? meta.title() : meta.title;
     const sub = meta.subtitle();
     document.getElementById("page-subtitle").textContent = sub.charAt(0).toUpperCase() + sub.slice(1);
 
@@ -693,7 +710,12 @@
     document.getElementById("kpi-sessions").textContent = String(state.sessionsCompleted || 0);
     document.getElementById("kpi-notebooks-sub").textContent = `${state.notebooks.length} cadernos`;
     document.getElementById("kpi-study-time").textContent = `${totalWeekMins} min`;
+    const studyGoalEl = document.getElementById("kpi-study-goal-label");
+    if (studyGoalEl) studyGoalEl.textContent = `Meta: ${state.weeklyStudyGoalMinutes || 210} min`;
     document.getElementById("weekly-minutes-label").textContent = `${totalWeekMins} min registrados esta semana`;
+    if (activeView === "visao-geral") {
+      document.getElementById("page-title").textContent = getGreetingTitle();
+    }
 
     document.getElementById("sidebar-nb-count").textContent = String(state.notebooks.length);
     document.getElementById("pillar-nb-count").textContent = `${state.notebooks.length} notas`;
@@ -1111,41 +1133,136 @@
     if (viewBar) viewBar.style.width = `${pct}%`;
     if (viewSub) viewSub.textContent = `${totalRead} min de leitura registrados nesta semana (Meta: ${goal} min).`;
 
+    // Update shelf tab highlight & counts
+    const lendoCount = books.filter((b) => (b.status || "lendo") === "lendo").length;
+    const lidosCount = books.filter((b) => b.status === "concluido").length;
+    const filaCount = books.filter((b) => b.status === "fila").length;
+    document.querySelectorAll(".shelf-tab-btn").forEach((btn) => {
+      const tab = btn.dataset.shelfTab;
+      const act = tab === activeShelfTab;
+      btn.classList.toggle("bg-light-primary-container", act);
+      btn.classList.toggle("dark:bg-dark-primary-container", act);
+      btn.classList.toggle("text-light-on-primary-container", act);
+      btn.classList.toggle("dark:text-dark-on-primary-container", act);
+      if (tab === "lendo") btn.textContent = `Lendo agora (${lendoCount})`;
+      if (tab === "biblioteca") btn.textContent = `Biblioteca · Lidos (${lidosCount})`;
+      if (tab === "fila") btn.textContent = `Quero ler (${filaCount})`;
+    });
+
+    const filteredBooks = books.filter((b) => {
+      if (activeShelfTab === "biblioteca") return b.status === "concluido";
+      if (activeShelfTab === "fila") return b.status === "fila";
+      return (b.status || "lendo") === "lendo";
+    });
+
+    const sortedBooks = [...filteredBooks].sort((a, b) => {
+      if (activeBooksSort === "rating") {
+        const scoreDiff = (Number(b.score10) || (b.stars || 0) * 2) - (Number(a.score10) || (a.stars || 0) * 2);
+        if (scoreDiff !== 0) return scoreDiff;
+        return (b.stars || 0) - (a.stars || 0);
+      }
+      if (activeBooksSort === "favorites") {
+        return Number(!!b.favorite) - Number(!!a.favorite);
+      }
+      return 0;
+    });
+
     const booksList = document.getElementById("books-list");
     if (booksList) {
-      booksList.innerHTML = books.length
-        ? books
-            .map((b) => {
+      const emptyMsg =
+        activeShelfTab === "biblioteca"
+          ? "Nenhum livro concluído na sua Biblioteca ainda. Quando terminar uma leitura (ou cadastrar como 'Já li'), ela aparecerá aqui com sua capa, estrelas e ranking."
+          : activeShelfTab === "fila"
+          ? "Sua lista 'Quero ler' está vazia. Adicione próximas leituras acima!"
+          : "Adicione o livro que você está lendo para acompanhar páginas, capa, estrelas e abrir seu caderno de notas.";
+
+      booksList.innerHTML = sortedBooks.length
+        ? sortedBooks
+            .map((b, idx) => {
               const bpct = b.totalPages ? Math.min(100, Math.round(((b.currentPage || 0) / b.totalPages) * 100)) : 0;
-              const statusLabel = { lendo: "Lendo", concluido: "Concluído", fila: "Na fila" }[b.status] || "Lendo";
+              const starsVal = Number(b.stars) || 0;
+              const scoreVal = b.score10 !== undefined && b.score10 !== "" && b.score10 !== null ? b.score10 : "";
+              const rankBadge =
+                activeBooksSort === "rating"
+                  ? `<span class="px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-[11px]">#${idx + 1}</span>`
+                  : "";
+              const coverHtml = b.coverUrl
+                ? `<img src="${escapeHtml(b.coverUrl)}" alt="Capa de ${escapeHtml(b.title)}" class="w-20 h-28 object-cover rounded-md border border-light-outline-variant dark:border-dark-outline-variant shrink-0 bg-light-surface">`
+                : `<div class="w-20 h-28 rounded-md bg-light-primary-container dark:bg-dark-primary-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center justify-center p-2 text-center shrink-0">
+                    <span class="material-symbols-outlined text-2xl text-vibrant-rose dark:text-soft-neon-pink">auto_stories</span>
+                    <span class="font-label text-[10px] text-light-on-primary-container dark:text-dark-on-primary-container line-clamp-2 mt-1">${escapeHtml(b.title)}</span>
+                  </div>`;
+
+              const starsHtml = [1, 2, 3, 4, 5]
+                .map(
+                  (n) =>
+                    `<button type="button" data-book-star="${b.id}" data-star-val="${n}" title="${n} estrela(s)" class="text-lg leading-none cursor-pointer transition-transform hover:scale-110 ${
+                      n <= starsVal ? "text-vibrant-rose dark:text-soft-neon-pink" : "text-light-outline/40 dark:text-dark-outline/40"
+                    }">★</button>`
+                )
+                .join("");
+
               return `
               <div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <span class="inline-block px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] mb-1">${statusLabel}</span>
-                    <h3 class="font-title text-title-md">${escapeHtml(b.title)}</h3>
-                    <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(b.author || "Autor não informado")}</p>
+                <div class="flex gap-3">
+                  ${coverHtml}
+                  <div class="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                          ${rankBadge}
+                          ${b.finishedAt && b.status === "concluido" ? `<span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Lido em ${escapeHtml(b.finishedAt)}</span>` : ""}
+                        </div>
+                        <h3 class="font-title text-title-md leading-snug line-clamp-2">${escapeHtml(b.title)}</h3>
+                        <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${escapeHtml(b.author || "Autor não informado")}</p>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" data-book-fav="${b.id}" title="Favoritar" class="cursor-pointer ${
+                          b.favorite ? "text-vibrant-rose dark:text-soft-neon-pink" : "text-light-outline/50 hover:text-vibrant-rose"
+                        }">
+                          <span class="material-symbols-outlined text-[18px]" style="font-variation-settings:'FILL' ${b.favorite ? 1 : 0};">favorite</span>
+                        </button>
+                        <button type="button" data-del-book="${b.id}" title="Remover livro" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
+                      </div>
+                    </div>
+
+                    <!-- Estrelas & Nota (0-10) -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div class="inline-flex items-center gap-0.5" aria-label="Avaliação em estrelas">${starsHtml}</div>
+                      <label class="inline-flex items-center gap-1 font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        <span>Nota:</span>
+                        <input type="number" min="0" max="10" step="0.5" placeholder="—" value="${scoreVal}" data-book-score="${b.id}" class="w-14 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-1.5 py-0.5 text-center font-mono text-[12px]">
+                        <span>/10</span>
+                      </label>
+                    </div>
                   </div>
-                  <button type="button" data-del-book="${b.id}" title="Remover livro" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>
                 </div>
 
-                <div class="flex flex-col gap-1.5">
-                  <div class="flex items-center justify-between font-mono text-mono-sm">
-                    <span>Pág. ${b.currentPage || 0} / ${b.totalPages || "?"}</span>
-                    <span class="text-light-primary dark:text-soft-neon-pink">${bpct}%</span>
-                  </div>
-                  <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
-                    <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink" style="width:${bpct}%"></div>
-                  </div>
-                </div>
+                ${
+                  b.status !== "concluido"
+                    ? `<div class="flex flex-col gap-1">
+                        <div class="flex items-center justify-between font-mono text-mono-sm">
+                          <span>Pág. ${b.currentPage || 0} / ${b.totalPages || "?"}</span>
+                          <span class="text-light-primary dark:text-soft-neon-pink">${bpct}%</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
+                          <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink" style="width:${bpct}%"></div>
+                        </div>
+                      </div>`
+                    : ""
+                }
 
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" data-book-addpages="${b.id}" class="px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">+10 pág</button>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${
+                      b.status !== "concluido"
+                        ? `<button type="button" data-book-addpages="${b.id}" class="px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">+10 pág</button>`
+                        : ""
+                    }
                     <select data-book-status="${b.id}" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2 py-1">
                       <option value="lendo" ${b.status === "lendo" ? "selected" : ""}>Lendo</option>
-                      <option value="concluido" ${b.status === "concluido" ? "selected" : ""}>Concluído</option>
-                      <option value="fila" ${b.status === "fila" ? "selected" : ""}>Na fila</option>
+                      <option value="concluido" ${b.status === "concluido" ? "selected" : ""}>Já li (Biblioteca)</option>
+                      <option value="fila" ${b.status === "fila" ? "selected" : ""}>Quero ler</option>
                     </select>
                   </div>
                   <button type="button" data-book-notebook="${b.id}" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
@@ -1156,14 +1273,51 @@
               </div>`;
             })
             .join("")
-        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant col-span-2">Adicione o livro que você está lendo para acompanhar páginas e abrir seu caderno de notas.</p>`;
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant col-span-2 py-2">${emptyMsg}</p>`;
+
+      booksList.querySelectorAll("[data-book-star]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.bookStar);
+          if (!bk) return;
+          bk.stars = Number(btn.dataset.starVal);
+          if (bk.score10 === undefined || bk.score10 === "") bk.score10 = bk.stars * 2;
+          scheduleSave();
+          renderReading();
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-score]").forEach((inp) => {
+        inp.addEventListener("change", () => {
+          const bk = state.reading.books.find((x) => x.id === inp.dataset.bookScore);
+          if (!bk) return;
+          const v = inp.value === "" ? "" : Math.min(10, Math.max(0, Number(inp.value)));
+          bk.score10 = v;
+          if (v !== "") bk.stars = Math.max(1, Math.min(5, Math.round(v / 2)));
+          scheduleSave();
+          renderReading();
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-fav]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.bookFav);
+          if (!bk) return;
+          bk.favorite = !bk.favorite;
+          scheduleSave();
+          renderReading();
+        });
+      });
 
       booksList.querySelectorAll("[data-book-addpages]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const bk = state.reading.books.find((x) => x.id === btn.dataset.bookAddpages);
           if (!bk) return;
           bk.currentPage = Math.min(bk.totalPages || 9999, (bk.currentPage || 0) + 10);
-          if (bk.totalPages && bk.currentPage >= bk.totalPages) bk.status = "concluido";
+          if (bk.totalPages && bk.currentPage >= bk.totalPages) {
+            bk.status = "concluido";
+            bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+            showToast(`Livro "${bk.title}" movido para sua Biblioteca!`);
+          }
           addXP(15, 0);
           renderReading();
           completeHabitAuto("leitura", `+10 pág em ${bk.title}`);
@@ -1175,7 +1329,10 @@
           const bk = state.reading.books.find((x) => x.id === sel.dataset.bookStatus);
           if (!bk) return;
           bk.status = sel.value;
-          if (bk.status === "concluido" && bk.totalPages) bk.currentPage = bk.totalPages;
+          if (bk.status === "concluido") {
+            if (bk.totalPages) bk.currentPage = bk.totalPages;
+            if (!bk.finishedAt) bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+          }
           scheduleSave();
           renderReading();
         });
@@ -2196,9 +2353,51 @@
       });
     });
 
+    // CEFR Level Test links per active language
+    const CEFR_TESTS = {
+      en: [
+        { name: "EF SET (Grátis · Certificado CEFR)", url: "https://www.efset.org/" },
+        { name: "Cambridge English Test", url: "https://www.cambridgeenglish.org/test-your-english/" }
+      ],
+      fr: [
+        { name: "TV5MONDE · Teste TCF", url: "https://apprendre.tv5monde.com/fr/tcf" },
+        { name: "RFI Savoirs · Nivelamento", url: "https://francaisfacile.rfi.fr/fr/tester-son-niveau/" }
+      ],
+      es: [
+        { name: "Instituto Cervantes · Teste de Nível", url: "https://ave.cervantes.es/prueba_nivel/registro/test_de_clasificacion.php?origen=webAVE" }
+      ],
+      default: [
+        { name: "EF SET (Teste CEFR)", url: "https://www.efset.org/" }
+      ]
+    };
+    const testsEl = document.getElementById("lang-level-tests");
+    if (testsEl) {
+      const list = CEFR_TESTS[activeLang.whisperCode] || CEFR_TESTS.default;
+      testsEl.innerHTML = list
+        .map(
+          (t) =>
+            `<a href="${escapeHtml(t.url)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[12px]">
+              <span>${escapeHtml(t.name)}</span>
+              <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+            </a>`
+        )
+        .join("");
+    }
+
+    // Oral practice language selector (synced with active language)
+    const oralLangSel = document.getElementById("oral-lang-select");
+    if (oralLangSel) {
+      oralLangSel.innerHTML = profiles
+        .map(
+          (p) =>
+            `<option value="${p.id}" ${p.id === activeLang.id ? "selected" : ""}>${escapeHtml(p.name)} (${escapeHtml(p.level)})</option>`
+        )
+        .join("");
+    }
+
     // Speaking prompt for active language
-    document.getElementById("lang-speaking-heading").textContent = `Prática Oral em ${activeLang.name}`;
-    document.getElementById("lang-practice-speak-label").textContent = `Falar em ${activeLang.name} (1 min)`;
+    document.getElementById("lang-speaking-heading").textContent = "Prática Oral";
+    document.getElementById("lang-practice-speak-label").textContent = "Modo Timer (1m)";
     document.getElementById("new-lang-notebook-label").textContent = `Novo Caderno de ${activeLang.name}`;
 
     const promptEl = document.getElementById("lang-speaking-prompt");
@@ -2232,6 +2431,276 @@
         navigateTo("cadernos");
       });
     });
+  }
+
+  // ==================== AI ORAL SPEECH EVALUATION (Pronúncia, Entonação, Vocabulário, Acurácia) ====================
+  async function toggleOralEvaluationRecording() {
+    const btn = document.getElementById("oral-record-eval-btn");
+    const iconEl = document.getElementById("oral-record-icon");
+    const labelEl = document.getElementById("oral-record-label");
+    const statusEl = document.getElementById("oral-eval-status");
+
+    if (oralRecorder && oralRecorder.state === "recording") {
+      oralRecorder.stop();
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast("Microfone indisponível neste navegador.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      oralChunks = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
+      oralRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+
+      oralRecorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) oralChunks.push(ev.data);
+      };
+
+      oralRecorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        btn.classList.remove("mic-recording");
+        iconEl.textContent = "mic";
+        labelEl.textContent = "Gravar & Avaliar com IA";
+        statusEl.hidden = false;
+        statusEl.textContent = "Avaliando pronúncia, entonação, vocabulário e acurácia...";
+
+        const blob = new Blob(oralChunks, { type: oralRecorder.mimeType || "audio/webm" });
+        await submitOralEvaluation(blob);
+      };
+
+      oralRecorder.start();
+      btn.classList.add("mic-recording");
+      iconEl.textContent = "stop";
+      labelEl.textContent = "Parar e avaliar";
+      statusEl.hidden = false;
+      const activeLang = getActiveLanguage();
+      statusEl.textContent = `Gravando em ${activeLang.name}... fale naturalmente e clique em "Parar e avaliar".`;
+    } catch {
+      showToast("Permita o acesso ao microfone para gravar sua fala.");
+    }
+  }
+
+  async function submitOralEvaluation(blob) {
+    const activeLang = getActiveLanguage();
+    const promptText = document.getElementById("lang-speaking-prompt")?.textContent || "";
+    const statusEl = document.getElementById("oral-eval-status");
+
+    try {
+      let data = null;
+      let audioUrl = URL.createObjectURL(blob);
+      let storagePath = null;
+
+      if (runtimeMode === "vercel") {
+        const audioBase64 = await blobToBase64(blob);
+        const headers = { "Content-Type": "application/json" };
+        if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+
+        if (supabaseClient && currentUser) {
+          try {
+            const path = `${currentUser.id}/oral_${Date.now()}_${uid().slice(-5)}.webm`;
+            const { error: upErr } = await supabaseClient.storage
+              .from("rebrain-audio")
+              .upload(path, blob, { contentType: blob.type || "audio/webm" });
+            if (!upErr) {
+              storagePath = path;
+              const { data: signed } = await supabaseClient.storage
+                .from("rebrain-audio")
+                .createSignedUrl(path, 60 * 60 * 12);
+              if (signed && signed.signedUrl) audioUrl = signed.signedUrl;
+            }
+          } catch {
+            // optional
+          }
+        }
+
+        const res = await fetch("/api/evaluate-speech", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            audioBase64,
+            mimeType: blob.type || "audio/webm",
+            languageName: activeLang.name,
+            languageCode: activeLang.whisperCode || "auto",
+            level: activeLang.level || "B1",
+            prompt: promptText
+          })
+        });
+        data = await res.json();
+      } else {
+        const form = new FormData();
+        form.append("audio", blob, "oral.webm");
+        form.append("languageName", activeLang.name);
+        form.append("languageCode", activeLang.whisperCode || "auto");
+        form.append("level", activeLang.level || "B1");
+        form.append("prompt", promptText);
+        form.append("mimeType", blob.type || "audio/webm");
+        const res = await fetch("/api/evaluate-speech", { method: "POST", body: form });
+        data = await res.json();
+        if (data && data.audioUrl) audioUrl = data.audioUrl;
+      }
+
+      if (data && data.ok && data.evaluation) {
+        lastOralEval = {
+          languageName: activeLang.name,
+          prompt: promptText,
+          provider: data.provider,
+          audioUrl,
+          storagePath,
+          evaluation: data.evaluation
+        };
+        statusEl.textContent = `Avaliação concluída via ${data.provider}.`;
+        renderOralEvaluation(lastOralEval);
+        addXP(35, 3);
+        completeHabitAuto("idiomas", `Prática oral avaliada em ${activeLang.name}`);
+      } else {
+        statusEl.textContent = (data && data.error) || "Não foi possível avaliar a fala.";
+        showToast(statusEl.textContent);
+      }
+    } catch {
+      statusEl.textContent = "Não foi possível conectar ao avaliador de fala agora.";
+      showToast(statusEl.textContent);
+    }
+  }
+
+  function renderOralEvaluation(item) {
+    const box = document.getElementById("oral-eval-result");
+    if (!box || !item) return;
+    const ev = item.evaluation;
+    const sc = ev.scores || {};
+    const fb = ev.feedback || {};
+
+    const metrics = [
+      { key: "pronuncia", label: "Pronúncia" },
+      { key: "entonacao", label: "Entonação & Ritmo" },
+      { key: "vocabulario", label: "Vocabulário" },
+      { key: "acuracia", label: "Acurácia Gramatical" },
+      { key: "fluencia", label: "Fluência & Clareza" }
+    ];
+
+    const barsHtml = metrics
+      .map((m) => {
+        const val = Math.min(10, Math.max(0, Number(sc[m.key]) || 0));
+        return `
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between text-label-sm">
+            <span class="font-label font-semibold">${m.label}</span>
+            <span class="font-mono text-light-primary dark:text-soft-neon-pink">${val}/10</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
+            <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink" style="width:${val * 10}%"></div>
+          </div>
+          ${fb[m.key] ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(fb[m.key])}</p>` : ""}
+        </div>`;
+      })
+      .join("");
+
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-headline text-title-md">Avaliação Oral · ${escapeHtml(item.languageName)}</span>
+          ${ev.estimatedCefr ? `<span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-[11px]">CEFR estimado: ${escapeHtml(ev.estimatedCefr)}</span>` : ""}
+        </div>
+        <button id="save-oral-eval-nb-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer">
+          <span class="material-symbols-outlined text-[15px]">bookmark_add</span>
+          <span>Salvar no Caderno</span>
+        </button>
+      </div>
+
+      ${item.audioUrl ? `<audio controls src="${escapeHtml(item.audioUrl)}" class="w-full h-9"></audio>` : ""}
+
+      <div class="grid grid-cols-1 gap-2.5">${barsHtml}</div>
+
+      <div class="p-3 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 text-body-md">
+        <div>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">O que você falou:</span>
+          <p class="mt-0.5">${escapeHtml(ev.transcript || "")}</p>
+        </div>
+        ${
+          ev.naturalVersion
+            ? `<div class="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">Versão mais natural sugerida:</span>
+                <p class="mt-0.5">${escapeHtml(ev.naturalVersion)}</p>
+              </div>`
+            : ""
+        }
+      </div>
+
+      ${
+        Array.isArray(ev.nextTips) && ev.nextTips.length
+          ? `<div class="text-label-sm">
+              <span class="font-label font-semibold">Dicas para a próxima gravação:</span>
+              <ul class="list-disc pl-5 mt-1 space-y-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                ${ev.nextTips.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+              </ul>
+            </div>`
+          : ""
+      }
+    `;
+
+    const saveBtn = document.getElementById("save-oral-eval-nb-btn");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", () => {
+        const evMd =
+          `### Avaliação Oral (${item.languageName} · CEFR estimado: ${ev.estimatedCefr || "—"})\n` +
+          `- **Pronúncia:** ${sc.pronuncia ?? "—"}/10 — ${fb.pronuncia || ""}\n` +
+          `- **Entonação:** ${sc.entonacao ?? "—"}/10 — ${fb.entonacao || ""}\n` +
+          `- **Vocabulário:** ${sc.vocabulario ?? "—"}/10 — ${fb.vocabulario || ""}\n` +
+          `- **Acurácia:** ${sc.acuracia ?? "—"}/10 — ${fb.acuracia || ""}\n` +
+          `- **Fluência:** ${sc.fluencia ?? "—"}/10 — ${fb.fluencia || ""}\n\n` +
+          `### Versão Natural Sugerida\n${ev.naturalVersion || ""}\n\n` +
+          `### Dicas\n${(ev.nextTips || []).map((t) => `- ${t}`).join("\n")}`;
+
+        const nb = {
+          id: uid(),
+          title: `Prática Oral · ${item.languageName} (${new Date().toLocaleDateString("pt-BR")})`,
+          category: item.languageName,
+          type: "idioma",
+          status: "em-estudo",
+          updatedAt: new Date().toISOString(),
+          notes: `Tema: ${item.prompt}\n\nTranscrição:\n${ev.transcript || ""}`,
+          aiSummary: evMd,
+          aiProvider: item.provider,
+          links: [],
+          recordings: [
+            {
+              id: uid(),
+              createdAt: new Date().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+              durationLabel: "Prática oral",
+              audioUrl: item.audioUrl || "",
+              storagePath: item.storagePath || null,
+              transcript: ev.transcript || "",
+              model: item.provider
+            }
+          ]
+        };
+        state.notebooks.unshift(nb);
+        activeNotebookId = nb.id;
+        scheduleSave();
+        completeHabitAuto("caderno", `Avaliação oral salva (${item.languageName})`);
+        showToast("Avaliação oral salva no seu Caderno!");
+        navigateTo("cadernos");
+      });
+    }
+  }
+
+  function renderProfileGoalsForm() {
+    const nameEl = document.getElementById("cfg-user-name");
+    const dailyEl = document.getElementById("cfg-daily-goal");
+    const wkStudyEl = document.getElementById("cfg-weekly-study-goal");
+    const wkReadEl = document.getElementById("cfg-weekly-reading-goal");
+    if (nameEl && document.activeElement !== nameEl) nameEl.value = state.userName || "";
+    if (dailyEl && document.activeElement !== dailyEl) dailyEl.value = String(state.dailyGoalMinutes || 20);
+    if (wkStudyEl && document.activeElement !== wkStudyEl) wkStudyEl.value = String(state.weeklyStudyGoalMinutes || 210);
+    if (wkReadEl && document.activeElement !== wkReadEl) wkReadEl.value = String((state.reading && state.reading.weeklyGoalMinutes) || 150);
   }
 
   // ==================== TYPING TRAINER (VOCATYPE STYLE) ====================
@@ -2917,6 +3386,83 @@
       });
     }
 
+    // Shelf tabs & sorting (Lendo agora / Biblioteca Lidos / Quero ler)
+    document.querySelectorAll(".shelf-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeShelfTab = btn.dataset.shelfTab;
+        renderReading();
+      });
+    });
+    const booksSortSel = document.getElementById("books-sort-select");
+    if (booksSortSel) {
+      booksSortSel.addEventListener("change", () => {
+        activeBooksSort = booksSortSel.value;
+        renderReading();
+      });
+    }
+
+    // Book cover auto-fetch via Open Library + local upload with gentle compression
+    const fetchCoverBtn = document.getElementById("book-fetch-cover-btn");
+    if (fetchCoverBtn) {
+      fetchCoverBtn.addEventListener("click", async () => {
+        const title = document.getElementById("book-title-input").value.trim();
+        if (!title) {
+          showToast("Digite o título do livro primeiro para buscar a capa.");
+          return;
+        }
+        fetchCoverBtn.disabled = true;
+        try {
+          const resp = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&limit=1`);
+          const data = await resp.json();
+          const doc = data?.docs?.[0];
+          if (doc && doc.cover_i) {
+            const coverUrl = `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`;
+            document.getElementById("book-cover-url").value = coverUrl;
+            pendingUploadedCoverDataUrl = "";
+            if (!document.getElementById("book-author-input").value && doc.author_name?.[0]) {
+              document.getElementById("book-author-input").value = doc.author_name[0];
+            }
+            if (!document.getElementById("book-pages-input").value && doc.number_of_pages_median) {
+              document.getElementById("book-pages-input").value = String(doc.number_of_pages_median);
+            }
+            showToast("Capa encontrada automaticamente!");
+          } else {
+            showToast("Capa não encontrada — você pode colar uma URL ou enviar uma foto.");
+          }
+        } catch {
+          showToast("Não foi possível buscar a capa online agora.");
+        } finally {
+          fetchCoverBtn.disabled = false;
+        }
+      });
+    }
+
+    const coverFileInp = document.getElementById("book-cover-file");
+    if (coverFileInp) {
+      coverFileInp.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const img = new Image();
+        const reader = new FileReader();
+        reader.onload = () => {
+          img.onload = () => {
+            const maxW = 240;
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            pendingUploadedCoverDataUrl = canvas.toDataURL("image/jpeg", 0.78);
+            document.getElementById("book-cover-url").value = "";
+            document.getElementById("book-upload-label").textContent = "Foto pronta ✓";
+            showToast("Capa carregada!");
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
     const addBookForm = document.getElementById("add-book-form");
     if (addBookForm) {
       addBookForm.addEventListener("submit", (e) => {
@@ -2924,6 +3470,8 @@
         const title = document.getElementById("book-title-input").value.trim();
         const author = document.getElementById("book-author-input").value.trim();
         const totalPages = Number(document.getElementById("book-pages-input").value) || 200;
+        const status = document.getElementById("book-status-input")?.value || "lendo";
+        const coverUrl = pendingUploadedCoverDataUrl || document.getElementById("book-cover-url")?.value.trim() || "";
         if (!title) return;
         state.reading.books = state.reading.books || [];
         state.reading.books.unshift({
@@ -2931,15 +3479,57 @@
           title,
           author,
           totalPages,
-          currentPage: 0,
-          status: "lendo"
+          currentPage: status === "concluido" ? totalPages : 0,
+          status,
+          coverUrl,
+          stars: 0,
+          score10: "",
+          favorite: false,
+          finishedAt: status === "concluido" ? new Date().toLocaleDateString("pt-BR") : ""
         });
         document.getElementById("book-title-input").value = "";
         document.getElementById("book-author-input").value = "";
         document.getElementById("book-pages-input").value = "";
+        if (document.getElementById("book-cover-url")) document.getElementById("book-cover-url").value = "";
+        if (document.getElementById("book-upload-label")) document.getElementById("book-upload-label").textContent = "Enviar foto";
+        pendingUploadedCoverDataUrl = "";
+        activeShelfTab = status === "concluido" ? "biblioteca" : status === "fila" ? "fila" : "lendo";
         scheduleSave();
         renderReading();
-        showToast("Livro adicionado à sua estante!");
+        showToast(status === "concluido" ? "Livro salvo na sua Biblioteca!" : "Livro adicionado à sua estante!");
+      });
+    }
+
+    // Oral practice language selector & AI evaluate button
+    const oralLangSel = document.getElementById("oral-lang-select");
+    if (oralLangSel) {
+      oralLangSel.addEventListener("change", () => {
+        state.languages.activeLanguageId = oralLangSel.value;
+        const promptEl = document.getElementById("lang-speaking-prompt");
+        if (promptEl) promptEl.textContent = "";
+        scheduleSave();
+        renderLanguagesView();
+        renderHeaderAndDashboard();
+      });
+    }
+    const oralEvalBtn = document.getElementById("oral-record-eval-btn");
+    if (oralEvalBtn) {
+      oralEvalBtn.addEventListener("click", toggleOralEvaluationRecording);
+    }
+
+    // Save Profile & Goals in Configurações
+    const saveProfileGoalsBtn = document.getElementById("save-profile-goals-btn");
+    if (saveProfileGoalsBtn) {
+      saveProfileGoalsBtn.addEventListener("click", () => {
+        state.userName = (document.getElementById("cfg-user-name")?.value || "").trim();
+        state.dailyGoalMinutes = Math.max(5, Number(document.getElementById("cfg-daily-goal")?.value) || 20);
+        state.weeklyStudyGoalMinutes = Math.max(30, Number(document.getElementById("cfg-weekly-study-goal")?.value) || 210);
+        if (!state.reading) state.reading = createDefaultState().reading;
+        state.reading.weeklyGoalMinutes = Math.max(15, Number(document.getElementById("cfg-weekly-reading-goal")?.value) || 150);
+        scheduleSave();
+        renderHeaderAndDashboard();
+        renderReading();
+        showToast("Perfil e metas atualizados!");
       });
     }
 
@@ -3386,6 +3976,7 @@
 
   function renderAll() {
     renderThemeSwatches();
+    renderProfileGoalsForm();
     renderHeaderAndDashboard();
     renderHabits();
     renderStudio();

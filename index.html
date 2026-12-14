@@ -203,19 +203,19 @@
         </nav>
       </div>
 
-      <!-- Bottom Daily Focus + Settings -->
+      <!-- Bottom Daily Focus + Settings Gear -->
       <div class="flex flex-col gap-gutter-sm pt-gutter-md">
-        <div class="px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+        <button type="button" data-nav="configuracoes" title="Clique para ajustar sua meta diária" class="w-full text-left px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 transition-colors cursor-pointer">
           <div class="flex items-center justify-between">
             <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta diária</p>
             <span id="sidebar-goal-pct" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0%</span>
           </div>
           <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 20 min hoje</p>
-        </div>
+        </button>
 
         <button type="button" data-nav="configuracoes" class="nav-item w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
-          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">tune</span>
-          <span class="font-label text-label-sm">Voz, IA &amp; Backup</span>
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">settings</span>
+          <span class="font-label text-label-lg">Configurações</span>
         </button>
 
         <!-- Cloud User Account Bar (visible only in Supabase/Web mode) -->
@@ -330,7 +330,7 @@
               </header>
               <div class="flex items-baseline justify-between gap-2">
                 <p id="kpi-study-time" class="font-display text-display-md-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">0 min</p>
-                <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta: 210 min</span>
+                <span id="kpi-study-goal-label" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta: 210 min</span>
               </div>
             </article>
           </section>
@@ -975,13 +975,22 @@
                   </select>
                 </div>
                 <div id="lang-skills-sliders" class="flex flex-col gap-4"></div>
+
+                <!-- Testes de Nivelamento CEFR -->
+                <div class="pt-3 mt-1 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Descubra seu nível real (testes online gratuitos CEFR):</span>
+                  <div id="lang-level-tests" class="flex flex-wrap gap-2"></div>
+                </div>
               </article>
 
-              <!-- Speaking practice in active language -->
+              <!-- Speaking practice in active language with AI Evaluation -->
               <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-gutter-md">
                 <div class="flex flex-col gap-3">
-                  <div class="flex items-center justify-between">
-                    <h2 id="lang-speaking-heading" class="font-headline text-headline-md">Prática Oral</h2>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <h2 id="lang-speaking-heading" class="font-headline text-headline-md">Prática Oral</h2>
+                      <select id="oral-lang-select" aria-label="Idioma da prática oral" class="rounded-full border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-3 py-1"></select>
+                    </div>
                     <button id="spin-lang-prompt-btn" type="button" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
                       <span class="material-symbols-outlined text-[16px]">refresh</span>
                       <span>Outro tema</span>
@@ -991,19 +1000,28 @@
                     <p id="lang-speaking-prompt" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface"></p>
                   </div>
                   <p id="lang-speaking-desc" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Grave falando no idioma escolhido: o Whisper transcreve automaticamente e a IA sugere melhorias gentis direto no seu Caderno.
+                    Grave falando no idioma escolhido: a IA avalia <strong>pronúncia, entonação, vocabulário, acurácia e fluência</strong> e sugere uma versão mais natural.
                   </p>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                  <button id="lang-practice-speak-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px]">mic</span>
-                    <span id="lang-practice-speak-label">Falar (1 min)</span>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="oral-record-eval-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span id="oral-record-icon" class="material-symbols-outlined text-[18px]">mic</span>
+                    <span id="oral-record-label">Gravar &amp; Avaliar com IA</span>
                   </button>
-                  <button id="new-lang-notebook-btn" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px]">edit_note</span>
+                  <button id="lang-practice-speak-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">timer</span>
+                    <span id="lang-practice-speak-label">Modo Timer (1m)</span>
+                  </button>
+                  <button id="new-lang-notebook-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">edit_note</span>
                     <span id="new-lang-notebook-label">Novo Caderno</span>
                   </button>
                 </div>
+                <p id="oral-eval-status" hidden class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+
+                <!-- AI Speech Evaluation Result Panel -->
+                <div id="oral-eval-result" hidden class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-vibrant-rose/30 flex flex-col gap-3"></div>
               </article>
             </div>
 
@@ -1126,20 +1144,51 @@
             </article>
           </div>
 
-          <!-- Estante de Livros -->
+          <!-- Estante & Biblioteca de Livros -->
           <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="font-headline text-headline-md">Minha Estante &amp; Cadernos de Leitura</h2>
-                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe páginas lidas e abra um caderno dedicado para registrar citações, reflexões ou gravar em voz o que achou do capítulo.</p>
+                <h2 class="font-headline text-headline-md">Minha Estante &amp; Biblioteca</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Adicione capa, avalie com estrelas/nota (0–10), ordene seu ranking e guarde todos os livros já lidos na sua Biblioteca.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex p-1 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-1">
+                  <button type="button" data-shelf-tab="lendo" class="shelf-tab-btn px-3 py-1 rounded-md font-label text-label-sm cursor-pointer">Lendo agora</button>
+                  <button type="button" data-shelf-tab="biblioteca" class="shelf-tab-btn px-3 py-1 rounded-md font-label text-label-sm cursor-pointer">Biblioteca (Lidos)</button>
+                  <button type="button" data-shelf-tab="fila" class="shelf-tab-btn px-3 py-1 rounded-md font-label text-label-sm cursor-pointer">Quero ler</button>
+                </div>
+                <select id="books-sort-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1.5">
+                  <option value="recent">Ordenar: Recentes</option>
+                  <option value="rating">Ranking ★ (Maiores notas)</option>
+                  <option value="favorites">Favoritos primeiro</option>
+                </select>
               </div>
             </div>
 
-            <form id="add-book-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input id="book-title-input" type="text" required placeholder="Título do livro..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              <input id="book-author-input" type="text" placeholder="Autor(a)" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              <input id="book-pages-input" type="number" min="1" placeholder="Páginas" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">+ Adicionar livro</button>
+            <form id="add-book-form" class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="book-title-input" type="text" required placeholder="Título do livro..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="book-author-input" type="text" placeholder="Autor(a)" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="book-pages-input" type="number" min="1" placeholder="Páginas" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <select id="book-status-input" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
+                  <option value="lendo">Lendo agora</option>
+                  <option value="concluido">Já li (Biblioteca)</option>
+                  <option value="fila">Quero ler</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <input id="book-cover-url" type="url" placeholder="URL da imagem de capa (opcional)..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                <button id="book-fetch-cover-btn" type="button" class="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-label-sm px-2.5 py-1.5 cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">image_search</span>
+                  <span>Buscar capa</span>
+                </button>
+                <label class="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-label-sm px-2.5 py-1.5 cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">upload</span>
+                  <span id="book-upload-label">Enviar foto</span>
+                  <input id="book-cover-file" type="file" accept="image/*" hidden>
+                </label>
+                <button type="submit" class="sm:col-span-3 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">+ Adicionar à estante</button>
+              </div>
             </form>
 
             <div id="books-list" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
@@ -1247,6 +1296,35 @@
         <!-- VIEW 6: CONFIGURAÇÕES, VOZ, IA & GOOGLE DRIVE                    -->
         <!-- ================================================================ -->
         <section id="view-configuracoes" class="app-view hidden grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+          <!-- Perfil & Metas (Nome + Metas diária e semanais) -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Perfil &amp; Metas</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Personalize seu nome na saudação e ajuste suas metas diárias e semanais.</p>
+              </div>
+              <button id="save-profile-goals-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar Perfil &amp; Metas</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Seu nome (saudação)</span>
+                <input id="cfg-user-name" type="text" placeholder="Ex.: Helen" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Meta diária de foco (min)</span>
+                <input id="cfg-daily-goal" type="number" min="5" max="360" step="5" value="20" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 font-mono">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Meta semanal de estudos (min)</span>
+                <input id="cfg-weekly-study-goal" type="number" min="30" max="2000" step="15" value="210" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 font-mono">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span class="font-label text-label-sm">Meta semanal de leitura (min)</span>
+                <input id="cfg-weekly-reading-goal" type="number" min="15" max="2000" step="15" value="150" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 font-mono">
+              </label>
+            </div>
+          </article>
+
           <!-- Aparência & Cores do Tema -->
           <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
             <div class="flex flex-wrap items-center justify-between gap-2">

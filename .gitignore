@@ -1,5 +1,7 @@
 # Dados locais do usuário (cadernos, áudios, backups e chaves de API)
 data/
+.env
+.env.*
 *.db
 *.sqlite3
 
