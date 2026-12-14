@@ -639,3 +639,38 @@ html {
   color: rgba(244, 244, 245, 0.36);
   z-index: 4;
 }
+
+/* ==================== AGENDA EVENT DONE STATE (THEME-AWARE) ==================== */
+.gcal-event-card {
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.gcal-event-done {
+  background-color: rgb(var(--c-light-primary) / 0.19) !important;
+  border-color: rgb(var(--c-light-primary) / 0.48) !important;
+  border-left: 4px solid rgb(var(--c-light-primary)) !important;
+}
+
+.gcal-event-done .gcal-event-time {
+  background-color: rgb(var(--c-light-primary)) !important;
+  color: rgb(var(--c-light-on-primary)) !important;
+}
+
+.gcal-event-done .gcal-event-title {
+  color: rgb(var(--c-light-on-primary-c)) !important;
+}
+
+.dark .gcal-event-done {
+  background-color: rgb(var(--c-dark-primary-c) / 0.95) !important;
+  border-color: rgb(var(--c-accent-dark) / 0.55) !important;
+  border-left: 4px solid rgb(var(--c-accent-dark)) !important;
+}
+
+.dark .gcal-event-done .gcal-event-time {
+  background-color: rgb(var(--c-accent-dark)) !important;
+  color: rgb(var(--c-dark-on-primary)) !important;
+}
+
+.dark .gcal-event-done .gcal-event-title {
+  color: rgb(var(--c-dark-on-primary-c)) !important;
+}

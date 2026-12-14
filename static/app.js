@@ -282,7 +282,8 @@
         soundMode: "none",
         volume: 45
       },
-      gamesCompletedByDate: {}
+      gamesCompletedByDate: {},
+      agendaDone: {}
     };
   }
 
@@ -414,6 +415,7 @@
     }
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
+    if (!state.agendaDone || typeof state.agendaDone !== "object") state.agendaDone = {};
     if (state.darkMode) {
       document.documentElement.classList.add("dark");
       document.getElementById("theme-icon").textContent = "light_mode";
@@ -1247,6 +1249,7 @@
 
     scheduleSave();
     renderHabits();
+    if (gcalEventsCache.length) renderGcalEventsList();
 
     if (!alreadyDone) {
       showToast(`Hábito "${habit.name}" marcado automaticamente ✓`);
@@ -1267,6 +1270,7 @@
     }
     scheduleSave();
     renderHabits();
+    if (gcalEventsCache.length) renderGcalEventsList();
   }
 
   function renderHabits() {
@@ -3097,6 +3101,261 @@
     });
   }
 
+  function normalizeAgendaText(str) {
+    return String(str || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9\s-]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function agendaTextMatchesKeyword(normText, kw) {
+    if (!normText || !kw) return false;
+    const cleanKw = normalizeAgendaText(kw);
+    if (!cleanKw || cleanKw.length < 3) return false;
+    const escaped = cleanKw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|\\s|-)${escaped}`).test(normText);
+  }
+
+  function matchAgendaEventToHabit(ev) {
+    const normText = normalizeAgendaText(`${(ev && ev.summary) || ""} ${(ev && ev.description) || ""}`);
+    if (!normText) return null;
+
+    const habits = (state.habits && Array.isArray(state.habits.items)) ? state.habits.items : [];
+    const byAutoKey = (k) => habits.find((h) => h.autoKey === k);
+
+    const dynamicLangKeywords = ((state.languages && state.languages.profiles) || [])
+      .map((p) => normalizeAgendaText(p.name))
+      .filter((n) => n.length >= 4);
+    const dynamicHobbyKeywords = ((state.hobbies && state.hobbies.items) || [])
+      .map((h) => normalizeAgendaText(h.name))
+      .filter((n) => n.length >= 4);
+
+    // Ordered from most specific to most general (e.g. "Leitura da Bíblia" matches biblia before leitura)
+    const rules = [
+      {
+        autoKey: "biblia",
+        keywords: ["biblia", "devocional", "versiculo", "evangelho", "salmo", "oracao", "estudo biblico", "leitura biblica", "palavra de deus"]
+      },
+      {
+        autoKey: "skincare",
+        keywords: ["skincare", "skin care", "rotina facial", "cuidados com a pele", "protetor solar", "limpeza de pele", "hidratacao facial", "serum"]
+      },
+      {
+        autoKey: "exercicio",
+        keywords: ["exercicio", "treino", "academia", "musculacao", "alongamento", "caminhada", "corrida", "pilates", "yoga", "bike", "bicicleta", "natacao", "danca", "cardio", "funcional", "workout", "esporte", "ginastica"]
+      },
+      {
+        autoKey: "flashcards",
+        keywords: ["flashcard", "anki", "memhack", "memorizacao"]
+      },
+      {
+        autoKey: "idiomas",
+        keywords: ["ingles", "english", "frances", "french", "espanhol", "spanish", "alemao", "italiano", "idioma", "duolingo", "fluency", "openenglish", "open english", "speaking", "listening", "conversacao", ...dynamicLangKeywords]
+      },
+      {
+        autoKey: "digitacao",
+        keywords: ["digitacao", "vocatype", "typing", "teclado"]
+      },
+      {
+        autoKey: "jogos",
+        keywords: ["sudoku", "stroop", "contexto", "conexo", "letroso", "expresso", "ordeno", "murdoku", "caca palavras", "caca-palavras", "palavras cruzadas", "jogo cognitivo", "jogos cognitivos", "treino cognitivo", "raciocinio"]
+      },
+      {
+        autoKey: "diario",
+        keywords: ["diario", "journaling", "journal", "reflexao", "gratidao"]
+      },
+      {
+        autoKey: "hobby",
+        keywords: ["hobby", "hobbies", "tarot", "taro", "canto", "vocal", "desenho", "desenhar", "pintura", "pintar", "musica", "violao", "piano", "artesanato", "croche", "bordado", "criatividade", ...dynamicHobbyKeywords]
+      },
+      {
+        autoKey: "temas",
+        keywords: ["oratoria", "fala em publico", "estudo de tema", "estudar tema", "tema do dia", "empauta", "unprompted", "discurso"]
+      },
+      {
+        autoKey: "caderno",
+        keywords: ["caderno", "transcricao", "anotacoes de estudo", "revisar notas"]
+      },
+      {
+        autoKey: "leitura",
+        keywords: ["leitura", "ler livro", "livro", "ebook", "kindle", "capitulo", "reading"]
+      }
+    ];
+
+    for (const rule of rules) {
+      if (rule.keywords.some((kw) => agendaTextMatchesKeyword(normText, kw))) {
+        const habit = byAutoKey(rule.autoKey);
+        if (habit) {
+          let skincarePeriod = null;
+          if (rule.autoKey === "skincare") {
+            if (/(?:^|\s)(manha|matinal|morning|acordar)(?:$|\s)/.test(normText)) {
+              skincarePeriod = "manha";
+            } else if (/(?:^|\s)(noite|noturn\w*|night|dormir)(?:$|\s)/.test(normText)) {
+              skincarePeriod = "noite";
+            }
+          }
+          return { habit, skincarePeriod };
+        }
+      }
+    }
+
+    // Fallback: match custom user-created habits by name
+    const customHabits = habits.filter((h) => h.custom);
+    for (const h of customHabits) {
+      const hNorm = normalizeAgendaText(h.name);
+      if (hNorm.length >= 3 && agendaTextMatchesKeyword(normText, hNorm)) {
+        return { habit: h, skincarePeriod: null };
+      }
+      const words = hNorm.split(" ").filter((w) => w.length >= 4);
+      if (words.length >= 2 && words.every((w) => agendaTextMatchesKeyword(normText, w))) {
+        return { habit: h, skincarePeriod: null };
+      }
+    }
+
+    return null;
+  }
+
+  function getAgendaEventDoneState(ev, dayKey) {
+    const match = matchAgendaEventToHabit(ev);
+    const doneKey = `${(ev && ev.id) || (ev && ev.summary) || "ev"}::${dayKey}`;
+    const manualVal = state.agendaDone && Object.prototype.hasOwnProperty.call(state.agendaDone, doneKey)
+      ? state.agendaDone[doneKey]
+      : undefined;
+
+    if (!match || !match.habit) {
+      return {
+        done: manualVal === true,
+        source: manualVal === true ? "manual" : null,
+        habit: null,
+        skincarePeriod: null,
+        label: null,
+        doneKey
+      };
+    }
+
+    const habit = match.habit;
+    const completions = (state.habits && state.habits.completions && state.habits.completions[dayKey]) || [];
+    const habitChecked = completions.includes(habit.id);
+
+    let autoDone = habitChecked;
+    let label = habit.name;
+
+    if (habit.autoKey === "skincare") {
+      const skinLog = state.skincare && state.skincare.logsByDate && state.skincare.logsByDate[dayKey];
+      if (match.skincarePeriod) {
+        label = match.skincarePeriod === "manha" ? "Skincare · Manhã" : "Skincare · Noite";
+        if (skinLog && (skinLog.manha || skinLog.noite)) {
+          autoDone = !!skinLog[match.skincarePeriod];
+        } else {
+          autoDone = habitChecked;
+        }
+      } else if (skinLog && (skinLog.manha || skinLog.noite)) {
+        autoDone = true;
+      }
+    } else if (habit.autoKey === "biblia") {
+      if (state.bible && Array.isArray(state.bible.entries) && state.bible.entries.some((e) => e.date === dayKey)) {
+        autoDone = true;
+      }
+    } else if (habit.autoKey === "exercicio") {
+      if (state.workouts && Array.isArray(state.workouts.entries) && state.workouts.entries.some((e) => e.date === dayKey)) {
+        autoDone = true;
+      }
+    } else if (habit.autoKey === "diario") {
+      if (state.journal && state.journal.entries && state.journal.entries[dayKey]) {
+        autoDone = true;
+      }
+    }
+
+    const finalDone = manualVal === false ? false : (autoDone || manualVal === true);
+    return {
+      done: finalDone,
+      source: finalDone ? (autoDone ? "habit" : "manual") : null,
+      habit,
+      skincarePeriod: match.skincarePeriod,
+      label,
+      doneKey
+    };
+  }
+
+  function toggleAgendaEventDone(eventId, dayKey) {
+    const ev = gcalEventsCache.find((x) => x.id === eventId);
+    if (!ev) return;
+    if (!state.agendaDone || typeof state.agendaDone !== "object") state.agendaDone = {};
+
+    const info = getAgendaEventDoneState(ev, dayKey);
+    const nextDone = !info.done;
+
+    if (info.habit) {
+      if (info.habit.autoKey === "skincare" && info.skincarePeriod) {
+        if (!state.skincare) state.skincare = { products: [], logsByDate: {} };
+        if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+        const cur = state.skincare.logsByDate[dayKey] || { manha: false, noite: false };
+        cur[info.skincarePeriod] = nextDone;
+        state.skincare.logsByDate[dayKey] = cur;
+
+        if (!state.habits) state.habits = createDefaultState().habits;
+        state.habits.completions = state.habits.completions || {};
+        state.habits.completions[dayKey] = state.habits.completions[dayKey] || [];
+        const arr = state.habits.completions[dayKey];
+        const hasAnySkin = !!(cur.manha || cur.noite);
+        const idx = arr.indexOf(info.habit.id);
+        if (hasAnySkin && idx < 0) {
+          arr.push(info.habit.id);
+          if (dayKey === todayKey()) addXP(15, 0);
+        } else if (!hasAnySkin && idx >= 0) {
+          arr.splice(idx, 1);
+        }
+        delete state.agendaDone[info.doneKey];
+        scheduleSave();
+        renderSkincare();
+        renderHabits();
+        renderOverview();
+        renderGcalEventsList();
+        showToast(nextDone ? `${info.label} marcada como Done ✓` : `${info.label} desmarcada.`);
+        return;
+      }
+
+      if (nextDone) {
+        delete state.agendaDone[info.doneKey];
+        const completions = (state.habits && state.habits.completions && state.habits.completions[dayKey]) || [];
+        if (!completions.includes(info.habit.id)) {
+          toggleHabitDay(info.habit.id, dayKey);
+        } else {
+          scheduleSave();
+        }
+        renderGcalEventsList();
+        showToast(`Done ✓ · Hábito "${info.label}" concluído!`);
+      } else {
+        const completions = (state.habits && state.habits.completions && state.habits.completions[dayKey]) || [];
+        if (completions.includes(info.habit.id)) {
+          toggleHabitDay(info.habit.id, dayKey);
+        }
+        // If a module record (e.g. Bible/Workout entry) still exists for that day, keep explicit override false
+        const stillAuto = getAgendaEventDoneState(ev, dayKey).done;
+        if (stillAuto) {
+          state.agendaDone[info.doneKey] = false;
+          scheduleSave();
+        }
+        renderGcalEventsList();
+        showToast(`Status Done removido de "${ev.summary || "evento"}".`);
+      }
+      return;
+    }
+
+    if (nextDone) {
+      state.agendaDone[info.doneKey] = true;
+      showToast(`"${ev.summary || "Compromisso"}" marcado como Done ✓`);
+    } else {
+      delete state.agendaDone[info.doneKey];
+      showToast(`Status Done removido.`);
+    }
+    scheduleSave();
+    renderGcalEventsList();
+  }
+
   function renderGcalEventsList() {
     const box = document.getElementById("gcal-events-container");
     if (!box) return;
@@ -3164,17 +3423,58 @@
     box.innerHTML = [...groups.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([dayKey, evs]) => {
+        let dayDoneCount = 0;
         const cards = evs
           .map((ev) => {
             const timeLabel = formatTimeRange(ev);
-            return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3">
-              <div class="flex flex-col gap-1 min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">${escapeHtml(timeLabel)}</span>
-                  <span class="font-title text-title-md leading-snug">${escapeHtml(ev.summary || "(Sem título)")}</span>
+            const status = getAgendaEventDoneState(ev, dayKey);
+            if (status.done) dayDoneCount++;
+
+            const checkTitle = status.habit
+              ? status.done
+                ? `Desmarcar "${status.label}"`
+                : `Marcar "${status.label}" como concluído`
+              : status.done
+                ? "Desmarcar Done"
+                : "Marcar compromisso como Done";
+
+            const habitTagHtml = status.habit
+              ? `<span class="inline-flex items-center gap-1 font-label text-[11px] ${
+                  status.done
+                    ? "text-light-on-primary-container dark:text-dark-on-primary-container opacity-90"
+                    : "text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-80"
+                }">
+                  <span class="material-symbols-outlined text-[13px]">${escapeHtml(status.habit.icon || "check_circle")}</span>
+                  ${escapeHtml(status.label)}
+                </span>`
+              : "";
+
+            const donePillHtml = status.done
+              ? `<span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0">
+                  <span class="material-symbols-outlined text-[12px]">check</span>
+                  Done
+                </span>`
+              : "";
+
+            return `<div class="gcal-event-card ${status.done ? "gcal-event-done" : ""} p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                <button type="button" data-toggle-gcal-done="${escapeHtml(ev.id)}" data-gcal-day="${escapeHtml(dayKey)}" title="${escapeHtml(checkTitle)}" aria-pressed="${status.done ? "true" : "false"}" class="mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                  status.done
+                    ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+                    : "border-2 border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink text-transparent hover:text-vibrant-rose/50"
+                }">
+                  <span class="material-symbols-outlined text-[15px]">check</span>
+                </button>
+                <div class="flex flex-col gap-1 min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="gcal-event-time font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">${escapeHtml(timeLabel)}</span>
+                    <span class="gcal-event-title font-title text-title-md leading-snug">${escapeHtml(ev.summary || "(Sem título)")}</span>
+                    ${donePillHtml}
+                  </div>
+                  ${habitTagHtml ? `<div class="flex flex-wrap items-center gap-2">${habitTagHtml}</div>` : ""}
+                  ${ev.location ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">📍 ${escapeHtml(ev.location)}</p>` : ""}
+                  ${ev.description ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">${escapeHtml(ev.description)}</p>` : ""}
                 </div>
-                ${ev.location ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">📍 ${escapeHtml(ev.location)}</p>` : ""}
-                ${ev.description ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">${escapeHtml(ev.description)}</p>` : ""}
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 ${
@@ -3191,12 +3491,25 @@
             </div>`;
           })
           .join("");
+        const progressBadge =
+          dayDoneCount > 0
+            ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${dayDoneCount}/${evs.length} done</span>`
+            : "";
         return `<div class="flex flex-col gap-2">
-          <h4 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase tracking-wide">${escapeHtml(formatGroupHeader(dayKey))}</h4>
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase tracking-wide">${escapeHtml(formatGroupHeader(dayKey))}</h4>
+            ${progressBadge}
+          </div>
           ${cards}
         </div>`;
       })
       .join("");
+
+    box.querySelectorAll("[data-toggle-gcal-done]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        toggleAgendaEventDone(btn.dataset.toggleGcalDone, btn.dataset.gcalDay);
+      });
+    });
 
     box.querySelectorAll("[data-del-gcal]").forEach((btn) => {
       btn.addEventListener("click", () => deleteGoogleCalendarEvent(btn.dataset.delGcal));
