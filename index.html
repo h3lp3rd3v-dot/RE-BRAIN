@@ -98,7 +98,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=8">
+  <link rel="stylesheet" href="/static/styles.css?v=9">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -436,6 +436,34 @@
                 </button>
               </header>
               <div id="home-agenda-preview" class="flex flex-col gap-2"></div>
+            </article>
+          </section>
+
+          <!-- Construção de Hábitos na Semana (Overview vivo + justificativas) -->
+          <section aria-label="Panorama semanal de hábitos">
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-gutter-md">
+              <header class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[20px]">insights</span>
+                  </span>
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h2 class="font-headline text-headline-md">Construção de Hábitos na Semana</h2>
+                      <span id="home-weekly-overview-badge" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0% · últimos 7 dias</span>
+                    </div>
+                    <p id="home-weekly-overview-diagnosis" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe em tempo real o que consolidou, o que está em construção e onde ajustar.</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" data-nav="habitos" class="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Ver Hábitos</button>
+                  <button type="button" data-nav="diario" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span>Refletir no Diário</span>
+                    <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+                  </button>
+                </div>
+              </header>
+              <div id="home-weekly-overview-body" class="flex flex-col gap-3"></div>
             </article>
           </section>
 
@@ -1071,6 +1099,34 @@
                 <span>Outra frase</span>
               </button>
             </div>
+          </article>
+
+          <!-- Overview Semanal de Hábitos (Sugestão especial de Domingo + acessível qualquer dia) -->
+          <article id="journal-weekly-review-card" class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined">auto_graph</span>
+                </span>
+                <div class="flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-headline text-headline-md">Overview Semanal dos Hábitos</h2>
+                    <span id="journal-weekly-sunday-badge" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Destaque de Domingo</span>
+                  </div>
+                  <p id="journal-weekly-diagnosis" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Resumo dos últimos 7 dias: o que você consolidou, onde falhou e suas justificativas.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button id="journal-insert-weekly-btn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">post_add</span>
+                  <span>Inserir resumo no Diário</span>
+                </button>
+                <button id="journal-toggle-weekly-btn" type="button" class="inline-flex items-center gap-1 px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                  <span id="journal-toggle-weekly-label">Ver detalhes</span>
+                </button>
+              </div>
+            </div>
+            <div id="journal-weekly-review-body" class="flex flex-col gap-3"></div>
           </article>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
@@ -2664,6 +2720,39 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: MARCAR COMO NÃO FEITO + JUSTIFICATIVA (AGENDA / HÁBITOS)        -->
+  <!-- ====================================================================== -->
+  <div id="skip-reason-modal" role="dialog" aria-modal="true" aria-label="Marcar como não feito e justificar" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-headline text-headline-md">Marcar como não feito</h2>
+          <p id="skip-reason-target-label" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Registre o motivo sem culpa para entender seus padrões na semana.</p>
+        </div>
+        <button id="close-skip-reason-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Motivos rápidos (opcional)</span>
+        <div id="skip-reason-chips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <form id="skip-reason-form" class="flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">Justificativa</span>
+          <textarea id="skip-reason-input" rows="3" placeholder="Ex.: Acordei atrasada, cheguei cansada do trabalho, dia de descanso..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
+        </label>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="skip-reason-remove-btn" type="button" hidden class="px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant hover:text-error hover:border-error/50 font-label text-label-sm cursor-pointer">Remover "Não feito"</button>
+          <button type="submit" class="ml-auto px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar justificativa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL: AJUSTAR / LIMPAR MINUTOS (ESPECÍFICO, HOJE OU SEMANA)           -->
   <!-- ====================================================================== -->
   <div id="adjust-time-modal" role="dialog" aria-modal="true" aria-label="Ajustar ou limpar minutos registrados" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2788,6 +2877,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=20"></script>
+  <script src="/static/app.js?v=21"></script>
 </body>
 </html>

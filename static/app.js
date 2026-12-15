@@ -234,6 +234,7 @@
           { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false }
         ],
         completions: {},
+        skips: {},
         activityLog: []
       },
       journal: {
@@ -283,7 +284,8 @@
         volume: 45
       },
       gamesCompletedByDate: {},
-      agendaDone: {}
+      agendaDone: {},
+      agendaSkipped: {}
     };
   }
 
@@ -416,6 +418,8 @@
     if (!state.languages || !Array.isArray(state.languages.profiles)) state.languages = createDefaultState().languages;
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
     if (!state.agendaDone || typeof state.agendaDone !== "object") state.agendaDone = {};
+    if (!state.agendaSkipped || typeof state.agendaSkipped !== "object") state.agendaSkipped = {};
+    if (state.habits && (!state.habits.skips || typeof state.habits.skips !== "object")) state.habits.skips = {};
     if (state.darkMode) {
       document.documentElement.classList.add("dark");
       document.getElementById("theme-icon").textContent = "light_mode";
@@ -1202,9 +1206,10 @@
       })
       .join("");
 
-    // Keep reading summary & bars synced on Visão Geral
+    // Keep reading summary, agenda preview & weekly habits overview synced on Visão Geral
     renderReading();
     renderHomeAgendaPreview();
+    renderHomeWeeklyHabitsOverview();
   }
 
   // ==================== HÁBITOS (AUTO-INTEGRADO ÀS PRÁTICAS) ====================
@@ -1237,6 +1242,9 @@
     if (!alreadyDone) {
       state.habits.completions[today].push(habit.id);
     }
+    if (state.habits.skips && state.habits.skips[today] && state.habits.skips[today][habit.id]) {
+      delete state.habits.skips[today][habit.id];
+    }
 
     state.habits.activityLog = state.habits.activityLog || [];
     const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -1250,6 +1258,8 @@
 
     scheduleSave();
     renderHabits();
+    renderHomeWeeklyHabitsOverview();
+    renderJournalWeeklyReview();
     if (gcalEventsCache.length) renderGcalEventsList();
 
     if (!alreadyDone) {
@@ -1267,10 +1277,15 @@
       arr.splice(idx, 1);
     } else {
       arr.push(habitId);
+      if (state.habits.skips && state.habits.skips[dateKey] && state.habits.skips[dateKey][habitId]) {
+        delete state.habits.skips[dateKey][habitId];
+      }
       if (dateKey === todayKey()) addXP(15, 0);
     }
     scheduleSave();
     renderHabits();
+    renderHomeWeeklyHabitsOverview();
+    renderJournalWeeklyReview();
     if (gcalEventsCache.length) renderGcalEventsList();
   }
 
@@ -1326,28 +1341,45 @@
           .join("") +
         `<th class="py-2.5 pl-2 text-right font-label">Ação</th>`;
 
+      const skipsByDate = state.habits.skips || {};
+
       tbody.innerHTML = items
         .map((h) => {
           const cells = last7
             .map((d) => {
               const checked = (completions[d.key] || []).includes(h.id);
+              const skipObj = !checked && skipsByDate[d.key] && skipsByDate[d.key][h.id];
+              const btnTitle = skipObj
+                ? `Não feito (${d.dayNum})${skipObj.reason ? `: ${skipObj.reason}` : ""} — clique para marcar feito`
+                : `${h.name} em ${d.dayNum}`;
               return `<td class="py-3 px-1.5 text-center">
-                <button type="button" data-habit-toggle="${h.id}" data-habit-date="${d.key}" aria-label="${escapeHtml(h.name)} em ${d.dayNum}" class="w-8 h-8 mx-auto rounded-full inline-flex items-center justify-center border transition-all cursor-pointer ${
+                <button type="button" data-habit-toggle="${h.id}" data-habit-date="${d.key}" title="${escapeHtml(btnTitle)}" aria-label="${escapeHtml(h.name)} em ${d.dayNum}" class="w-8 h-8 mx-auto rounded-full inline-flex items-center justify-center border transition-all cursor-pointer ${
                 checked
                   ? "bg-light-primary dark:bg-dark-primary border-transparent text-light-on-primary dark:text-dark-on-primary"
+                  : skipObj
+                  ? "border-dashed border-warning/70 bg-warning/10 text-warning"
                   : d.isToday
                   ? "border-vibrant-rose/60 bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
                   : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose/50"
               }">
-                  ${checked ? '<span class="material-symbols-outlined text-[16px]">check</span>' : ""}
+                  ${checked ? '<span class="material-symbols-outlined text-[16px]">check</span>' : skipObj ? '<span class="material-symbols-outlined text-[15px]">close</span>' : ""}
                 </button>
               </td>`;
             })
             .join("");
 
-          const actionHtml = h.nav
+          const todaySkip = skipsByDate[today] && skipsByDate[today][h.id];
+          const skipBtnHtml = `<button type="button" data-habit-skip="${h.id}" title="${
+            todaySkip ? `Não feito hoje: ${escapeHtml(todaySkip.reason || "sem justificativa")} (editar)` : "Marcar hoje como não feito + justificativa"
+          }" class="p-1 rounded-md transition-colors cursor-pointer ${
+            todaySkip ? "text-warning bg-warning/10" : "text-light-on-surface-variant hover:text-warning"
+          }"><span class="material-symbols-outlined text-[16px]">event_busy</span></button>`;
+
+          const navOrDelHtml = h.nav
             ? `<button type="button" data-habit-go="${h.nav}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline whitespace-nowrap cursor-pointer">Ir fazer →</button>`
             : `<button type="button" data-habit-del="${h.id}" title="Remover hábito" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>`;
+
+          const actionHtml = `<div class="inline-flex items-center justify-end gap-2">${skipBtnHtml}${navOrDelHtml}</div>`;
 
           return `<tr>
             <td class="py-3 pr-4">
@@ -1371,6 +1403,21 @@
 
       tbody.querySelectorAll("[data-habit-toggle]").forEach((btn) => {
         btn.addEventListener("click", () => toggleHabitDay(btn.dataset.habitToggle, btn.dataset.habitDate));
+      });
+      tbody.querySelectorAll("[data-habit-skip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const habit = items.find((x) => x.id === btn.dataset.habitSkip);
+          if (!habit) return;
+          const existing = state.habits.skips && state.habits.skips[today] && state.habits.skips[today][habit.id];
+          openSkipReasonModal({
+            mode: "habit",
+            dayKey: today,
+            habit,
+            eventTitle: habit.name,
+            existingReason: existing ? existing.reason : "",
+            isCurrentlySkipped: !!existing
+          });
+        });
       });
       tbody.querySelectorAll("[data-habit-go]").forEach((btn) => {
         btn.addEventListener("click", () => navigateTo(btn.dataset.habitGo));
@@ -1488,18 +1535,49 @@
           }
         });
 
+      // Also include justified "Não feito" items for this day
+      const daySkips = (state.habits.skips && state.habits.skips[selectedHeatmapDate]) || {};
+      Object.entries(daySkips).forEach(([hId, sk]) => {
+        const h = items.find((x) => x.id === hId);
+        const title = (sk && sk.eventTitle) || (h && h.name) || "Hábito";
+        rows.push({
+          title,
+          detail: sk && sk.reason ? `Não feito · "${sk.reason}"` : "Marcado como não feito",
+          time: "não feito",
+          icon: "event_busy",
+          isSkip: true
+        });
+      });
+      Object.values(state.agendaSkipped || {})
+        .filter((sk) => sk && sk.date === selectedHeatmapDate && !sk.habitId)
+        .forEach((sk) => {
+          rows.push({
+            title: sk.eventTitle || "Compromisso",
+            detail: sk.reason ? `Não feito · "${sk.reason}"` : "Marcado como não feito",
+            time: "não feito",
+            icon: "event_busy",
+            isSkip: true
+          });
+        });
+
       if (logBadge) logBadge.textContent = `${rows.length} ${rows.length === 1 ? "item" : "itens"}`;
 
       logEl.innerHTML = rows.length
         ? rows
             .map(
               (r) => `
-          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md ${
+            r.isSkip
+              ? "bg-warning/10 border border-dashed border-warning/40"
+              : "bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+          }">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="material-symbols-outlined text-[16px] text-vibrant-rose dark:text-soft-neon-pink shrink-0">${escapeHtml(r.icon)}</span>
+              <span class="material-symbols-outlined text-[16px] ${
+                r.isSkip ? "text-warning" : "text-vibrant-rose dark:text-soft-neon-pink"
+              } shrink-0">${escapeHtml(r.icon)}</span>
               <span class="font-body text-body-md truncate"><strong>${escapeHtml(r.title)}</strong> · ${escapeHtml(r.detail)}</span>
             </div>
-            ${r.time ? `<span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(r.time)}</span>` : ""}
+            ${r.time ? `<span class="font-mono text-[11px] ${r.isSkip ? "text-warning" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"} shrink-0">${escapeHtml(r.time)}</span>` : ""}
           </div>`
             )
             .join("")
@@ -1508,6 +1586,416 @@
               ? "Nenhuma atividade registrada hoje ainda. Assim que você estudar um tema, ler, digitar, estudar idiomas, cuidar da pele ou praticar hobbies, ela aparecerá aqui automaticamente."
               : `Nenhuma atividade registrada em ${selPretty}.`
           }</p>`;
+    }
+  }
+
+  // ==================== SKIP / NÃO FEITO + JUSTIFICATIVA MODAL ====================
+  const SKIP_QUICK_REASONS = [
+    "Sem tempo hoje",
+    "Cansaço / Energia baixa",
+    "Imprevisto",
+    "Dia de descanso",
+    "Foco em outra prioridade",
+    "Acordei atrasada"
+  ];
+  let activeSkipContext = null;
+
+  function openSkipReasonModal(ctx) {
+    const modal = document.getElementById("skip-reason-modal");
+    const targetLbl = document.getElementById("skip-reason-target-label");
+    const chipsEl = document.getElementById("skip-reason-chips");
+    const inp = document.getElementById("skip-reason-input");
+    const removeBtn = document.getElementById("skip-reason-remove-btn");
+    if (!modal || !inp) return;
+
+    activeSkipContext = ctx;
+    const prettyDate = ctx.dayKey === todayKey() ? "hoje" : (ctx.dayKey || "").split("-").reverse().slice(0, 2).join("/");
+    if (targetLbl) {
+      targetLbl.textContent = `${ctx.eventTitle || (ctx.habit && ctx.habit.name) || "Atividade"} (${prettyDate}) — anote o motivo sem culpa.`;
+    }
+    inp.value = ctx.existingReason || "";
+    if (removeBtn) removeBtn.hidden = !ctx.isCurrentlySkipped;
+
+    if (chipsEl) {
+      chipsEl.innerHTML = SKIP_QUICK_REASONS.map(
+        (r) => `<button type="button" data-skip-chip="${escapeHtml(r)}" class="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose font-label text-[11px] cursor-pointer">${escapeHtml(r)}</button>`
+      ).join("");
+      chipsEl.querySelectorAll("[data-skip-chip]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          inp.value = btn.dataset.skipChip;
+          inp.focus();
+        });
+      });
+    }
+
+    modal.hidden = false;
+    setTimeout(() => inp.focus(), 40);
+  }
+
+  function saveSkipReasonFromModal(reasonText) {
+    if (!activeSkipContext) return;
+    const ctx = activeSkipContext;
+    const reason = String(reasonText || "").trim() || "Não realizado";
+    const dayKey = ctx.dayKey || todayKey();
+
+    if (!state.agendaSkipped || typeof state.agendaSkipped !== "object") state.agendaSkipped = {};
+    if (!state.habits) state.habits = createDefaultState().habits;
+    if (!state.habits.skips || typeof state.habits.skips !== "object") state.habits.skips = {};
+    if (!state.habits.completions || typeof state.habits.completions !== "object") state.habits.completions = {};
+
+    if (ctx.mode === "agenda" && ctx.doneKey) {
+      state.agendaSkipped[ctx.doneKey] = {
+        reason,
+        date: dayKey,
+        eventTitle: ctx.eventTitle || "Compromisso",
+        habitId: ctx.habit ? ctx.habit.id : null,
+        habitName: ctx.habit ? ctx.habit.name : null,
+        skincarePeriod: ctx.skincarePeriod || null,
+        createdAt: new Date().toISOString()
+      };
+      // Unmark manual done if it was marked done
+      if (state.agendaDone && state.agendaDone[ctx.doneKey]) {
+        state.agendaDone[ctx.doneKey] = false;
+      }
+      // If Skincare specific period, unmark that period
+      if (ctx.habit && ctx.habit.autoKey === "skincare" && ctx.skincarePeriod) {
+        if (state.skincare && state.skincare.logsByDate && state.skincare.logsByDate[dayKey]) {
+          state.skincare.logsByDate[dayKey][ctx.skincarePeriod] = false;
+        }
+      }
+    }
+
+    if (ctx.habit) {
+      state.habits.skips[dayKey] = state.habits.skips[dayKey] || {};
+      state.habits.skips[dayKey][ctx.habit.id] = {
+        reason,
+        eventTitle: ctx.eventTitle || ctx.habit.name,
+        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      };
+      // Remove completion on that day unless it's skincare where the OTHER period is done
+      const shouldUncheckHabit = !(
+        ctx.habit.autoKey === "skincare" &&
+        ctx.skincarePeriod &&
+        state.skincare &&
+        state.skincare.logsByDate &&
+        state.skincare.logsByDate[dayKey] &&
+        state.skincare.logsByDate[dayKey][ctx.skincarePeriod === "manha" ? "noite" : "manha"]
+      );
+      if (shouldUncheckHabit && Array.isArray(state.habits.completions[dayKey])) {
+        state.habits.completions[dayKey] = state.habits.completions[dayKey].filter((id) => id !== ctx.habit.id);
+      }
+    }
+
+    const modal = document.getElementById("skip-reason-modal");
+    if (modal) modal.hidden = true;
+    activeSkipContext = null;
+
+    scheduleSave();
+    renderHabits();
+    renderSkincare();
+    renderHeaderAndDashboard();
+    renderJournalWeeklyReview();
+    if (gcalEventsCache.length) renderGcalEventsList();
+    showToast(`Marcado como não feito com justificativa.`);
+  }
+
+  function removeSkipStatusFromModal() {
+    if (!activeSkipContext) return;
+    const ctx = activeSkipContext;
+    const dayKey = ctx.dayKey || todayKey();
+
+    if (ctx.doneKey && state.agendaSkipped && state.agendaSkipped[ctx.doneKey]) {
+      delete state.agendaSkipped[ctx.doneKey];
+    }
+    if (ctx.habit && state.habits && state.habits.skips && state.habits.skips[dayKey]) {
+      delete state.habits.skips[dayKey][ctx.habit.id];
+    }
+
+    const modal = document.getElementById("skip-reason-modal");
+    if (modal) modal.hidden = true;
+    activeSkipContext = null;
+
+    scheduleSave();
+    renderHabits();
+    renderHeaderAndDashboard();
+    renderJournalWeeklyReview();
+    if (gcalEventsCache.length) renderGcalEventsList();
+    showToast(`Status "Não feito" removido.`);
+  }
+
+  // ==================== WEEKLY HABITS OVERVIEW (VISÃO GERAL + DIÁRIO DOMINGO) ====================
+  let journalWeeklyExpanded = null; // null = auto (expanded on Sunday, collapsed Mon-Sat)
+
+  function computeWeeklyHabitsOverview() {
+    if (!state.habits || !Array.isArray(state.habits.items)) {
+      state.habits = createDefaultState().habits;
+    }
+    const items = state.habits.items;
+    const completions = state.habits.completions || {};
+    const skipsByDate = state.habits.skips || {};
+    const last7 = lastNDaysKeys(7);
+    const keySet = new Set(last7.map((d) => d.key));
+
+    let totalCheckins = 0;
+    const strong = [];   // >= 5/7 days
+    const building = []; // 2-4/7 days
+    const missed = [];   // 0-1/7 days
+    const skipsList = [];
+    const seenSkipSig = new Set();
+
+    items.forEach((h) => {
+      let doneDays = 0;
+      const habitSkips = [];
+      last7.forEach((d) => {
+        if ((completions[d.key] || []).includes(h.id)) {
+          doneDays++;
+        } else if (skipsByDate[d.key] && skipsByDate[d.key][h.id]) {
+          const sk = skipsByDate[d.key][h.id];
+          habitSkips.push({ date: d.key, shortDay: d.shortDay, dayNum: d.dayNum, reason: sk.reason || "" });
+          const sig = `${d.key}::${h.id}`;
+          if (!seenSkipSig.has(sig)) {
+            seenSkipSig.add(sig);
+            skipsList.push({
+              date: d.key,
+              label: `${d.shortDay} ${d.dayNum}`,
+              title: sk.eventTitle || h.name,
+              reason: sk.reason || "Não realizado"
+            });
+          }
+        }
+      });
+      totalCheckins += doneDays;
+      const entry = {
+        id: h.id,
+        name: h.name,
+        icon: h.icon || "check_circle",
+        doneDays,
+        pct: Math.round((doneDays / 7) * 100),
+        skips: habitSkips
+      };
+      if (doneDays >= 5) strong.push(entry);
+      else if (doneDays >= 2) building.push(entry);
+      else missed.push(entry);
+    });
+
+    // Include standalone calendar skipped events from the last 7 days
+    Object.values(state.agendaSkipped || {}).forEach((sk) => {
+      if (!sk || !keySet.has(sk.date)) return;
+      const sig = sk.habitId ? `${sk.date}::${sk.habitId}` : `${sk.date}::ev::${sk.eventTitle}`;
+      if (seenSkipSig.has(sig)) return;
+      seenSkipSig.add(sig);
+      const dObj = last7.find((d) => d.key === sk.date);
+      skipsList.push({
+        date: sk.date,
+        label: dObj ? `${dObj.shortDay} ${dObj.dayNum}` : sk.date.split("-").reverse().slice(0, 2).join("/"),
+        title: sk.eventTitle || "Compromisso",
+        reason: sk.reason || "Não realizado"
+      });
+    });
+
+    skipsList.sort((a, b) => b.date.localeCompare(a.date));
+    strong.sort((a, b) => b.doneDays - a.doneDays);
+    building.sort((a, b) => b.doneDays - a.doneDays);
+    missed.sort((a, b) => a.doneDays - b.doneDays);
+
+    const maxPossible = Math.max(1, items.length * 7);
+    const overallPct = Math.round((totalCheckins / maxPossible) * 100);
+
+    let diagnosis = "";
+    if (totalCheckins === 0 && skipsList.length === 0) {
+      diagnosis = "Semana começando — cada pequeno check-in vai preenchendo automaticamente sua visão de constância.";
+    } else if (strong.length > 0 && missed.length > 0) {
+      diagnosis = `Você manteve ${strong.length} hábito(s) firmes, está construindo ${building.length} e ${missed.length} falharam na semana — vale revisar os horários dos que escaparam.`;
+    } else if (strong.length > 0 && missed.length === 0) {
+      diagnosis = `Excelente consistência! ${strong.length} hábito(s) consolidados e nenhum hábito zerado esta semana.`;
+    } else if (building.length > 0) {
+      diagnosis = `Hábitos em construção: ${building.length} ganhando ritmo (${totalCheckins} check-ins na semana) e ${missed.length} precisando de um passo mais leve.`;
+    } else {
+      diagnosis = `Semana difícil (${totalCheckins} check-in(s)) — escolha apenas 1 ou 2 hábitos âncora para retomar sem pressão amanhã.`;
+    }
+
+    return {
+      itemsCount: items.length,
+      totalCheckins,
+      overallPct,
+      strong,
+      building,
+      missed,
+      skipsList,
+      diagnosis,
+      isSundayToday: new Date().getDay() === 0
+    };
+  }
+
+  function renderWeeklyHabitsOverviewInto(containerEl, data) {
+    if (!containerEl || !data) return;
+
+    const renderGroup = (title, icon, colorCls, badgeCls, list, emptyText) => `
+      <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-1.5 font-label text-label-sm ${colorCls}">
+            <span class="material-symbols-outlined text-[16px]">${icon}</span>
+            <span>${title}</span>
+          </span>
+          <span class="font-mono text-[11px] px-2 py-0.5 rounded-full ${badgeCls}">${list.length}</span>
+        </div>
+        ${
+          list.length
+            ? `<ul class="flex flex-col gap-1.5">
+                ${list
+                  .map(
+                    (h) => `<li class="flex items-center justify-between gap-2 text-[12px]">
+                      <span class="font-body text-light-on-surface dark:text-dark-on-surface truncate">${escapeHtml(h.name)}</span>
+                      <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${h.doneDays}/7d</span>
+                    </li>`
+                  )
+                  .join("")}
+              </ul>`
+            : `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${emptyText}</p>`
+        }
+      </div>`;
+
+    const skipsHtml = data.skipsList.length
+      ? `<div class="p-3 rounded-lg bg-warning/10 border border-dashed border-warning/40 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-warning">
+              <span class="material-symbols-outlined text-[16px]">event_busy</span>
+              <span>Não feitos &amp; justificativas registradas na semana (${data.skipsList.length})</span>
+            </span>
+          </div>
+          <div class="flex flex-col gap-1">
+            ${data.skipsList
+              .slice(0, 6)
+              .map(
+                (s) => `<p class="font-body text-[12px] text-light-on-surface dark:text-dark-on-surface">
+                  <span class="font-mono text-[11px] text-warning mr-1">[${escapeHtml(s.label)}]</span>
+                  <strong>${escapeHtml(s.title)}:</strong>
+                  <span class="italic text-light-on-surface-variant dark:text-dark-on-surface-variant">"${escapeHtml(s.reason)}"</span>
+                </p>`
+              )
+              .join("")}
+          </div>
+        </div>`
+      : "";
+
+    containerEl.innerHTML = `
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-sm">
+        ${renderGroup(
+          "Em alta (5–7 dias)",
+          "verified",
+          "text-success dark:text-emerald-400",
+          "bg-success/10 text-success dark:text-emerald-300",
+          data.strong,
+          "Nenhum hábito atingiu 5+ dias ainda."
+        )}
+        ${renderGroup(
+          "Em construção (2–4 dias)",
+          "trending_up",
+          "text-light-primary dark:text-soft-neon-pink",
+          "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container",
+          data.building,
+          "Hábitos com 2 a 4 dias na semana aparecerão aqui."
+        )}
+        ${renderGroup(
+          "Falharam na semana (0–1 dia)",
+          "warning",
+          "text-warning",
+          "bg-warning/15 text-warning",
+          data.missed,
+          "Nenhum hábito ficou para trás esta semana!"
+        )}
+      </div>
+      ${skipsHtml}
+    `;
+  }
+
+  function renderHomeWeeklyHabitsOverview() {
+    const bodyEl = document.getElementById("home-weekly-overview-body");
+    const badgeEl = document.getElementById("home-weekly-overview-badge");
+    const diagEl = document.getElementById("home-weekly-overview-diagnosis");
+    if (!bodyEl) return;
+
+    const data = computeWeeklyHabitsOverview();
+    if (badgeEl) badgeEl.textContent = `${data.overallPct}% · ${data.totalCheckins} check-ins (7d)`;
+    if (diagEl) diagEl.textContent = data.diagnosis;
+    renderWeeklyHabitsOverviewInto(bodyEl, data);
+  }
+
+  function buildWeeklyDiaryText(data) {
+    const lines = [];
+    lines.push("═══ FECHAMENTO SEMANAL DE HÁBITOS (ÚLTIMOS 7 DIAS) ═══");
+    lines.push(`Ritmo geral da semana: ${data.overallPct}% (${data.totalCheckins} check-ins realizados)`);
+    lines.push("");
+
+    lines.push("✅ Hábitos que concluí bem (5–7 dias):");
+    if (data.strong.length) {
+      data.strong.forEach((h) => lines.push(`  • ${h.name} (${h.doneDays}/7 dias)`));
+    } else {
+      lines.push("  • Ainda construindo constância (nenhum chegou a 5+ dias ainda).");
+    }
+    lines.push("");
+
+    lines.push("🌱 Hábitos em construção (2–4 dias):");
+    if (data.building.length) {
+      data.building.forEach((h) => lines.push(`  • ${h.name} (${h.doneDays}/7 dias)`));
+    } else {
+      lines.push("  • Nenhum nesta faixa esta semana.");
+    }
+    lines.push("");
+
+    lines.push("❌ Hábitos em que falhei na semana (0–1 dia):");
+    if (data.missed.length) {
+      data.missed.forEach((h) => lines.push(`  • ${h.name} (${h.doneDays}/7 dias)`));
+    } else {
+      lines.push("  • Nenhum! Todos tiveram pelo menos 2 dias.");
+    }
+
+    if (data.skipsList.length) {
+      lines.push("");
+      lines.push("📝 Justificativas que registrei nos dias não feitos:");
+      data.skipsList.forEach((s) => lines.push(`  • [${s.label}] ${s.title}: "${s.reason}"`));
+    }
+
+    lines.push("");
+    lines.push("💭 Reflexão para a próxima semana:");
+    lines.push("  1. O que facilitou os hábitos que eu consegui manter?");
+    lines.push("  2. Qual pequeno ajuste de horário ou expectativa vou fazer nos hábitos que falharam?");
+    lines.push("  → ");
+    return lines.join("\n");
+  }
+
+  function renderJournalWeeklyReview() {
+    const cardEl = document.getElementById("journal-weekly-review-card");
+    const badgeEl = document.getElementById("journal-weekly-sunday-badge");
+    const diagEl = document.getElementById("journal-weekly-diagnosis");
+    const bodyEl = document.getElementById("journal-weekly-review-body");
+    const toggleLbl = document.getElementById("journal-toggle-weekly-label");
+    if (!cardEl || !bodyEl) return;
+
+    const data = computeWeeklyHabitsOverview();
+    const selDateStr = document.getElementById("journal-date-input")?.value || todayKey();
+    let isSelSunday = data.isSundayToday;
+    try {
+      const [y, m, d] = selDateStr.split("-").map(Number);
+      isSelSunday = new Date(y, m - 1, d).getDay() === 0;
+    } catch {
+      // ignore
+    }
+
+    const isExpanded = journalWeeklyExpanded !== null ? journalWeeklyExpanded : isSelSunday;
+
+    if (badgeEl) {
+      badgeEl.textContent = isSelSunday
+        ? `🌙 Domingo · Fechamento da Semana (${data.overallPct}%)`
+        : `Prévia da semana (${data.overallPct}%) · destaque aos domingos`;
+    }
+    if (diagEl) diagEl.textContent = data.diagnosis;
+    cardEl.classList.toggle("border-vibrant-rose/60", isSelSunday);
+    bodyEl.hidden = !isExpanded;
+    if (toggleLbl) toggleLbl.textContent = isExpanded ? "Ocultar detalhes" : "Ver detalhes";
+
+    if (isExpanded) {
+      renderWeeklyHabitsOverviewInto(bodyEl, data);
     }
   }
 
@@ -2863,10 +3351,11 @@
     const sideCount = document.getElementById("sidebar-journal-count");
     if (sideCount) sideCount.textContent = String(allKeys.length);
 
-    // Daily prompt banner & bottom Quote of the Day
+    // Daily prompt banner & bottom Quote of the Day & Weekly Review
     const promptEl = document.getElementById("journal-daily-prompt");
     if (promptEl) promptEl.textContent = getDailyJournalPrompt(journalPromptOffset);
     renderJournalQuote();
+    renderJournalWeeklyReview();
 
     // Entries history list
     const query = (document.getElementById("journal-search")?.value || "").toLowerCase().trim();
@@ -3225,11 +3714,15 @@
     const manualVal = state.agendaDone && Object.prototype.hasOwnProperty.call(state.agendaDone, doneKey)
       ? state.agendaDone[doneKey]
       : undefined;
+    const directSkip = state.agendaSkipped && state.agendaSkipped[doneKey];
 
     if (!match || !match.habit) {
+      const done = manualVal === true;
       return {
-        done: manualVal === true,
-        source: manualVal === true ? "manual" : null,
+        done,
+        skipped: !done && !!directSkip,
+        skipReason: !done && directSkip ? directSkip.reason || "" : "",
+        source: done ? "manual" : null,
         habit: null,
         skincarePeriod: null,
         label: null,
@@ -3240,6 +3733,7 @@
     const habit = match.habit;
     const completions = (state.habits && state.habits.completions && state.habits.completions[dayKey]) || [];
     const habitChecked = completions.includes(habit.id);
+    const habitSkip = state.habits && state.habits.skips && state.habits.skips[dayKey] && state.habits.skips[dayKey][habit.id];
 
     let autoDone = habitChecked;
     let label = habit.name;
@@ -3271,8 +3765,12 @@
     }
 
     const finalDone = manualVal === false ? false : (autoDone || manualVal === true);
+    const activeSkip = !finalDone ? (directSkip || (!match.skincarePeriod ? habitSkip : null)) : null;
+
     return {
       done: finalDone,
+      skipped: !!activeSkip,
+      skipReason: activeSkip ? activeSkip.reason || "" : "",
       source: finalDone ? (autoDone ? "habit" : "manual") : null,
       habit,
       skincarePeriod: match.skincarePeriod,
@@ -3288,6 +3786,16 @@
 
     const info = getAgendaEventDoneState(ev, dayKey);
     const nextDone = !info.done;
+
+    // Marking as Done automatically clears any "Não feito" skip for this event/habit
+    if (nextDone) {
+      if (state.agendaSkipped && state.agendaSkipped[info.doneKey]) {
+        delete state.agendaSkipped[info.doneKey];
+      }
+      if (info.habit && state.habits && state.habits.skips && state.habits.skips[dayKey] && state.habits.skips[dayKey][info.habit.id]) {
+        delete state.habits.skips[dayKey][info.habit.id];
+      }
+    }
 
     if (info.habit) {
       if (info.habit.autoKey === "skincare" && info.skincarePeriod) {
@@ -3425,11 +3933,13 @@
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([dayKey, evs]) => {
         let dayDoneCount = 0;
+        let daySkippedCount = 0;
         const cards = evs
           .map((ev) => {
             const timeLabel = formatTimeRange(ev);
             const status = getAgendaEventDoneState(ev, dayKey);
             if (status.done) dayDoneCount++;
+            if (status.skipped) daySkippedCount++;
 
             const checkTitle = status.habit
               ? status.done
@@ -3450,14 +3960,29 @@
                 </span>`
               : "";
 
-            const donePillHtml = status.done
+            const statusPillHtml = status.done
               ? `<span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0">
                   <span class="material-symbols-outlined text-[12px]">check</span>
                   Done
                 </span>`
+              : status.skipped
+                ? `<span class="inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-warning/15 text-warning shrink-0">
+                    <span class="material-symbols-outlined text-[12px]">close</span>
+                    Não feito
+                  </span>`
+                : "";
+
+            const skipReasonHtml = status.skipped && status.skipReason
+              ? `<p class="font-body text-[12px] text-warning italic">Justificativa: "${escapeHtml(status.skipReason)}"</p>`
               : "";
 
-            return `<div class="gcal-event-card ${status.done ? "gcal-event-done" : ""} p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3">
+            const cardStateClass = status.done
+              ? "gcal-event-done"
+              : status.skipped
+                ? "gcal-event-skipped"
+                : "";
+
+            return `<div class="gcal-event-card ${cardStateClass} p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3">
               <div class="flex items-start gap-2.5 min-w-0 flex-1">
                 <button type="button" data-toggle-gcal-done="${escapeHtml(ev.id)}" data-gcal-day="${escapeHtml(dayKey)}" title="${escapeHtml(checkTitle)}" aria-pressed="${status.done ? "true" : "false"}" class="mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                   status.done
@@ -3470,14 +3995,22 @@
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="gcal-event-time font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">${escapeHtml(timeLabel)}</span>
                     <span class="gcal-event-title font-title text-title-md leading-snug">${escapeHtml(ev.summary || "(Sem título)")}</span>
-                    ${donePillHtml}
+                    ${statusPillHtml}
                   </div>
                   ${habitTagHtml ? `<div class="flex flex-wrap items-center gap-2">${habitTagHtml}</div>` : ""}
+                  ${skipReasonHtml}
                   ${ev.location ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">📍 ${escapeHtml(ev.location)}</p>` : ""}
                   ${ev.description ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2">${escapeHtml(ev.description)}</p>` : ""}
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-skip-gcal="${escapeHtml(ev.id)}" data-gcal-day="${escapeHtml(dayKey)}" title="${
+                  status.skipped ? "Editar justificativa / remover 'Não feito'" : "Marcar como não feito + justificativa"
+                }" class="p-1 rounded-md transition-colors cursor-pointer ${
+                  status.skipped ? "text-warning bg-warning/15" : "text-light-on-surface-variant hover:text-warning"
+                }">
+                  <span class="material-symbols-outlined text-[16px]">event_busy</span>
+                </button>
                 ${
                   ev.htmlLink
                     ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener" title="Abrir no Google Agenda" class="p-1 rounded-md text-light-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink">
@@ -3492,9 +4025,12 @@
             </div>`;
           })
           .join("");
+        const progressParts = [];
+        if (dayDoneCount > 0) progressParts.push(`${dayDoneCount}/${evs.length} done`);
+        if (daySkippedCount > 0) progressParts.push(`${daySkippedCount} não feito`);
         const progressBadge =
-          dayDoneCount > 0
-            ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${dayDoneCount}/${evs.length} done</span>`
+          progressParts.length
+            ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${progressParts.join(" · ")}</span>`
             : "";
         return `<div class="flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
@@ -3509,6 +4045,26 @@
     box.querySelectorAll("[data-toggle-gcal-done]").forEach((btn) => {
       btn.addEventListener("click", () => {
         toggleAgendaEventDone(btn.dataset.toggleGcalDone, btn.dataset.gcalDay);
+      });
+    });
+
+    box.querySelectorAll("[data-skip-gcal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = gcalEventsCache.find((x) => x.id === btn.dataset.skipGcal);
+        if (!ev) return;
+        const dKey = btn.dataset.gcalDay || todayKey();
+        const st = getAgendaEventDoneState(ev, dKey);
+        openSkipReasonModal({
+          mode: "agenda",
+          eventId: ev.id,
+          eventTitle: ev.summary || "Compromisso",
+          dayKey: dKey,
+          habit: st.habit,
+          skincarePeriod: st.skincarePeriod,
+          doneKey: st.doneKey,
+          existingReason: st.skipReason || "",
+          isCurrentlySkipped: st.skipped
+        });
       });
     });
 
@@ -3595,7 +4151,8 @@
       ${visible
         .map((ev) => {
           const st = getAgendaEventDoneState(ev, today);
-          return `<div class="gcal-event-card ${st.done ? "gcal-event-done" : ""} px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
+          const cls = st.done ? "gcal-event-done" : st.skipped ? "gcal-event-skipped" : "";
+          return `<div class="gcal-event-card ${cls} px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <button type="button" data-home-gcal-done="${escapeHtml(ev.id)}" title="${st.done ? "Desmarcar Done" : "Marcar como Done"}" class="w-5 h-5 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                 st.done
@@ -3610,7 +4167,9 @@
             ${
               st.done
                 ? `<span class="font-mono text-[9px] uppercase font-semibold px-1.5 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shrink-0">Done</span>`
-                : ""
+                : st.skipped
+                  ? `<span class="font-mono text-[9px] uppercase font-semibold px-1.5 py-0.5 rounded-full bg-warning/15 text-warning shrink-0">Não feito</span>`
+                  : ""
             }
           </div>`;
         })
@@ -7785,6 +8344,55 @@
         ta.focus();
         saveJournalEntry(false);
       });
+    }
+    const jInsertWeekly = document.getElementById("journal-insert-weekly-btn");
+    if (jInsertWeekly) {
+      jInsertWeekly.addEventListener("click", () => {
+        const ta = document.getElementById("journal-body-textarea");
+        if (!ta) return;
+        const data = computeWeeklyHabitsOverview();
+        const summaryText = buildWeeklyDiaryText(data);
+        const prefix = ta.value.trim() ? ta.value.trim() + "\n\n" : "";
+        ta.value = prefix + summaryText;
+        const titleInp = document.getElementById("journal-title-input");
+        if (titleInp && !titleInp.value.trim()) {
+          titleInp.value = "Fechamento da Semana · Hábitos";
+        }
+        ta.focus();
+        ta.setSelectionRange(ta.value.length, ta.value.length);
+        saveJournalEntry(true);
+        showToast("Overview semanal inserido no seu diário!");
+      });
+    }
+    const jToggleWeekly = document.getElementById("journal-toggle-weekly-btn");
+    if (jToggleWeekly) {
+      jToggleWeekly.addEventListener("click", () => {
+        const bodyEl = document.getElementById("journal-weekly-review-body");
+        journalWeeklyExpanded = bodyEl ? bodyEl.hidden : true;
+        renderJournalWeeklyReview();
+      });
+    }
+
+    // Skip / "Não feito" Justification Modal events
+    const skipModalEl = document.getElementById("skip-reason-modal");
+    const closeSkipModalBtn = document.getElementById("close-skip-reason-modal-btn");
+    if (closeSkipModalBtn && skipModalEl) {
+      closeSkipModalBtn.addEventListener("click", () => {
+        skipModalEl.hidden = true;
+        activeSkipContext = null;
+      });
+    }
+    const skipFormEl = document.getElementById("skip-reason-form");
+    if (skipFormEl) {
+      skipFormEl.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = document.getElementById("skip-reason-input")?.value || "";
+        saveSkipReasonFromModal(val);
+      });
+    }
+    const skipRemoveBtn = document.getElementById("skip-reason-remove-btn");
+    if (skipRemoveBtn) {
+      skipRemoveBtn.addEventListener("click", removeSkipStatusFromModal);
     }
     const jToday = document.getElementById("journal-today-btn");
     if (jToday) {
