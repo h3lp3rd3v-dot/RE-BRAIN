@@ -211,12 +211,38 @@
       typing: {
         bestWpm: 0,
         lastAccuracy: 100,
-        sessions: []
+        sessions: [],
+        customLessons: []
       },
       reading: {
-        weeklyGoalMinutes: 150,
+        weeklyGoalMinutes: 140,
         weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
         books: []
+      },
+      profile: {
+        birthDate: "",
+        heightCm: "",
+        weightKg: "",
+        email: "",
+        avatarUrl: "",
+        avatarStoragePath: "",
+        avatarBucket: "rebrain-media"
+      },
+      dailyGoals: {
+        estudos: 30,
+        idiomas: 20,
+        leitura: 20,
+        jogos: 15,
+        exercicios: 30
+      },
+      yearlyGoals: {
+        currentYear: new Date().getFullYear(),
+        current: [
+          { id: "yg_1", title: "Ler 12 livros no ano", metric: "livros_lidos", target: 12, currentValue: 0, done: false },
+          { id: "yg_2", title: "Praticar 100 sessões de exercício", metric: "exercicios_dias", target: 100, currentValue: 0, done: false },
+          { id: "yg_3", title: "Acumular 50 horas estudando idiomas", metric: "idiomas_horas", target: 50, currentValue: 0, done: false }
+        ],
+        nextYear: []
       },
       habits: {
         items: [
@@ -230,7 +256,8 @@
           { id: "h_jogos", name: "Jogo cognitivo do dia", icon: "extension", autoKey: "jogos", nav: "jogos", custom: false },
           { id: "h_biblia", name: "Leitura da Bíblia / Devocional", icon: "volunteer_activism", autoKey: "biblia", nav: "biblia", custom: false },
           { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
-          { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false },
+          { id: "h_skincare", name: "Skincare · Manhã", icon: "wb_sunny", autoKey: "skincare_am", nav: "skincare", custom: false },
+          { id: "h_skincare_pm", name: "Skincare · Noite", icon: "bedtime", autoKey: "skincare_pm", nav: "skincare", custom: false },
           { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false }
         ],
         completions: {},
@@ -384,12 +411,59 @@
 
   function ensureStateIntegrity() {
     if (!state.reading) state.reading = createDefaultState().reading;
+    if (!state.typing) state.typing = createDefaultState().typing;
+    if (!Array.isArray(state.typing.sessions)) state.typing.sessions = [];
+    if (!Array.isArray(state.typing.customLessons)) state.typing.customLessons = [];
+    if (!state.profile || typeof state.profile !== "object") {
+      state.profile = createDefaultState().profile;
+    }
+    if (!state.dailyGoals || typeof state.dailyGoals !== "object") {
+      const estDay = Math.max(0, Math.round((Number(state.weeklyStudyGoalMinutes) || 210) / 7));
+      const readDay = Math.max(0, Math.round(((state.reading && Number(state.reading.weeklyGoalMinutes)) || 140) / 7));
+      const langProf = state.languages && Array.isArray(state.languages.profiles) && state.languages.profiles[0];
+      const langDay = Math.max(0, Math.round(((langProf && Number(langProf.weeklyGoalMinutes)) || 140) / 7));
+      state.dailyGoals = {
+        estudos: estDay || 30,
+        idiomas: langDay || 20,
+        leitura: readDay || 20,
+        jogos: 15,
+        exercicios: 30
+      };
+    }
+    if (!state.yearlyGoals || typeof state.yearlyGoals !== "object") {
+      state.yearlyGoals = createDefaultState().yearlyGoals;
+    }
+    if (!Array.isArray(state.yearlyGoals.current)) {
+      state.yearlyGoals.current = createDefaultState().yearlyGoals.current;
+    }
+    while (state.yearlyGoals.current.length < 3) {
+      const idx = state.yearlyGoals.current.length + 1;
+      state.yearlyGoals.current.push({ id: `yg_${idx}`, title: "", metric: "manual", target: 10, currentValue: 0, done: false });
+    }
+    if (!Array.isArray(state.yearlyGoals.nextYear)) state.yearlyGoals.nextYear = [];
+
     if (!state.habits || !Array.isArray(state.habits.items)) state.habits = createDefaultState().habits;
+
+    // Migrate legacy single "skincare" habit into "Skincare · Manhã" + "Skincare · Noite"
+    const legacySkin = state.habits.items.find((x) => x.autoKey === "skincare");
+    if (legacySkin) {
+      legacySkin.autoKey = "skincare_am";
+      legacySkin.name = "Skincare · Manhã";
+      legacySkin.icon = "wb_sunny";
+    }
+    if (!state.habits.items.some((x) => x.autoKey === "skincare_pm")) {
+      const pmHabit = { id: "h_skincare_pm", name: "Skincare · Noite", icon: "bedtime", autoKey: "skincare_pm", nav: "skincare", custom: false };
+      const amIdx = state.habits.items.findIndex((x) => x.autoKey === "skincare_am");
+      if (amIdx >= 0) state.habits.items.splice(amIdx + 1, 0, pmHabit);
+      else state.habits.items.push(pmHabit);
+    }
+
     const requiredAutoHabits = [
       { id: "h_diario", name: "Diário & reflexão do dia", icon: "edit_calendar", autoKey: "diario", nav: "diario", custom: false },
       { id: "h_biblia", name: "Leitura da Bíblia / Devocional", icon: "volunteer_activism", autoKey: "biblia", nav: "biblia", custom: false },
       { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
-      { id: "h_skincare", name: "Rotina de Skincare", icon: "spa", autoKey: "skincare", nav: "skincare", custom: false },
+      { id: "h_skincare", name: "Skincare · Manhã", icon: "wb_sunny", autoKey: "skincare_am", nav: "skincare", custom: false },
+      { id: "h_skincare_pm", name: "Skincare · Noite", icon: "bedtime", autoKey: "skincare_pm", nav: "skincare", custom: false },
       { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false }
     ];
     requiredAutoHabits.forEach((h) => {
@@ -397,6 +471,23 @@
         state.habits.items.push(h);
       }
     });
+
+    // Backfill Skincare Manhã/Noite logs into habit completions if already logged
+    if (state.skincare && state.skincare.logsByDate) {
+      const amH = state.habits.items.find((x) => x.autoKey === "skincare_am");
+      const pmH = state.habits.items.find((x) => x.autoKey === "skincare_pm");
+      state.habits.completions = state.habits.completions || {};
+      Object.entries(state.skincare.logsByDate).forEach(([dk, log]) => {
+        if (!log) return;
+        state.habits.completions[dk] = state.habits.completions[dk] || [];
+        if (log.manha && amH && !state.habits.completions[dk].includes(amH.id)) {
+          state.habits.completions[dk].push(amH.id);
+        }
+        if (log.noite && pmH && !state.habits.completions[dk].includes(pmH.id)) {
+          state.habits.completions[dk].push(pmH.id);
+        }
+      });
+    }
     if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
     if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
     if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
@@ -554,6 +645,19 @@
         }
       }
     }
+    if (state.profile && state.profile.avatarStoragePath) {
+      try {
+        const { data } = await supabaseClient.storage
+          .from(state.profile.avatarBucket || "rebrain-media")
+          .createSignedUrl(state.profile.avatarStoragePath, 60 * 60 * 12);
+        if (data && data.signedUrl) {
+          state.profile.avatarUrl = data.signedUrl;
+          changed = true;
+        }
+      } catch {
+        // ignore
+      }
+    }
     if (changed && activeView === "cadernos") {
       renderNotebookEditor();
     }
@@ -562,6 +666,9 @@
     }
     if (changed && activeView === "hobbies") {
       renderHobbyEditor();
+    }
+    if (changed) {
+      renderProfileAvatarUI();
     }
   }
 
@@ -1031,6 +1138,13 @@
     if (view === "agenda") {
       renderAgendaView();
     }
+    if (view === "configuracoes") {
+      renderProfileGoalsForm();
+    }
+    if (view === "digitacao") {
+      refreshTypingLessonSelect();
+      renderTypingHistory();
+    }
 
     // Close mobile sidebar
     setMobileSidebar(false);
@@ -1281,6 +1395,7 @@
     state.habits.completions[dateKey] = state.habits.completions[dateKey] || [];
     const arr = state.habits.completions[dateKey];
     const idx = arr.indexOf(habitId);
+    const nowDone = idx < 0;
     if (idx >= 0) {
       arr.splice(idx, 1);
     } else {
@@ -1289,6 +1404,16 @@
         delete state.habits.skips[dateKey][habitId];
       }
       if (dateKey === todayKey()) addXP(15, 0);
+    }
+    // Sync Skincare Manhã / Noite bidirectionally with the Skincare tab
+    const habitObj = (state.habits.items || []).find((h) => h.id === habitId);
+    if (habitObj && (habitObj.autoKey === "skincare_am" || habitObj.autoKey === "skincare_pm")) {
+      if (!state.skincare) state.skincare = { products: [], logsByDate: {} };
+      if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+      const cur = state.skincare.logsByDate[dateKey] || { manha: false, noite: false };
+      cur[habitObj.autoKey === "skincare_am" ? "manha" : "noite"] = nowDone;
+      state.skincare.logsByDate[dateKey] = cur;
+      renderSkincare();
     }
     scheduleSave();
     renderHabits();
@@ -1667,9 +1792,10 @@
         state.agendaDone[ctx.doneKey] = false;
       }
       // If Skincare specific period, unmark that period
-      if (ctx.habit && ctx.habit.autoKey === "skincare" && ctx.skincarePeriod) {
+      if (ctx.habit && (ctx.habit.autoKey === "skincare" || ctx.habit.autoKey === "skincare_am" || ctx.habit.autoKey === "skincare_pm")) {
+        const period = ctx.skincarePeriod || (ctx.habit.autoKey === "skincare_pm" ? "noite" : "manha");
         if (state.skincare && state.skincare.logsByDate && state.skincare.logsByDate[dayKey]) {
-          state.skincare.logsByDate[dayKey][ctx.skincarePeriod] = false;
+          state.skincare.logsByDate[dayKey][period] = false;
         }
       }
     }
@@ -1681,16 +1807,12 @@
         eventTitle: ctx.eventTitle || ctx.habit.name,
         time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
       };
-      // Remove completion on that day unless it's skincare where the OTHER period is done
-      const shouldUncheckHabit = !(
-        ctx.habit.autoKey === "skincare" &&
-        ctx.skincarePeriod &&
-        state.skincare &&
-        state.skincare.logsByDate &&
-        state.skincare.logsByDate[dayKey] &&
-        state.skincare.logsByDate[dayKey][ctx.skincarePeriod === "manha" ? "noite" : "manha"]
-      );
-      if (shouldUncheckHabit && Array.isArray(state.habits.completions[dayKey])) {
+      if (ctx.habit.autoKey === "skincare_am" || ctx.habit.autoKey === "skincare_pm") {
+        if (state.skincare && state.skincare.logsByDate && state.skincare.logsByDate[dayKey]) {
+          state.skincare.logsByDate[dayKey][ctx.habit.autoKey === "skincare_pm" ? "noite" : "manha"] = false;
+        }
+      }
+      if (Array.isArray(state.habits.completions[dayKey])) {
         state.habits.completions[dayKey] = state.habits.completions[dayKey].filter((id) => id !== ctx.habit.id);
       }
     }
@@ -3871,17 +3993,23 @@
 
     for (const rule of rules) {
       if (rule.keywords.some((kw) => agendaTextMatchesKeyword(normText, kw))) {
+        if (rule.autoKey === "skincare") {
+          let skincarePeriod = "manha";
+          if (/(?:^|\s)(noite|noturn\w*|night|dormir|pm)(?:$|\s)/.test(normText)) {
+            skincarePeriod = "noite";
+          } else if (/(?:^|\s)(manha|matinal|morning|acordar|am)(?:$|\s)/.test(normText)) {
+            skincarePeriod = "manha";
+          } else if (ev && ev.start && ev.start.dateTime) {
+            const hr = new Date(ev.start.dateTime).getHours();
+            if (hr >= 16) skincarePeriod = "noite";
+          }
+          const targetKey = skincarePeriod === "noite" ? "skincare_pm" : "skincare_am";
+          const habit = byAutoKey(targetKey) || byAutoKey("skincare_am") || byAutoKey("skincare");
+          if (habit) return { habit, skincarePeriod };
+        }
         const habit = byAutoKey(rule.autoKey);
         if (habit) {
-          let skincarePeriod = null;
-          if (rule.autoKey === "skincare") {
-            if (/(?:^|\s)(manha|matinal|morning|acordar)(?:$|\s)/.test(normText)) {
-              skincarePeriod = "manha";
-            } else if (/(?:^|\s)(noite|noturn\w*|night|dormir)(?:$|\s)/.test(normText)) {
-              skincarePeriod = "noite";
-            }
-          }
-          return { habit, skincarePeriod };
+          return { habit, skincarePeriod: null };
         }
       }
     }
@@ -3932,18 +4060,11 @@
     let autoDone = habitChecked;
     let label = habit.name;
 
-    if (habit.autoKey === "skincare") {
+    if (habit.autoKey === "skincare" || habit.autoKey === "skincare_am" || habit.autoKey === "skincare_pm") {
       const skinLog = state.skincare && state.skincare.logsByDate && state.skincare.logsByDate[dayKey];
-      if (match.skincarePeriod) {
-        label = match.skincarePeriod === "manha" ? "Skincare · Manhã" : "Skincare · Noite";
-        if (skinLog && (skinLog.manha || skinLog.noite)) {
-          autoDone = !!skinLog[match.skincarePeriod];
-        } else {
-          autoDone = habitChecked;
-        }
-      } else if (skinLog && (skinLog.manha || skinLog.noite)) {
-        autoDone = true;
-      }
+      const period = match.skincarePeriod || (habit.autoKey === "skincare_pm" ? "noite" : "manha");
+      label = period === "noite" ? "Skincare · Noite" : "Skincare · Manhã";
+      autoDone = !!(habitChecked || (skinLog && skinLog[period]));
     } else if (habit.autoKey === "biblia") {
       if (state.bible && Array.isArray(state.bible.entries) && state.bible.entries.some((e) => e.date === dayKey)) {
         autoDone = true;
@@ -3992,23 +4113,23 @@
     }
 
     if (info.habit) {
-      if (info.habit.autoKey === "skincare" && info.skincarePeriod) {
+      if (info.habit.autoKey === "skincare" || info.habit.autoKey === "skincare_am" || info.habit.autoKey === "skincare_pm") {
+        const period = info.skincarePeriod || (info.habit.autoKey === "skincare_pm" ? "noite" : "manha");
         if (!state.skincare) state.skincare = { products: [], logsByDate: {} };
         if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
         const cur = state.skincare.logsByDate[dayKey] || { manha: false, noite: false };
-        cur[info.skincarePeriod] = nextDone;
+        cur[period] = nextDone;
         state.skincare.logsByDate[dayKey] = cur;
 
         if (!state.habits) state.habits = createDefaultState().habits;
         state.habits.completions = state.habits.completions || {};
         state.habits.completions[dayKey] = state.habits.completions[dayKey] || [];
         const arr = state.habits.completions[dayKey];
-        const hasAnySkin = !!(cur.manha || cur.noite);
         const idx = arr.indexOf(info.habit.id);
-        if (hasAnySkin && idx < 0) {
+        if (nextDone && idx < 0) {
           arr.push(info.habit.id);
           if (dayKey === todayKey()) addXP(15, 0);
-        } else if (!hasAnySkin && idx >= 0) {
+        } else if (!nextDone && idx >= 0) {
           arr.splice(idx, 1);
         }
         delete state.agendaDone[info.doneKey];
@@ -6210,15 +6331,394 @@
     }
   }
 
+  const YEARLY_GOAL_METRICS = [
+    { id: "livros_lidos", label: "Auto · Livros concluídos", unit: "livro(s)" },
+    { id: "exercicios_dias", label: "Auto · Treinos registrados", unit: "treino(s)" },
+    { id: "idiomas_horas", label: "Auto · Horas de idiomas", unit: "h" },
+    { id: "jogos_partidas", label: "Auto · Partidas de jogos", unit: "partida(s)" },
+    { id: "cadernos_dominados", label: "Auto · Cadernos dominados", unit: "caderno(s)" },
+    { id: "diario_entradas", label: "Auto · Entradas no Diário", unit: "dia(s)" },
+    { id: "biblia_registros", label: "Auto · Leituras da Bíblia", unit: "leitura(s)" },
+    { id: "habitos_dias", label: "Auto · Dias com hábitos", unit: "dia(s)" },
+    { id: "manual", label: "Manual · Acompanhar livremente", unit: "" }
+  ];
+
+  function renderProfileAvatarUI() {
+    const url = (state.profile && state.profile.avatarUrl) || "";
+    const img = document.getElementById("profile-avatar-img");
+    const ph = document.getElementById("profile-avatar-placeholder");
+    const rmBtn = document.getElementById("profile-avatar-remove-btn");
+    const sideAv = document.getElementById("sidebar-user-avatar");
+    if (img) {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.hidden = true;
+      }
+    }
+    if (ph) ph.hidden = !!url;
+    if (rmBtn) rmBtn.hidden = !url;
+    if (sideAv) {
+      if (url) {
+        sideAv.src = url;
+        sideAv.hidden = false;
+      } else {
+        sideAv.hidden = true;
+      }
+    }
+  }
+
+  function updateProfileVitalsBadges() {
+    const birthVal = document.getElementById("cfg-birth-date")?.value || (state.profile && state.profile.birthDate) || "";
+    const ageBadge = document.getElementById("cfg-age-badge");
+    if (ageBadge) {
+      if (birthVal && /^\d{4}-\d{2}-\d{2}$/.test(birthVal)) {
+        const [y, m, d] = birthVal.split("-").map(Number);
+        const now = new Date();
+        let age = now.getFullYear() - y;
+        const hadBday = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() >= d);
+        if (!hadBday) age--;
+        const isTodayBday = now.getMonth() + 1 === m && now.getDate() === d;
+        ageBadge.textContent = age >= 0 && age < 130 ? (isTodayBday ? `🎉 ${age} anos hoje!` : `${age} anos`) : "";
+      } else {
+        ageBadge.textContent = "";
+      }
+    }
+    const hVal = Number(document.getElementById("cfg-height-cm")?.value || (state.profile && state.profile.heightCm) || 0);
+    const wVal = Number(document.getElementById("cfg-weight-kg")?.value || (state.profile && state.profile.weightKg) || 0);
+    const bmiBadge = document.getElementById("cfg-bmi-badge");
+    if (bmiBadge) {
+      if (hVal >= 80 && wVal >= 20) {
+        const hm = hVal / 100;
+        const bmi = (wVal / (hm * hm)).toFixed(1);
+        bmiBadge.textContent = `IMC ${bmi}`;
+      } else {
+        bmiBadge.textContent = "";
+      }
+    }
+  }
+
+  function updateAutoGoalsPreview() {
+    const keys = ["estudos", "idiomas", "leitura", "jogos", "exercicios"];
+    let dailySum = 0;
+    keys.forEach((k) => {
+      const inp = document.getElementById(`cfg-goal-daily-${k}`);
+      const wkEl = document.getElementById(`cfg-goal-weekly-${k}`);
+      const val = Math.max(0, Number(inp ? inp.value : (state.dailyGoals && state.dailyGoals[k]) || 0) || 0);
+      dailySum += val;
+      if (wkEl) wkEl.textContent = `Semanal: ${val * 7} min`;
+    });
+    const dBadge = document.getElementById("cfg-auto-daily-total");
+    const wBadge = document.getElementById("cfg-auto-weekly-total");
+    if (dBadge) dBadge.textContent = `Diária: ${dailySum} min/dia`;
+    if (wBadge) wBadge.textContent = `Semanal: ${dailySum * 7} min/sem`;
+  }
+
+  function renderEmotionBoard() {
+    const barsEl = document.getElementById("profile-emotion-bars");
+    const tlEl = document.getElementById("profile-emotion-timeline");
+    const topEl = document.getElementById("profile-emotion-top-badge");
+    if (!barsEl || !tlEl) return;
+
+    const entries = (state.journal && state.journal.entries) || {};
+    const allList = Object.values(entries).filter((e) => e && e.mood);
+    const counts = {};
+    JOURNAL_MOODS.forEach((m) => (counts[m.id] = 0));
+    allList.forEach((e) => {
+      if (counts[e.mood] !== undefined) counts[e.mood]++;
+    });
+    const total = allList.length;
+
+    if (topEl) {
+      if (!total) {
+        topEl.textContent = "Sem emoções registradas ainda";
+      } else {
+        const topMood = [...JOURNAL_MOODS].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0))[0];
+        const pct = Math.round(((counts[topMood.id] || 0) / total) * 100);
+        topEl.textContent = `Predominante: ${topMood.emoji} ${topMood.label} (${pct}%)`;
+      }
+    }
+
+    barsEl.innerHTML = JOURNAL_MOODS.map((m) => {
+      const c = counts[m.id] || 0;
+      const pct = total ? Math.round((c / total) * 100) : 0;
+      return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-label text-label-sm">${m.emoji} ${escapeHtml(m.label)}</span>
+          <span class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink font-semibold">${pct}%</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-light-primary-container/60 dark:bg-dark-surface overflow-hidden">
+          <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${pct}%"></div>
+        </div>
+        <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c} registro(s)</span>
+      </div>`;
+    }).join("");
+
+    const last14 = lastNDaysKeys(14);
+    tlEl.innerHTML = last14
+      .map((dk) => {
+        const e = entries[dk];
+        const m = e && e.mood ? JOURNAL_MOODS.find((x) => x.id === e.mood) : null;
+        const dayNum = dk.slice(8, 10);
+        const label = dk.split("-").reverse().slice(0, 2).join("/");
+        return `<button type="button" data-emo-day="${dk}" title="${label}${m ? ` · ${m.label}` : " · Sem registro"}" class="p-1.5 rounded-md border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+          m
+            ? "bg-light-primary-container/50 dark:bg-dark-primary-container/50 border-vibrant-rose/40"
+            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant opacity-60 hover:opacity-100"
+        }">
+          <span class="text-base leading-none">${m ? m.emoji : "·"}</span>
+          <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${dayNum}</span>
+        </button>`;
+      })
+      .join("");
+
+    tlEl.querySelectorAll("[data-emo-day]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeJournalDate = btn.dataset.emoDay;
+        navigateTo("diario");
+      });
+    });
+  }
+
+  function getYearlyGoalAutoValue(metric) {
+    if (metric === "livros_lidos") {
+      return ((state.reading && state.reading.books) || []).filter((b) => b.status === "concluido").length;
+    }
+    if (metric === "exercicios_dias") {
+      return ((state.workouts && state.workouts.entries) || []).length;
+    }
+    if (metric === "idiomas_horas") {
+      const profs = (state.languages && state.languages.profiles) || [];
+      let totalMins = 0;
+      profs.forEach((p) => {
+        const histMins = (p.sessionsHistory || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0);
+        const platMins = (p.platforms || []).reduce((s, x) => s + (Number(x.minutes) || 0), 0);
+        totalMins += Math.max(histMins, platMins);
+      });
+      return Math.round((totalMins / 60) * 10) / 10;
+    }
+    if (metric === "jogos_partidas") {
+      return ((state.gameStats && state.gameStats.history) || []).length;
+    }
+    if (metric === "cadernos_dominados") {
+      return (state.notebooks || []).filter((n) => n.status === "dominado").length;
+    }
+    if (metric === "diario_entradas") {
+      return Object.keys((state.journal && state.journal.entries) || {}).length;
+    }
+    if (metric === "biblia_registros") {
+      return ((state.bible && state.bible.entries) || []).length;
+    }
+    if (metric === "habitos_dias") {
+      const comps = (state.habits && state.habits.completions) || {};
+      return Object.values(comps).filter((arr) => Array.isArray(arr) && arr.length > 0).length;
+    }
+    return 0;
+  }
+
+  function renderYearlyGoals() {
+    if (!state.yearlyGoals) state.yearlyGoals = createDefaultState().yearlyGoals;
+    const yr = new Date().getFullYear();
+    const nextYr = yr + 1;
+
+    const head = document.getElementById("profile-year-goals-heading");
+    const sumEl = document.getElementById("profile-year-goals-summary");
+    const grid = document.getElementById("profile-year-goals-grid");
+    const nextHead = document.getElementById("profile-next-year-heading");
+    const nextCnt = document.getElementById("profile-next-year-count");
+    const nextList = document.getElementById("profile-next-year-list");
+
+    if (head) head.textContent = `3 Metas de Conclusão de ${yr}`;
+    if (nextHead) nextHead.textContent = `Metas para ${nextYr}`;
+
+    const goals = (state.yearlyGoals.current || []).slice(0, 3);
+    let doneCount = 0;
+
+    if (grid) {
+      grid.innerHTML = goals
+        .map((g, idx) => {
+          const isAuto = g.metric && g.metric !== "manual";
+          const metInfo = YEARLY_GOAL_METRICS.find((m) => m.id === (g.metric || "manual")) || YEARLY_GOAL_METRICS[YEARLY_GOAL_METRICS.length - 1];
+          const curVal = isAuto ? getYearlyGoalAutoValue(g.metric) : Number(g.currentValue) || 0;
+          const targetVal = Math.max(1, Number(g.target) || 1);
+          const pct = Math.min(100, Math.round((curVal / targetVal) * 100));
+          const isDone = g.done || (isAuto && curVal >= targetVal);
+          if (isDone) doneCount++;
+
+          const optsHtml = YEARLY_GOAL_METRICS.map(
+            (m) => `<option value="${m.id}" ${m.id === (g.metric || "manual") ? "selected" : ""}>${escapeHtml(m.label)}</option>`
+          ).join("");
+
+          return `<div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border ${
+            isDone ? "border-vibrant-rose/60" : "border-light-outline-variant dark:border-dark-outline-variant"
+          } flex flex-col justify-between gap-3">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Meta ${idx + 1}</span>
+                <button type="button" data-yg-toggle="${g.id}" class="inline-flex items-center gap-1 font-label text-[11px] cursor-pointer ${
+                  isDone ? "text-light-primary dark:text-soft-neon-pink font-semibold" : "text-light-on-surface-variant hover:text-light-primary"
+                }">
+                  <span class="material-symbols-outlined text-[16px]">${isDone ? "check_circle" : "radio_button_unchecked"}</span>
+                  <span>${isDone ? "Concluída!" : "Marcar feita"}</span>
+                </button>
+              </div>
+              <input type="text" data-yg-title="${g.id}" value="${escapeHtml(g.title || "")}" placeholder="Escreva sua meta #${idx + 1} para ${yr}..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-1.5 font-medium">
+              <select data-yg-metric="${g.id}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2.5 py-1.5">${optsHtml}</select>
+              <div class="grid grid-cols-2 gap-2">
+                ${
+                  isAuto
+                    ? `<div class="flex flex-col gap-0.5 px-2.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                         <span class="font-label text-[10px] text-light-on-surface-variant">Progresso (auto)</span>
+                         <span class="font-mono text-body-md font-bold text-light-primary dark:text-soft-neon-pink">${curVal} ${escapeHtml(metInfo.unit)}</span>
+                       </div>`
+                    : `<label class="flex flex-col gap-0.5">
+                         <span class="font-label text-[10px] text-light-on-surface-variant">Atual</span>
+                         <input type="number" min="0" step="1" data-yg-cur="${g.id}" value="${curVal}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-1 text-center">
+                       </label>`
+                }
+                <label class="flex flex-col gap-0.5">
+                  <span class="font-label text-[10px] text-light-on-surface-variant">Alvo ${metInfo.unit ? `(${escapeHtml(metInfo.unit)})` : ""}</span>
+                  <input type="number" min="1" step="1" data-yg-target="${g.id}" value="${targetVal}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-1 text-center">
+                </label>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${curVal} / ${targetVal} ${escapeHtml(metInfo.unit)}</span>
+                <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${isDone ? "100%" : `${pct}%`}</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-light-primary-container/60 dark:bg-dark-surface overflow-hidden">
+                <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${isDone ? 100 : pct}%"></div>
+              </div>
+            </div>
+          </div>`;
+        })
+        .join("");
+
+      grid.querySelectorAll("[data-yg-title]").forEach((inp) => {
+        inp.addEventListener("change", () => {
+          const g = state.yearlyGoals.current.find((x) => x.id === inp.dataset.ygTitle);
+          if (g) {
+            g.title = inp.value.trim();
+            scheduleSave();
+          }
+        });
+      });
+      grid.querySelectorAll("[data-yg-metric]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const g = state.yearlyGoals.current.find((x) => x.id === sel.dataset.ygMetric);
+          if (g) {
+            g.metric = sel.value;
+            scheduleSave();
+            renderYearlyGoals();
+          }
+        });
+      });
+      grid.querySelectorAll("[data-yg-target]").forEach((inp) => {
+        inp.addEventListener("change", () => {
+          const g = state.yearlyGoals.current.find((x) => x.id === inp.dataset.ygTarget);
+          if (g) {
+            g.target = Math.max(1, Number(inp.value) || 1);
+            scheduleSave();
+            renderYearlyGoals();
+          }
+        });
+      });
+      grid.querySelectorAll("[data-yg-cur]").forEach((inp) => {
+        inp.addEventListener("change", () => {
+          const g = state.yearlyGoals.current.find((x) => x.id === inp.dataset.ygCur);
+          if (g) {
+            g.currentValue = Math.max(0, Number(inp.value) || 0);
+            if (g.currentValue >= (g.target || 1)) g.done = true;
+            scheduleSave();
+            renderYearlyGoals();
+          }
+        });
+      });
+      grid.querySelectorAll("[data-yg-toggle]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const g = state.yearlyGoals.current.find((x) => x.id === btn.dataset.ygToggle);
+          if (g) {
+            g.done = !g.done;
+            scheduleSave();
+            renderYearlyGoals();
+            if (g.done) showToast(`Meta "${g.title || "do ano"}" concluída! 🎉`);
+          }
+        });
+      });
+    }
+
+    if (sumEl) sumEl.textContent = `${doneCount} / 3 concluídas`;
+
+    const nextArr = state.yearlyGoals.nextYear || [];
+    if (nextCnt) nextCnt.textContent = `${nextArr.length} meta(s)`;
+    if (nextList) {
+      nextList.innerHTML = nextArr.length
+        ? nextArr
+            .map(
+              (item) => `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer">
+                  <input type="checkbox" data-nyg-check="${item.id}" ${item.done ? "checked" : ""} class="rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+                  <span class="font-body text-body-md truncate ${item.done ? "line-through opacity-60" : ""}">${escapeHtml(item.title)}</span>
+                </label>
+                <button type="button" data-nyg-del="${item.id}" title="Remover meta" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              </div>`
+            )
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-1">Nenhuma meta futura cadastrada ainda. Escreva acima o que deseja realizar em ${nextYr}!</p>`;
+
+      nextList.querySelectorAll("[data-nyg-check]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const it = state.yearlyGoals.nextYear.find((x) => x.id === cb.dataset.nygCheck);
+          if (it) {
+            it.done = cb.checked;
+            scheduleSave();
+            renderYearlyGoals();
+          }
+        });
+      });
+      nextList.querySelectorAll("[data-nyg-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.yearlyGoals.nextYear = state.yearlyGoals.nextYear.filter((x) => x.id !== btn.dataset.nygDel);
+          scheduleSave();
+          renderYearlyGoals();
+        });
+      });
+    }
+  }
+
   function renderProfileGoalsForm() {
+    if (!state.profile) state.profile = createDefaultState().profile;
+    if (!state.dailyGoals) state.dailyGoals = createDefaultState().dailyGoals;
+
     const nameEl = document.getElementById("cfg-user-name");
-    const dailyEl = document.getElementById("cfg-daily-goal");
-    const wkStudyEl = document.getElementById("cfg-weekly-study-goal");
-    const wkReadEl = document.getElementById("cfg-weekly-reading-goal");
+    const birthEl = document.getElementById("cfg-birth-date");
+    const heightEl = document.getElementById("cfg-height-cm");
+    const weightEl = document.getElementById("cfg-weight-kg");
+    const emailEl = document.getElementById("cfg-profile-email");
+
     if (nameEl && document.activeElement !== nameEl) nameEl.value = state.userName || "";
-    if (dailyEl && document.activeElement !== dailyEl) dailyEl.value = String(state.dailyGoalMinutes || 20);
-    if (wkStudyEl && document.activeElement !== wkStudyEl) wkStudyEl.value = String(state.weeklyStudyGoalMinutes || 210);
-    if (wkReadEl && document.activeElement !== wkReadEl) wkReadEl.value = String((state.reading && state.reading.weeklyGoalMinutes) || 150);
+    if (birthEl && document.activeElement !== birthEl) birthEl.value = state.profile.birthDate || "";
+    if (heightEl && document.activeElement !== heightEl) heightEl.value = state.profile.heightCm || "";
+    if (weightEl && document.activeElement !== weightEl) weightEl.value = state.profile.weightKg || "";
+    if (emailEl && document.activeElement !== emailEl) {
+      emailEl.value = (currentUser && currentUser.email) || state.profile.email || "";
+      emailEl.readOnly = !!(currentUser && currentUser.email);
+    }
+
+    ["estudos", "idiomas", "leitura", "jogos", "exercicios"].forEach((k) => {
+      const inp = document.getElementById(`cfg-goal-daily-${k}`);
+      if (inp && document.activeElement !== inp) inp.value = String(state.dailyGoals[k] ?? 0);
+    });
+
+    renderProfileAvatarUI();
+    updateProfileVitalsBadges();
+    updateAutoGoalsPreview();
+    renderEmotionBoard();
+    renderYearlyGoals();
 
     const fp = state.focusPrefs || createDefaultState().focusPrefs;
     renderFocusBgOptions();
@@ -6230,8 +6730,14 @@
     if (fVolLbl) fVolLbl.textContent = `${fp.volume ?? 45}%`;
   }
 
-  // ==================== TYPING TRAINER (VOCATYPE STYLE + TEXTO DO DIA + HISTÓRICO) ====================
+  // ==================== TYPING TRAINER (VOCATYPE STYLE + TEXTO DO DIA + TEXTOS PERSONALIZADOS) ====================
   let typingState = { lessonIdx: 0, dailyIdx: 0, startTime: null, finished: false };
+
+  function getAllTypingLessons() {
+    const builtIn = (window.REBRAIN_TYPING_LESSONS || []).map((l) => ({ ...l, isCustom: false }));
+    const custom = ((state.typing && state.typing.customLessons) || []).map((l) => ({ ...l, isCustom: true }));
+    return [...builtIn, ...custom];
+  }
 
   function getDailyTypingLessonIndex() {
     const list = window.REBRAIN_TYPING_LESSONS || [];
@@ -6240,19 +6746,103 @@
     return dNum % list.length;
   }
 
-  function initTypingTrainer() {
+  function refreshTypingLessonSelect() {
     const sel = document.getElementById("typing-lesson-select");
-    const lessons = window.REBRAIN_TYPING_LESSONS || [];
-    typingState.dailyIdx = getDailyTypingLessonIndex();
-    typingState.lessonIdx = typingState.dailyIdx;
+    const delBtn = document.getElementById("typing-delete-custom-btn");
+    if (!sel) return;
+    const lessons = getAllTypingLessons();
+    if (typingState.lessonIdx >= lessons.length) typingState.lessonIdx = 0;
     sel.innerHTML = lessons
-      .map((l, i) => `<option value="${i}">${i === typingState.dailyIdx ? "★ Hoje · " : ""}${escapeHtml(l.title)}</option>`)
+      .map((l, i) => {
+        const prefix = i === typingState.dailyIdx ? "★ Hoje · " : l.isCustom ? "✎ Meu · " : "";
+        return `<option value="${i}">${prefix}${escapeHtml(l.title)}</option>`;
+      })
       .join("");
     sel.value = String(typingState.lessonIdx);
+    const cur = lessons[typingState.lessonIdx];
+    if (delBtn) delBtn.hidden = !(cur && cur.isCustom);
+  }
+
+  function initTypingTrainer() {
+    const sel = document.getElementById("typing-lesson-select");
+    const nextBtn = document.getElementById("typing-next-btn");
+    const toggleCustomBtn = document.getElementById("typing-toggle-custom-btn");
+    const customForm = document.getElementById("typing-custom-form");
+    const customCancel = document.getElementById("typing-custom-cancel");
+    const delCustomBtn = document.getElementById("typing-delete-custom-btn");
+
+    typingState.dailyIdx = getDailyTypingLessonIndex();
+    typingState.lessonIdx = typingState.dailyIdx;
+    refreshTypingLessonSelect();
+
     sel.addEventListener("change", () => {
       typingState.lessonIdx = Number(sel.value);
+      refreshTypingLessonSelect();
       resetTyping();
     });
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        const lessons = getAllTypingLessons();
+        if (lessons.length <= 1) return;
+        typingState.lessonIdx = (typingState.lessonIdx + 1) % lessons.length;
+        refreshTypingLessonSelect();
+        resetTyping();
+        const inp = document.getElementById("typing-input");
+        if (inp) inp.focus();
+      });
+    }
+
+    if (toggleCustomBtn && customForm) {
+      toggleCustomBtn.addEventListener("click", () => {
+        customForm.hidden = !customForm.hidden;
+        if (!customForm.hidden) document.getElementById("typing-custom-title")?.focus();
+      });
+    }
+    if (customCancel && customForm) {
+      customCancel.addEventListener("click", () => {
+        customForm.hidden = true;
+      });
+    }
+    if (customForm) {
+      customForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const titleEl = document.getElementById("typing-custom-title");
+        const textEl = document.getElementById("typing-custom-text");
+        const title = (titleEl?.value || "").trim();
+        const text = (textEl?.value || "").replace(/\s+/g, " ").trim();
+        if (!title || text.length < 15) {
+          showToast("Escreva um título e um texto com pelo menos 15 caracteres.");
+          return;
+        }
+        if (!state.typing) state.typing = createDefaultState().typing;
+        if (!Array.isArray(state.typing.customLessons)) state.typing.customLessons = [];
+        state.typing.customLessons.push({ id: "ct_" + uid(), title, text });
+        const all = getAllTypingLessons();
+        typingState.lessonIdx = all.length - 1;
+        titleEl.value = "";
+        textEl.value = "";
+        customForm.hidden = true;
+        scheduleSave();
+        refreshTypingLessonSelect();
+        resetTyping();
+        showToast(`Texto "${title}" salvo e pronto para treinar!`);
+      });
+    }
+    if (delCustomBtn) {
+      delCustomBtn.addEventListener("click", () => {
+        const lessons = getAllTypingLessons();
+        const cur = lessons[typingState.lessonIdx];
+        if (!cur || !cur.isCustom) return;
+        state.typing.customLessons = (state.typing.customLessons || []).filter((x) => x.id !== cur.id);
+        typingState.lessonIdx = typingState.dailyIdx;
+        scheduleSave();
+        refreshTypingLessonSelect();
+        resetTyping();
+        showToast("Texto personalizado removido.");
+      });
+    }
+
     document.getElementById("typing-reset-btn").addEventListener("click", resetTyping);
     document.getElementById("typing-input").addEventListener("input", onTypingInput);
     resetTyping();
@@ -6264,6 +6854,8 @@
     document.getElementById("typing-input").value = "";
     document.getElementById("typing-wpm").textContent = "0";
     document.getElementById("typing-acc").textContent = "100%";
+    const lessons = getAllTypingLessons();
+    const cur = lessons[typingState.lessonIdx];
     const badge = document.getElementById("typing-daily-badge");
     if (badge) {
       const doneToday = (state.typing.sessions || []).some((s) => s.date === todayKey());
@@ -6272,6 +6864,8 @@
           ? doneToday
             ? "Texto do dia · Feito ✓"
             : "Texto do dia"
+          : cur && cur.isCustom
+          ? "Meu texto"
           : "Treino extra";
     }
     renderTypingDisplay("");
@@ -6279,7 +6873,9 @@
   }
 
   function renderTypingDisplay(typed) {
-    const lesson = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx] || window.REBRAIN_TYPING_LESSONS[0];
+    const lessons = getAllTypingLessons();
+    const lesson = lessons[typingState.lessonIdx] || lessons[0];
+    if (!lesson) return;
     const target = lesson.text;
     const html = target
       .split("")
@@ -6299,7 +6895,9 @@
 
   function onTypingInput(e) {
     const val = e.target.value;
-    const lesson = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx] || window.REBRAIN_TYPING_LESSONS[0];
+    const lessons = getAllTypingLessons();
+    const lesson = lessons[typingState.lessonIdx] || lessons[0];
+    if (!lesson) return;
     const target = lesson.text;
     if (!typingState.startTime && val.length > 0) {
       typingState.startTime = Date.now();
@@ -10902,19 +11500,160 @@
       oralEvalBtn.addEventListener("click", toggleOralEvaluationRecording);
     }
 
-    // Save Profile & Goals in Configurações
+    // Save Profile & Auto-Calculated Goals in Configurações
     const saveProfileGoalsBtn = document.getElementById("save-profile-goals-btn");
     if (saveProfileGoalsBtn) {
       saveProfileGoalsBtn.addEventListener("click", () => {
+        if (!state.profile) state.profile = createDefaultState().profile;
+        if (!state.dailyGoals) state.dailyGoals = createDefaultState().dailyGoals;
+
         state.userName = (document.getElementById("cfg-user-name")?.value || "").trim();
-        state.dailyGoalMinutes = Math.max(5, Number(document.getElementById("cfg-daily-goal")?.value) || 20);
-        state.weeklyStudyGoalMinutes = Math.max(30, Number(document.getElementById("cfg-weekly-study-goal")?.value) || 210);
+        state.profile.birthDate = (document.getElementById("cfg-birth-date")?.value || "").trim();
+        state.profile.heightCm = (document.getElementById("cfg-height-cm")?.value || "").trim();
+        state.profile.weightKg = (document.getElementById("cfg-weight-kg")?.value || "").trim();
+        if (!(currentUser && currentUser.email)) {
+          state.profile.email = (document.getElementById("cfg-profile-email")?.value || "").trim();
+        }
+
+        const keys = ["estudos", "idiomas", "leitura", "jogos", "exercicios"];
+        let dailySum = 0;
+        keys.forEach((k) => {
+          const val = Math.max(0, Number(document.getElementById(`cfg-goal-daily-${k}`)?.value) || 0);
+          state.dailyGoals[k] = val;
+          dailySum += val;
+        });
+
+        state.dailyGoalMinutes = Math.max(5, dailySum);
+        state.weeklyStudyGoalMinutes = Math.max(15, (state.dailyGoals.estudos || 0) * 7);
         if (!state.reading) state.reading = createDefaultState().reading;
-        state.reading.weeklyGoalMinutes = Math.max(15, Number(document.getElementById("cfg-weekly-reading-goal")?.value) || 150);
+        state.reading.weeklyGoalMinutes = Math.max(15, (state.dailyGoals.leitura || 0) * 7);
+        if (state.languages && Array.isArray(state.languages.profiles)) {
+          const langWk = Math.max(15, (state.dailyGoals.idiomas || 0) * 7);
+          state.languages.profiles.forEach((p) => {
+            p.weeklyGoalMinutes = langWk;
+          });
+        }
+
         scheduleSave();
+        renderProfileGoalsForm();
         renderHeaderAndDashboard();
         renderReading();
-        showToast("Perfil e metas atualizados!");
+        renderLanguagesView();
+        showToast("Perfil e metas automáticas atualizados!");
+      });
+    }
+
+    // Live preview for age, BMI and weekly auto-calculated goals
+    ["cfg-birth-date", "cfg-height-cm", "cfg-weight-kg"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", updateProfileVitalsBadges);
+    });
+    ["estudos", "idiomas", "leitura", "jogos", "exercicios"].forEach((k) => {
+      const el = document.getElementById(`cfg-goal-daily-${k}`);
+      if (el) el.addEventListener("input", updateAutoGoalsPreview);
+    });
+
+    // Profile Avatar Upload & Remove
+    const profileAvatarInput = document.getElementById("profile-avatar-input");
+    if (profileAvatarInput) {
+      profileAvatarInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const lbl = document.getElementById("profile-avatar-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          const up = await uploadMediaImage(file, "profile");
+          if (!state.profile) state.profile = createDefaultState().profile;
+          state.profile.avatarUrl = up.url || "";
+          state.profile.avatarStoragePath = up.storagePath || "";
+          state.profile.avatarBucket = up.bucket || "rebrain-media";
+          scheduleSave();
+          renderProfileAvatarUI();
+          showToast("Foto de perfil atualizada ✓");
+        } catch (err) {
+          showToast("Não foi possível atualizar a foto: " + (err.message || err));
+        } finally {
+          if (lbl) lbl.textContent = "Atualizar foto";
+          profileAvatarInput.value = "";
+        }
+      });
+    }
+    const profileAvatarRemoveBtn = document.getElementById("profile-avatar-remove-btn");
+    if (profileAvatarRemoveBtn) {
+      profileAvatarRemoveBtn.addEventListener("click", () => {
+        if (!state.profile) state.profile = createDefaultState().profile;
+        state.profile.avatarUrl = "";
+        state.profile.avatarStoragePath = "";
+        scheduleSave();
+        renderProfileAvatarUI();
+        showToast("Foto de perfil removida.");
+      });
+    }
+
+    // Change / Set Account Password (Supabase Auth)
+    const togglePwdBtn = document.getElementById("toggle-change-password-btn");
+    const pwdForm = document.getElementById("cfg-password-form");
+    if (togglePwdBtn && pwdForm) {
+      togglePwdBtn.addEventListener("click", () => {
+        pwdForm.hidden = !pwdForm.hidden;
+        if (!pwdForm.hidden) document.getElementById("cfg-new-password")?.focus();
+      });
+    }
+    if (pwdForm) {
+      pwdForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById("cfg-new-password")?.value || "";
+        const p2 = document.getElementById("cfg-confirm-password")?.value || "";
+        const msgEl = document.getElementById("cfg-password-msg");
+        const setMsg = (txt) => {
+          if (!msgEl) return;
+          msgEl.textContent = txt;
+          msgEl.hidden = !txt;
+        };
+        if (p1.length < 6) {
+          setMsg("A senha precisa ter pelo menos 6 caracteres.");
+          return;
+        }
+        if (p1 !== p2) {
+          setMsg("As duas senhas não conferem.");
+          return;
+        }
+        if (!supabaseClient || !currentUser) {
+          setMsg("Conecte sua conta na nuvem (versão web) para alterar a senha de login.");
+          return;
+        }
+        setMsg("Atualizando senha...");
+        try {
+          const { error } = await supabaseClient.auth.updateUser({ password: p1 });
+          if (error) {
+            setMsg("Erro ao atualizar senha: " + error.message);
+          } else {
+            document.getElementById("cfg-new-password").value = "";
+            document.getElementById("cfg-confirm-password").value = "";
+            setMsg("Senha atualizada com sucesso ✓");
+            showToast("Senha da conta atualizada ✓");
+          }
+        } catch (err) {
+          setMsg("Erro ao atualizar senha: " + (err.message || err));
+        }
+      });
+    }
+
+    // Add Next-Year Goal
+    const nextYearForm = document.getElementById("profile-next-year-form");
+    if (nextYearForm) {
+      nextYearForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const inp = document.getElementById("profile-next-year-input");
+        const title = (inp?.value || "").trim();
+        if (!title) return;
+        if (!state.yearlyGoals) state.yearlyGoals = createDefaultState().yearlyGoals;
+        if (!Array.isArray(state.yearlyGoals.nextYear)) state.yearlyGoals.nextYear = [];
+        state.yearlyGoals.nextYear.push({ id: "nyg_" + uid(), title, done: false });
+        inp.value = "";
+        scheduleSave();
+        renderYearlyGoals();
+        showToast("Meta futura adicionada ✓");
       });
     }
 
@@ -11428,13 +12167,25 @@
       const cur = state.skincare.logsByDate[today] || { manha: false, noite: false };
       cur[period] = !cur[period];
       state.skincare.logsByDate[today] = cur;
-      scheduleSave();
-      renderSkincare();
+      const targetAutoKey = period === "noite" ? "skincare_pm" : "skincare_am";
       if (cur[period]) {
         addXP(15, 0);
-        completeHabitAuto("skincare", period === "manha" ? "Skincare da manhã concluída" : "Skincare da noite concluída");
+        completeHabitAuto(targetAutoKey, period === "manha" ? "Skincare da manhã concluída" : "Skincare da noite concluída");
         showToast(period === "manha" ? "Rotina de skincare da manhã marcada ✓" : "Rotina de skincare da noite marcada ✓");
+      } else {
+        const hObj = state.habits && Array.isArray(state.habits.items) && state.habits.items.find((x) => x.autoKey === targetAutoKey);
+        if (hObj && state.habits.completions && Array.isArray(state.habits.completions[today])) {
+          state.habits.completions[today] = state.habits.completions[today].filter((id) => id !== hObj.id);
+        }
+        scheduleSave();
+        renderHabits();
+        renderRoutine();
+        renderHomeWeeklyHabitsOverview();
+        renderJournalWeeklyReview();
+        if (gcalEventsCache.length) renderGcalEventsList();
+        showToast(period === "manha" ? "Skincare da manhã desmarcada." : "Skincare da noite desmarcada.");
       }
+      renderSkincare();
     };
     const skinManhaBtn = document.getElementById("skincare-done-manha");
     if (skinManhaBtn) skinManhaBtn.addEventListener("click", () => toggleSkincareLog("manha"));
@@ -12053,6 +12804,8 @@
     renderLanguagesView();
     renderReading();
     renderGamesHub();
+    refreshTypingLessonSelect();
+    renderTypingHistory();
     navigateTo(activeView);
   }
 

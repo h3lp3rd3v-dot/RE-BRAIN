@@ -287,9 +287,12 @@
 
         <!-- Cloud User Account Bar (visible only in Supabase/Web mode) -->
         <div id="sidebar-user-box" hidden class="flex items-center justify-between gap-2 px-gutter-md py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-          <div class="min-w-0">
-            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Conectado</p>
-            <p id="sidebar-user-email" class="font-body text-label-sm truncate"></p>
+          <div class="flex items-center gap-2 min-w-0">
+            <img id="sidebar-user-avatar" hidden alt="Foto de perfil" class="w-8 h-8 rounded-full object-cover border border-vibrant-rose/40 shrink-0">
+            <div class="min-w-0">
+              <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Conectado</p>
+              <p id="sidebar-user-email" class="font-body text-label-sm truncate"></p>
+            </div>
           </div>
           <button id="auth-logout-btn" type="button" title="Sair da conta" class="p-1.5 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
             <span class="material-symbols-outlined text-[18px]">logout</span>
@@ -1585,7 +1588,18 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <h2 class="font-headline text-headline-md">Treino Integrado</h2>
                   <span id="typing-daily-badge" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Texto do dia</span>
-                  <select id="typing-lesson-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-3 py-1.5"></select>
+                  <select id="typing-lesson-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-3 py-1.5 max-w-[260px]"></select>
+                  <button id="typing-next-btn" type="button" title="Trocar para outro texto agora" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">shuffle</span>
+                    <span>Outro texto</span>
+                  </button>
+                  <button id="typing-toggle-custom-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">add</span>
+                    <span>Meu texto</span>
+                  </button>
+                  <button id="typing-delete-custom-btn" type="button" hidden title="Excluir texto personalizado selecionado" class="p-1.5 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
+                    <span class="material-symbols-outlined text-[17px]">delete</span>
+                  </button>
                 </div>
                 <div class="flex items-center gap-4 font-mono text-mono-sm">
                   <span>PPM: <strong id="typing-wpm" class="text-light-primary dark:text-soft-neon-pink">0</strong></span>
@@ -1593,6 +1607,19 @@
                   <button id="typing-reset-btn" type="button" class="px-3 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Reiniciar</button>
                 </div>
               </div>
+
+              <!-- Formulário inline para adicionar texto personalizado de digitação -->
+              <form id="typing-custom-form" hidden class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">Adicionar texto próprio para treinar</span>
+                  <button id="typing-custom-cancel" type="button" class="font-label text-[11px] text-light-on-surface-variant hover:text-light-on-surface cursor-pointer">Cancelar</button>
+                </div>
+                <input id="typing-custom-title" type="text" required placeholder="Título (ex.: Vocabulário Francês, Trecho do livro...)" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                <textarea id="typing-custom-text" rows="3" required placeholder="Cole ou escreva o texto que deseja praticar na digitação..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md p-3"></textarea>
+                <div class="flex justify-end">
+                  <button type="submit" class="px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar e treinar</button>
+                </div>
+              </form>
 
               <div id="typing-display" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-lg sm:text-xl leading-relaxed tracking-wide select-none"></div>
 
@@ -2595,32 +2622,210 @@
         <!-- VIEW 6: CONFIGURAÇÕES, VOZ, IA & GOOGLE DRIVE                    -->
         <!-- ================================================================ -->
         <section id="view-configuracoes" class="app-view hidden grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
-          <!-- Perfil & Metas (Nome + Metas diária e semanais) -->
+          <!-- 1. MEU PERFIL (Foto, Idade/Aniversário, Altura, Peso, E-mail & Senha) -->
           <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="font-headline text-headline-md">Perfil &amp; Metas</h2>
-                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Personalize seu nome na saudação e ajuste suas metas diárias e semanais.</p>
+                <h2 class="font-headline text-headline-md">Meu Perfil</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Seus dados pessoais, foto e credenciais da conta.</p>
               </div>
               <button id="save-profile-goals-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar Perfil &amp; Metas</button>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Seu nome (saudação)</span>
-                <input id="cfg-user-name" type="text" placeholder="Ex.: Helen" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Meta diária de foco (min)</span>
-                <input id="cfg-daily-goal" type="number" min="5" max="360" step="5" value="20" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 font-mono">
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Meta semanal de estudos (min)</span>
-                <input id="cfg-weekly-study-goal" type="number" min="30" max="2000" step="15" value="210" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 font-mono">
-              </label>
-              <label class="flex flex-col gap-1">
-                <span class="font-label text-label-sm">Meta semanal de leitura (min)</span>
-                <input id="cfg-weekly-reading-goal" type="number" min="15" max="2000" step="15" value="150" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 font-mono">
-              </label>
+
+            <div class="flex flex-col md:flex-row gap-gutter-lg items-start">
+              <!-- Avatar Upload / Remove -->
+              <div class="flex flex-row md:flex-col items-center gap-3 shrink-0">
+                <div class="relative w-20 h-20 rounded-full overflow-hidden border-2 border-vibrant-rose/40 bg-light-primary-container dark:bg-dark-primary-container flex items-center justify-center shrink-0">
+                  <img id="profile-avatar-img" hidden alt="Foto de perfil" class="w-full h-full object-cover">
+                  <span id="profile-avatar-placeholder" class="material-symbols-outlined text-4xl text-vibrant-rose dark:text-soft-neon-pink">person</span>
+                </div>
+                <div class="flex flex-col gap-1.5 items-start md:items-center">
+                  <label class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">
+                    <span class="material-symbols-outlined text-[15px]">photo_camera</span>
+                    <span id="profile-avatar-upload-label">Atualizar foto</span>
+                    <input id="profile-avatar-input" type="file" accept="image/*" hidden>
+                  </label>
+                  <button id="profile-avatar-remove-btn" type="button" hidden class="font-label text-[11px] text-light-on-surface-variant hover:text-error cursor-pointer">Remover foto</button>
+                </div>
+              </div>
+
+              <!-- Profile Fields Grid -->
+              <div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Seu nome (saudação)</span>
+                  <input id="cfg-user-name" type="text" placeholder="Ex.: Helen" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-label text-label-sm">Data de nascimento</span>
+                    <span id="cfg-age-badge" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink"></span>
+                  </div>
+                  <input id="cfg-birth-date" type="date" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-body-md px-3 py-2">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span class="font-label text-label-sm">Altura (cm)</span>
+                  <input id="cfg-height-cm" type="number" min="50" max="250" step="1" placeholder="Ex.: 165" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-body-md px-3 py-2">
+                </label>
+                <label class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-1">
+                    <span class="font-label text-label-sm">Peso (kg)</span>
+                    <span id="cfg-bmi-badge" class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+                  </div>
+                  <input id="cfg-weight-kg" type="number" min="20" max="350" step="0.1" placeholder="Ex.: 62.5" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-body-md px-3 py-2">
+                </label>
+              </div>
+            </div>
+
+            <!-- Conta: E-mail & Alterar Senha -->
+            <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <div class="flex flex-wrap items-end justify-between gap-3">
+                <label class="flex-1 min-w-[220px] flex flex-col gap-1">
+                  <span class="font-label text-label-sm">E-mail da conta</span>
+                  <input id="cfg-profile-email" type="email" placeholder="seu@email.com" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                </label>
+                <button id="toggle-change-password-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">lock_reset</span>
+                  <span>Alterar / definir senha</span>
+                </button>
+              </div>
+
+              <form id="cfg-password-form" hidden class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                <label class="sm:col-span-5 flex flex-col gap-1">
+                  <span class="font-label text-[11px]">Nova senha (mín. 6 caracteres)</span>
+                  <input id="cfg-new-password" type="password" minlength="6" required placeholder="••••••••" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                </label>
+                <label class="sm:col-span-5 flex flex-col gap-1">
+                  <span class="font-label text-[11px]">Confirmar nova senha</span>
+                  <input id="cfg-confirm-password" type="password" minlength="6" required placeholder="••••••••" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                </label>
+                <button type="submit" class="sm:col-span-2 py-2 px-3 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Atualizar</button>
+                <p id="cfg-password-msg" hidden class="sm:col-span-12 font-body text-[12px] text-light-primary dark:text-soft-neon-pink"></p>
+              </form>
+            </div>
+          </article>
+
+          <!-- 2. METAS DIÁRIAS POR ÁREA + SEMANAL CALCULADA AUTOMATICAMENTE -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Metas Diárias &amp; Semanais (Automáticas)</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Defina seus minutos por dia em cada área — o total diário de foco e as metas semanais são calculados automaticamente.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="cfg-auto-daily-total" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Diária: 0 min/dia</span>
+                <span id="cfg-auto-weekly-total" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">Semanal: 0 min/sem</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                <div class="flex items-center gap-1.5 font-label text-label-sm">
+                  <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">record_voice_over</span>
+                  <span>Estudos &amp; Temas</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="cfg-goal-daily-estudos" type="number" min="0" max="480" step="5" value="30" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-1.5 text-center">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">min/d</span>
+                </div>
+                <span id="cfg-goal-weekly-estudos" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">Semanal: 210 min</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                <div class="flex items-center gap-1.5 font-label text-label-sm">
+                  <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">translate</span>
+                  <span>Idiomas</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="cfg-goal-daily-idiomas" type="number" min="0" max="480" step="5" value="20" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-1.5 text-center">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">min/d</span>
+                </div>
+                <span id="cfg-goal-weekly-idiomas" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">Semanal: 140 min</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                <div class="flex items-center gap-1.5 font-label text-label-sm">
+                  <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">auto_stories</span>
+                  <span>Leitura</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="cfg-goal-daily-leitura" type="number" min="0" max="480" step="5" value="20" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-1.5 text-center">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">min/d</span>
+                </div>
+                <span id="cfg-goal-weekly-leitura" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">Semanal: 140 min</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                <div class="flex items-center gap-1.5 font-label text-label-sm">
+                  <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">extension</span>
+                  <span>Jogos</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="cfg-goal-daily-jogos" type="number" min="0" max="480" step="5" value="15" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-1.5 text-center">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">min/d</span>
+                </div>
+                <span id="cfg-goal-weekly-jogos" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">Semanal: 105 min</span>
+              </div>
+
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+                <div class="flex items-center gap-1.5 font-label text-label-sm">
+                  <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">fitness_center</span>
+                  <span>Exercícios</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="cfg-goal-daily-exercicios" type="number" min="0" max="480" step="5" value="30" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-1.5 text-center">
+                  <span class="font-mono text-[11px] text-light-on-surface-variant shrink-0">min/d</span>
+                </div>
+                <span id="cfg-goal-weekly-exercicios" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">Semanal: 210 min</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 3. QUADRO DE EMOÇÕES (Alimentado automaticamente pelo Diário) -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-headline text-headline-md">Quadro de Emoções</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Resumo automático de como sua mente tem estado com base nas suas entradas do Diário.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="profile-emotion-top-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Sem registros ainda</span>
+                <button type="button" data-nav="diario" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Abrir Diário →</button>
+              </div>
+            </div>
+            <div id="profile-emotion-bars" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5"></div>
+            <div class="flex flex-col gap-1.5 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <span class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Últimos 14 dias no Diário</span>
+              <div id="profile-emotion-timeline" class="grid grid-cols-7 sm:grid-cols-14 gap-1.5"></div>
+            </div>
+          </article>
+
+          <!-- 4. METAS DE CONCLUSÃO DE ANO (3 Metas Atuais + Metas do Ano que Vem) -->
+          <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-lg">
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 id="profile-year-goals-heading" class="font-headline text-headline-md">3 Metas de Conclusão do Ano</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Escolha metas conectadas ao Re-Brain (progresso automático!) ou acompanhe manualmente.</p>
+                </div>
+                <span id="profile-year-goals-summary" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 / 3 concluídas</span>
+              </div>
+              <div id="profile-year-goals-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-md"></div>
+            </div>
+
+            <!-- Metas para o Próximo Ano -->
+            <div class="flex flex-col gap-3 pt-4 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 id="profile-next-year-heading" class="font-headline text-headline-md">Metas para o Ano que Vem</h3>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Registre seus planos e sonhos futuros para já ir construindo o caminho.</p>
+                </div>
+                <span id="profile-next-year-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 metas</span>
+              </div>
+              <form id="profile-next-year-form" class="flex flex-col sm:flex-row gap-2">
+                <input id="profile-next-year-input" type="text" required placeholder="Ex.: Fazer intercâmbio, ler 20 livros, correr 5 km, fluência B2 em francês..." class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2">
+                <button type="submit" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer shrink-0">+ Adicionar meta</button>
+              </form>
+              <div id="profile-next-year-list" class="flex flex-col gap-2"></div>
             </div>
           </article>
 
@@ -3313,6 +3518,6 @@
 
   <script src="/static/topics.js?v=5"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=27"></script>
+  <script src="/static/app.js?v=28"></script>
 </body>
 </html>
