@@ -284,6 +284,10 @@
         volume: 45
       },
       gamesCompletedByDate: {},
+      gameStats: {
+        daily: {},
+        history: []
+      },
       agendaDone: {},
       agendaSkipped: {}
     };
@@ -419,6 +423,9 @@
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
     if (!state.agendaDone || typeof state.agendaDone !== "object") state.agendaDone = {};
     if (!state.agendaSkipped || typeof state.agendaSkipped !== "object") state.agendaSkipped = {};
+    if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
+    if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
+    if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
     if (state.habits && (!state.habits.skips || typeof state.habits.skips !== "object")) state.habits.skips = {};
     if (state.darkMode) {
       document.documentElement.classList.add("dark");
@@ -6255,26 +6262,316 @@
       : `<span>Dica: mantenha postura relaxada e priorize a precisão antes da velocidade.</span>`;
   }
 
-  // ==================== JOGOS COGNITIVOS (HUB + MURDOKU + NATIVOS) ====================
+  // ==================== JOGOS COGNITIVOS (LIMITE DIÁRIO + CRONÔMETRO + RANKING) ====================
+  const NATIVE_GAME_META = {
+    "sudoku-nativo": { gameId: "sudoku", name: "Sudoku", icon: "grid_on", xp: 45 },
+    "conexoes": { gameId: "conexo", name: "Conexões", icon: "category", xp: 35 },
+    "palavra": { gameId: "letroso", name: "Palavra Secreta", icon: "spellcheck", xp: 35 },
+    "cacapalavras": { gameId: "rachacuca", name: "Caça-Palavras", icon: "manage_search", xp: 30 },
+    "ordena": { gameId: "ordeno", name: "Ordena", icon: "swap_vert", xp: 30 },
+    "cruzadinha": { gameId: "coquetel", name: "Cruzadinha", icon: "border_all", xp: 40 },
+    "expresso": { gameId: "expresso", name: "Expresso Verbal", icon: "speed", xp: 30 },
+    "stroop": { gameId: "stroop", name: "Atenção Seletiva", icon: "palette", xp: 30 },
+    "memoria": { gameId: "memoria", name: "Memória Visual", icon: "grid_view", xp: 30 }
+  };
+
+  const gameTimers = {}; // { [gameId]: { elapsedSec } }
+  let gameTickInterval = null;
+
+  function ensureGameStats() {
+    if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
+    if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
+    if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
+    return state.gameStats;
+  }
+
+  function fmtGameSec(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function fmtCountdownToTomorrow() {
+    const now = new Date();
+    const next = new Date(now);
+    next.setHours(24, 0, 0, 0);
+    const diff = Math.max(0, Math.floor((next.getTime() - now.getTime()) / 1000));
+    const h = Math.floor(diff / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function getTodayGameRecord(gameId) {
+    const gs = ensureGameStats();
+    const t = todayKey();
+    return (gs.daily[t] && gs.daily[t][gameId]) || null;
+  }
+
+  function getGameAggregateStats(gameId) {
+    const gs = ensureGameStats();
+    const matches = gs.history.filter((m) => m.gameId === gameId);
+    const wins = matches.filter((m) => m.won !== false);
+    const winTimes = wins.map((m) => Number(m.timeSec) || 0).filter((t) => t > 0);
+    const bestTimeSec = winTimes.length ? Math.min(...winTimes) : null;
+    const avgTimeSec = winTimes.length ? Math.round(winTimes.reduce((a, b) => a + b, 0) / winTimes.length) : null;
+    return {
+      plays: matches.length,
+      wins: wins.length,
+      bestTimeSec,
+      avgTimeSec,
+      todayRec: getTodayGameRecord(gameId)
+    };
+  }
+
+  function resetGameTimer(gameId) {
+    gameTimers[gameId] = { elapsedSec: 0 };
+    updateGameLiveBarUI();
+  }
+
+  function getGameElapsedSec(gameId) {
+    return Math.max(1, (gameTimers[gameId] && gameTimers[gameId].elapsedSec) || 1);
+  }
+
+  function startGameGlobalTicker() {
+    if (gameTickInterval) return;
+    gameTickInterval = setInterval(() => {
+      if (activeView !== "jogos") return;
+      const meta = NATIVE_GAME_META[activeGameSubtab];
+      if (!meta) return;
+      const todayRec = getTodayGameRecord(meta.gameId);
+      if (todayRec) {
+        const cd = document.getElementById("game-lock-countdown");
+        if (cd) cd.textContent = fmtCountdownToTomorrow();
+      } else {
+        if (!gameTimers[meta.gameId]) gameTimers[meta.gameId] = { elapsedSec: 0 };
+        gameTimers[meta.gameId].elapsedSec++;
+        const timerEl = document.getElementById("game-live-timer");
+        if (timerEl) timerEl.textContent = fmtGameSec(gameTimers[meta.gameId].elapsedSec);
+      }
+    }, 1000);
+  }
+
+  function updateGameLiveBarUI() {
+    const bar = document.getElementById("game-live-bar");
+    const timerEl = document.getElementById("game-live-timer");
+    const recEl = document.getElementById("game-live-record");
+    if (!bar) return;
+    const meta = NATIVE_GAME_META[activeGameSubtab];
+    if (!meta || getTodayGameRecord(meta.gameId)) {
+      bar.hidden = true;
+      return;
+    }
+    if (!gameTimers[meta.gameId]) gameTimers[meta.gameId] = { elapsedSec: 0 };
+    bar.hidden = false;
+    if (timerEl) timerEl.textContent = fmtGameSec(gameTimers[meta.gameId].elapsedSec);
+    const agg = getGameAggregateStats(meta.gameId);
+    if (recEl) {
+      recEl.textContent = agg.bestTimeSec
+        ? `🏆 Recorde: ${fmtGameSec(agg.bestTimeSec)} · ${agg.wins} acerto(s)`
+        : `Sem recorde ainda · ${agg.plays} partida(s)`;
+    }
+  }
+
+  function finishNativeGame({ gameId, gameName, difficulty = "medium", won = true, scoreLabel = "Concluído", xp = 35 }) {
+    if (getTodayGameRecord(gameId)) return;
+    const gs = ensureGameStats();
+    const today = todayKey();
+    const timeSec = getGameElapsedSec(gameId);
+    const diffLabel = difficulty === "easy" ? "Fácil" : difficulty === "hard" ? "Difícil" : difficulty === "medium" ? "Médio" : difficulty;
+    const rec = {
+      id: "gm_" + uid(),
+      date: today,
+      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+      gameId,
+      gameName,
+      difficulty: diffLabel,
+      won: !!won,
+      scoreLabel,
+      timeSec
+    };
+
+    gs.daily[today] = gs.daily[today] || {};
+    gs.daily[today][gameId] = rec;
+    gs.history.unshift(rec);
+    gs.history = gs.history.slice(0, 200);
+
+    // Mark in gamesCompletedByDate + count in Sessions + Time + Habits
+    state.gamesCompletedByDate[today] = state.gamesCompletedByDate[today] || [];
+    if (!state.gamesCompletedByDate[today].includes(gameId)) {
+      state.gamesCompletedByDate[today].push(gameId);
+    }
+    state.sessionsCompleted = (state.sessionsCompleted || 0) + 1;
+    const minsCredit = Math.max(1, Math.round(timeSec / 60));
+    const earnedXp = won ? xp : Math.max(10, Math.round(xp * 0.4));
+    addXP(earnedXp, minsCredit);
+    completeHabitAuto("jogos", `${gameName} (${scoreLabel} · ${fmtGameSec(timeSec)})`);
+    playSoftChime("done");
+
+    scheduleSave();
+    renderGamesHub();
+    renderGamesRanking();
+    renderHeaderAndDashboard();
+    renderRoutine();
+    showToast(
+      won
+        ? `${gameName} concluído em ${fmtGameSec(timeSec)}! +${earnedXp} XP · Próximo desafio amanhã.`
+        : `${gameName} finalizado (${scoreLabel} · ${fmtGameSec(timeSec)}). Próximo desafio amanhã!`
+    );
+    // Lock game immediately until tomorrow
+    setGameSubtab(activeGameSubtab);
+  }
+
+  function renderGamesRanking() {
+    const sumEl = document.getElementById("games-ranking-summary");
+    const tblEl = document.getElementById("games-ranking-table");
+    const histEl = document.getElementById("games-ranking-history");
+    if (!tblEl) return;
+
+    const gs = ensureGameStats();
+    const totalPlays = gs.history.length;
+    const totalWins = gs.history.filter((m) => m.won !== false).length;
+    if (sumEl) {
+      sumEl.textContent = totalPlays
+        ? `${totalPlays} partida(s) · ${totalWins} acerto(s)`
+        : "0 partidas registradas";
+    }
+
+    const metaList = Object.entries(NATIVE_GAME_META).map(([subtab, m]) => ({
+      subtab,
+      ...m,
+      stats: getGameAggregateStats(m.gameId)
+    }));
+
+    metaList.sort((a, b) => {
+      if (b.stats.wins !== a.stats.wins) return b.stats.wins - a.stats.wins;
+      const btA = a.stats.bestTimeSec ?? 999999;
+      const btB = b.stats.bestTimeSec ?? 999999;
+      return btA - btB;
+    });
+
+    tblEl.innerHTML = metaList
+      .map((g, idx) => {
+        const s = g.stats;
+        const medal = idx === 0 && s.wins > 0 ? "🥇" : idx === 1 && s.wins > 0 ? "🥈" : idx === 2 && s.wins > 0 ? "🥉" : "";
+        return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 font-title text-title-md">
+              <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">${g.icon}</span>
+              <span>${escapeHtml(g.name)} ${medal}</span>
+            </span>
+            ${
+              s.todayRec
+                ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">✓ ${fmtGameSec(s.todayRec.timeSec)}</span>`
+                : `<button type="button" data-rank-play="${g.subtab}" class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Jogar hoje →</button>`
+            }
+          </div>
+          <div class="grid grid-cols-3 gap-1 text-center pt-1 border-t border-light-outline-variant/70 dark:border-dark-outline-variant/70">
+            <div>
+              <span class="block font-label text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Acertos</span>
+              <span class="font-mono text-[12px] font-semibold">${s.wins}/${s.plays}</span>
+            </div>
+            <div>
+              <span class="block font-label text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Recorde</span>
+              <span class="font-mono text-[12px] font-semibold text-light-primary dark:text-soft-neon-pink">${s.bestTimeSec ? fmtGameSec(s.bestTimeSec) : "—"}</span>
+            </div>
+            <div>
+              <span class="block font-label text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Média</span>
+              <span class="font-mono text-[12px]">${s.avgTimeSec ? fmtGameSec(s.avgTimeSec) : "—"}</span>
+            </div>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    tblEl.querySelectorAll("[data-rank-play]").forEach((btn) => {
+      btn.addEventListener("click", () => setGameSubtab(btn.dataset.rankPlay));
+    });
+
+    if (histEl) {
+      const today = todayKey();
+      histEl.innerHTML = gs.history.length
+        ? gs.history
+            .slice(0, 12)
+            .map((m) => {
+              const dLabel = m.date === today ? "Hoje" : (m.date || "").split("-").reverse().slice(0, 2).join("/");
+              return `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[12px]">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <span class="font-semibold">${m.won ? "✓" : "✕"} ${escapeHtml(m.gameName)}</span>
+                  ${m.difficulty ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${escapeHtml(m.difficulty)}</span>` : ""}
+                  <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(m.scoreLabel || "")}</span>
+                </div>
+                <div class="flex items-center gap-2 font-mono text-[11px] shrink-0">
+                  <span class="text-light-primary dark:text-soft-neon-pink font-semibold">⏱ ${fmtGameSec(m.timeSec)}</span>
+                  <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(dLabel)}${m.time ? ` · ${escapeHtml(m.time)}` : ""}</span>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">Conclua uma partida diária para inaugurar seu ranking de acertos e tempos!</p>`;
+    }
+  }
+
   function setGameSubtab(tab) {
     activeGameSubtab = tab;
-    ["hub", "conexoes", "palavra", "cacapalavras", "ordena", "cruzadinha", "expresso", "sudoku-nativo", "murdoku", "stroop", "memoria"].forEach((t) => {
+    const allTabs = ["hub", "conexoes", "palavra", "cacapalavras", "ordena", "cruzadinha", "expresso", "sudoku-nativo", "murdoku", "stroop", "memoria"];
+    const lockCard = document.getElementById("game-daily-lock-card");
+    const meta = NATIVE_GAME_META[tab];
+    const todayRec = meta ? getTodayGameRecord(meta.gameId) : null;
+
+    allTabs.forEach((t) => {
       const el = document.getElementById(`game-subview-${t}`);
-      if (el) el.hidden = t !== tab;
+      if (el) el.hidden = t !== tab || !!todayRec;
     });
+
+    if (lockCard) {
+      if (meta && todayRec) {
+        const agg = getGameAggregateStats(meta.gameId);
+        const tEl = document.getElementById("game-lock-title");
+        const rEl = document.getElementById("game-lock-result");
+        const tmEl = document.getElementById("game-lock-time");
+        const bestEl = document.getElementById("game-lock-best");
+        const winsEl = document.getElementById("game-lock-wins");
+        const cdEl = document.getElementById("game-lock-countdown");
+        if (tEl) tEl.textContent = `${meta.name}${todayRec.difficulty ? ` · ${todayRec.difficulty}` : ""}`;
+        if (rEl) rEl.textContent = `${todayRec.won ? "Vitória" : "Partida concluída"} · ${todayRec.scoreLabel}`;
+        if (tmEl) tmEl.textContent = fmtGameSec(todayRec.timeSec);
+        if (bestEl) bestEl.textContent = agg.bestTimeSec ? fmtGameSec(agg.bestTimeSec) : fmtGameSec(todayRec.timeSec);
+        if (winsEl) winsEl.textContent = `${agg.wins}/${agg.plays}`;
+        if (cdEl) cdEl.textContent = fmtCountdownToTomorrow();
+        lockCard.hidden = false;
+      } else {
+        lockCard.hidden = true;
+      }
+    }
+
     document.querySelectorAll(".game-subtab-btn").forEach((btn) => {
-      const act = btn.dataset.gameSubtab === tab;
+      const t = btn.dataset.gameSubtab;
+      const act = t === tab;
       btn.classList.toggle("bg-light-primary-container", act);
       btn.classList.toggle("dark:bg-dark-primary-container", act);
       btn.classList.toggle("text-light-on-primary-container", act);
       btn.classList.toggle("dark:text-dark-on-primary-container", act);
+      const m = NATIVE_GAME_META[t];
+      if (m) {
+        const baseLbl = btn.dataset.baseLabel || btn.textContent.replace(/\s*✓$/, "");
+        btn.dataset.baseLabel = baseLbl;
+        btn.textContent = getTodayGameRecord(m.gameId) ? `${baseLbl} ✓` : baseLbl;
+      }
     });
+
     if (tab === "murdoku") {
       const ifr = document.getElementById("murdoku-iframe");
       if (ifr && !ifr.src) {
         ifr.src = "https://murdoku.com/play/?lang=pt";
       }
     }
+    if (tab === "hub") {
+      renderGamesRanking();
+    }
+    startGameGlobalTicker();
+    updateGameLiveBarUI();
   }
 
   function toggleGameDoneToday(gameId, xp = 35) {
@@ -6294,12 +6591,15 @@
     }
     scheduleSave();
     renderGamesHub();
+    renderGamesRanking();
     renderHeaderAndDashboard();
+    renderRoutine();
   }
 
   function renderGamesHub() {
     const doneToday = state.gamesCompletedByDate[todayKey()] || [];
     document.getElementById("games-daily-counter").textContent = `${doneToday.length} jogo(s) concluído(s) hoje`;
+    renderGamesRanking();
 
     // Sidebar compact pills for external games
     const sidePills = document.getElementById("sidebar-external-game-pills");
@@ -6322,7 +6622,8 @@
 
     const grid = document.getElementById("games-hub-grid");
     grid.innerHTML = window.REBRAIN_GAMES.map((g) => {
-      const isDone = doneToday.includes(g.id);
+      const todayRec = getTodayGameRecord(g.id);
+      const isDone = doneToday.includes(g.id) || !!todayRec;
       return `
       <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border ${
         isDone ? "border-vibrant-rose/60" : "border-light-outline-variant dark:border-dark-outline-variant"
@@ -6333,7 +6634,7 @@
               <span class="material-symbols-outlined text-[14px]">${g.icon}</span>
               ${escapeHtml(g.pillar)}
             </span>
-            <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">+${g.xp} XP</span>
+            <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${todayRec ? `⏱ ${fmtGameSec(todayRec.timeSec)}` : `+${g.xp} XP`}</span>
           </div>
           <h3 class="font-headline text-headline-md">${escapeHtml(g.name)}</h3>
           <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(g.description)}</p>
@@ -6345,7 +6646,11 @@
               ? `<button type="button" data-open-embed="murdoku" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>`
               : g.hasNative
               ? `<div class="flex gap-1.5">
-                   <button type="button" data-open-embed="${escapeHtml(g.nativeTab || "sudoku-nativo")}" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>
+                   <button type="button" data-open-embed="${escapeHtml(g.nativeTab || "sudoku-nativo")}" class="px-3 py-1.5 rounded-md ${
+                     todayRec
+                       ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+                       : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                   } font-label text-label-sm cursor-pointer">${todayRec ? "Ver resultado" : "Jogar aqui"}</button>
                    <button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>
                  </div>`
               : `<button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir janela ↗</button>`
@@ -6356,7 +6661,7 @@
               : "text-light-on-surface-variant hover:text-light-primary"
           }">
             <span class="material-symbols-outlined text-[16px]">${isDone ? "check_circle" : "radio_button_unchecked"}</span>
-            <span>${isDone ? "Feito hoje" : "Marcar feito"}</span>
+            <span>${todayRec ? `Feito · ${fmtGameSec(todayRec.timeSec)}` : isDone ? "Feito hoje" : "Marcar feito"}</span>
           </button>
         </div>
       </article>`;
@@ -6480,6 +6785,7 @@
         typeof window.generateSudokuPuzzle === "function"
           ? window.generateSudokuPuzzle(sudokuDiff)
           : window.REBRAIN_SUDOKU_PUZZLES[0];
+      resetGameTimer("sudoku");
     }
     sudokuValues = [...sudokuData.puzzle];
     sudokuNotes = Array.from({ length: 81 }, () => new Set());
@@ -6549,13 +6855,14 @@
     if (sudokuValues.every((v, i) => v === sudokuData.solution[i])) {
       const fb = document.getElementById("sudoku-feedback");
       if (fb) fb.textContent = "Parabéns! Sudoku resolvido com perfeição 🎉";
-      const done = state.gamesCompletedByDate[todayKey()] || [];
-      if (!done.includes("sudoku")) toggleGameDoneToday("sudoku", 45);
-      else {
-        addXP(30, 5);
-        completeHabitAuto("jogos", `Sudoku (${sudokuDiff}) concluído`);
-      }
-      playSoftChime("done");
+      finishNativeGame({
+        gameId: "sudoku",
+        gameName: "Sudoku",
+        difficulty: sudokuDiff,
+        won: true,
+        scoreLabel: "Grade 9×9 completa",
+        xp: 45
+      });
     }
   }
 
@@ -6700,6 +7007,7 @@
       });
     });
     document.getElementById("stroop-start-btn").addEventListener("click", () => {
+      resetGameTimer("stroop");
       stroopState = { active: true, round: 0, score: 0, currentColor: null };
       nextStroopRound();
     });
@@ -6712,10 +7020,16 @@
     if (stroopState.round >= 12) {
       stroopState.active = false;
       wordEl.style.color = "";
-      wordEl.textContent = `${Math.round((stroopState.score / 12) * 100)}% precisão`;
-      addXP(30, 2);
-      showToast(`Stroop concluído: ${stroopState.score}/12 acertos (+30 XP)!`);
-      completeHabitAuto("jogos", `Atenção Seletiva (${stroopState.score}/12)`);
+      const pct = Math.round((stroopState.score / 12) * 100);
+      wordEl.textContent = `${pct}% precisão`;
+      finishNativeGame({
+        gameId: "stroop",
+        gameName: "Atenção Seletiva",
+        difficulty: "12 rodadas",
+        won: stroopState.score >= 8,
+        scoreLabel: `${stroopState.score}/12 acertos (${pct}%)`,
+        xp: 30
+      });
       return;
     }
     const wordObj = STROOP_COLORS[Math.floor(Math.random() * STROOP_COLORS.length)];
@@ -6740,6 +7054,7 @@
       cell.addEventListener("click", () => onMemClick(Number(cell.dataset.memCell), cell));
     });
     document.getElementById("mem-start-btn").addEventListener("click", () => {
+      resetGameTimer("memoria");
       memState.level = 1;
       startMemRound();
     });
@@ -6752,7 +7067,7 @@
     const chosen = new Set();
     while (chosen.size < count) chosen.add(Math.floor(Math.random() * 16));
     memState.pattern = [...chosen];
-    document.getElementById("mem-level").textContent = `Nível ${memState.level}`;
+    document.getElementById("mem-level").textContent = `Nível ${memState.level} / 5`;
     document.getElementById("mem-status").textContent = "Observe...";
     const cells = document.querySelectorAll("[data-mem-cell]");
     cells.forEach((c, i) => {
@@ -6774,15 +7089,35 @@
       if (memState.picks.length === memState.pattern.length) {
         memState.accepting = false;
         document.getElementById("mem-status").textContent = "Perfeito!";
-        addXP(20, 1);
-        completeHabitAuto("jogos", `Memória Visual (Nível ${memState.level})`);
+        if (memState.level >= 5) {
+          finishNativeGame({
+            gameId: "memoria",
+            gameName: "Memória Visual",
+            difficulty: "5 níveis",
+            won: true,
+            scoreLabel: "5/5 níveis concluídos",
+            xp: 35
+          });
+          return;
+        }
         memState.level++;
         setTimeout(startMemRound, 850);
       }
     } else {
       memState.accepting = false;
       cell.classList.add("bg-error/50");
+      const reached = Math.max(0, memState.level - 1);
       document.getElementById("mem-status").textContent = `Você chegou ao Nível ${memState.level}.`;
+      setTimeout(() => {
+        finishNativeGame({
+          gameId: "memoria",
+          gameName: "Memória Visual",
+          difficulty: "5 níveis",
+          won: reached >= 3,
+          scoreLabel: `${reached}/5 níveis superados`,
+          xp: 30
+        });
+      }, 600);
     }
   }
 
@@ -6899,12 +7234,14 @@
           showToast(`Grupo encontrado: ${conexoesState.groups[gIdx].theme}!`);
           if (conexoesState.solvedGroups.length === conexoesState.groups.length) {
             conexoesState.over = true;
-            const done = state.gamesCompletedByDate[todayKey()] || [];
-            if (!done.includes("conexo")) toggleGameDoneToday("conexo", 35);
-            else {
-              addXP(25, 3);
-              completeHabitAuto("jogos", "Conexões nativo concluído");
-            }
+            finishNativeGame({
+              gameId: "conexo",
+              gameName: "Conexões",
+              difficulty: conexoesState.difficulty,
+              won: true,
+              scoreLabel: `${conexoesState.groups.length}/${conexoesState.groups.length} grupos`,
+              xp: 35
+            });
           }
         } else {
           conexoesState.mistakes++;
@@ -6916,7 +7253,15 @@
           if (conexoesState.maxMistakes && conexoesState.mistakes >= conexoesState.maxMistakes) {
             conexoesState.over = true;
             conexoesState.selected = [];
-            showToast("Limite de erros atingido no modo Difícil! Tente um novo jogo.");
+            finishNativeGame({
+              gameId: "conexo",
+              gameName: "Conexões",
+              difficulty: conexoesState.difficulty,
+              won: false,
+              scoreLabel: `${conexoesState.solvedGroups.length}/${conexoesState.groups.length} grupos (limite de erros)`,
+              xp: 35
+            });
+            return;
           } else {
             showToast(almost ? "Quase lá! 3 palavras pertencem ao mesmo grupo." : "Essas 4 não formam um grupo. Tente outra combinação!");
           }
@@ -7000,16 +7345,35 @@
 
         if (guess === palavraState.answerNorm) {
           palavraState.over = true;
+          const tries = palavraState.rows.length;
           if (fb) fb.textContent = `Acertou! A palavra era ${palavraState.answerDisplay} 🎉`;
-          const done = state.gamesCompletedByDate[todayKey()] || [];
-          if (!done.includes("letroso")) toggleGameDoneToday("letroso", 35);
-          else {
-            addXP(25, 2);
-            completeHabitAuto("jogos", `Palavra Secreta: ${palavraState.answerDisplay}`);
-          }
+          renderPalavra();
+          setTimeout(() => {
+            finishNativeGame({
+              gameId: "letroso",
+              gameName: "Palavra Secreta",
+              difficulty: (diffSel && diffSel.value) || "medium",
+              won: true,
+              scoreLabel: `${palavraState.answerDisplay} (${tries}/6 tentativas)`,
+              xp: 35
+            });
+          }, 700);
+          return;
         } else if (palavraState.rows.length >= 6) {
           palavraState.over = true;
           if (fb) fb.textContent = `Fim das tentativas! A palavra era ${palavraState.answerDisplay}.`;
+          renderPalavra();
+          setTimeout(() => {
+            finishNativeGame({
+              gameId: "letroso",
+              gameName: "Palavra Secreta",
+              difficulty: (diffSel && diffSel.value) || "medium",
+              won: false,
+              scoreLabel: `Era ${palavraState.answerDisplay} (0/1)`,
+              xp: 35
+            });
+          }, 1100);
+          return;
         } else if (fb) {
           fb.textContent = "";
         }
@@ -7207,12 +7571,18 @@
                 line.forEach((k) => wsState.foundCells.add(k));
                 showToast(`Palavra encontrada: ${match.display}!`);
                 if (wsState.foundWords.size === b.placed.length) {
-                  const done = state.gamesCompletedByDate[todayKey()] || [];
-                  if (!done.includes("rachacuca")) toggleGameDoneToday("rachacuca", 30);
-                  else {
-                    addXP(20, 3);
-                    completeHabitAuto("jogos", `Caça-Palavras (${b.themeName})`);
-                  }
+                  renderWS();
+                  setTimeout(() => {
+                    finishNativeGame({
+                      gameId: "rachacuca",
+                      gameName: "Caça-Palavras",
+                      difficulty: b.difficulty || "medium",
+                      won: true,
+                      scoreLabel: `${b.placed.length}/${b.placed.length} palavras · ${b.themeName}`,
+                      xp: 30
+                    });
+                  }, 500);
+                  return;
                 }
               }
             }
@@ -7338,12 +7708,18 @@
         const ok = ordenaState.current.every((x, i) => i === 0 || ordenaState.current[i - 1].value <= x.value);
         if (ok) {
           ordenaState.solved = true;
-          const done = state.gamesCompletedByDate[todayKey()] || [];
-          if (!done.includes("ordeno")) toggleGameDoneToday("ordeno", 30);
-          else {
-            addXP(20, 2);
-            completeHabitAuto("jogos", `Ordena: ${ordenaState.title}`);
-          }
+          renderOrdena();
+          setTimeout(() => {
+            finishNativeGame({
+              gameId: "ordeno",
+              gameName: "Ordena",
+              difficulty: (diffSel && diffSel.value) || "medium",
+              won: true,
+              scoreLabel: `${ordenaState.current.length}/${ordenaState.current.length} itens ordenados`,
+              xp: 30
+            });
+          }, 700);
+          return;
         }
         renderOrdena();
       });
@@ -7435,13 +7811,17 @@
             const allRight = keys.every((kk) => cwState.values[kk] === cwState.answers[kk]);
             if (allRight && !cwState.solved) {
               cwState.solved = true;
-              const done = state.gamesCompletedByDate[todayKey()] || [];
-              if (!done.includes("coquetel")) toggleGameDoneToday("coquetel", 40);
-              else {
-                addXP(30, 4);
-                completeHabitAuto("jogos", `Cruzadinha: ${p.title}`);
-              }
               renderCW();
+              setTimeout(() => {
+                finishNativeGame({
+                  gameId: "coquetel",
+                  gameName: "Cruzadinha",
+                  difficulty: (diffSel && diffSel.value) || "medium",
+                  won: true,
+                  scoreLabel: `${p.words.length}/${p.words.length} palavras · ${p.title}`,
+                  xp: 40
+                });
+              }, 500);
               return;
             }
             const wrong = clean && clean !== cwState.answers[k];
@@ -7489,24 +7869,24 @@
     loadCW(false);
   }
 
-  // ==================== NATIVE GAME: EXPRESSO VERBAL (anagrama rápido — 3 dificuldades) ====================
-  let expressoState = { target: null, tiles: [], picked: [], score: 0 };
+  // ==================== NATIVE GAME: EXPRESSO VERBAL (3 palavras por desafio diário) ====================
+  let expressoState = { queue: [], roundIdx: 0, target: null, tiles: [], picked: [], score: 0, over: false };
 
   function initExpresso() {
     if (!document.getElementById("expresso-letters")) return;
     const diffSel = document.getElementById("expresso-diff-select");
-    const newBtn = document.getElementById("expresso-new-btn");
     const clearBtn = document.getElementById("expresso-clear-btn");
 
-    const loadWord = () => {
-      const diff = (diffSel && diffSel.value) || "medium";
-      const bank = (window.REBRAIN_EXPRESSO_BY_DIFF && window.REBRAIN_EXPRESSO_BY_DIFF[diff]) || [];
-      if (!bank.length) return;
-      const pick = bank[Math.floor(Math.random() * bank.length)];
+    const loadCurrentWord = () => {
+      const pick = expressoState.queue[expressoState.roundIdx];
+      if (!pick) return;
       const letters = pick.word.split("");
-      for (let i = letters.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [letters[i], letters[j]] = [letters[j], letters[i]];
+      for (let tries = 0; tries < 6; tries++) {
+        for (let i = letters.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [letters[i], letters[j]] = [letters[j], letters[i]];
+        }
+        if (letters.join("") !== pick.word) break;
       }
       expressoState.target = pick;
       expressoState.tiles = letters.map((ch, idx) => ({ id: idx, ch, used: false }));
@@ -7514,15 +7894,29 @@
       renderExpresso();
     };
 
+    const startMatch = () => {
+      const diff = (diffSel && diffSel.value) || "medium";
+      const bank = [...((window.REBRAIN_EXPRESSO_BY_DIFF && window.REBRAIN_EXPRESSO_BY_DIFF[diff]) || [])];
+      for (let i = bank.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [bank[i], bank[j]] = [bank[j], bank[i]];
+      }
+      expressoState = { queue: bank.slice(0, 3), roundIdx: 0, target: null, tiles: [], picked: [], score: 0, over: false };
+      resetGameTimer("expresso");
+      loadCurrentWord();
+    };
+
     const renderExpresso = () => {
       const hintEl = document.getElementById("expresso-hint");
       const ansEl = document.getElementById("expresso-answer");
       const letEl = document.getElementById("expresso-letters");
       const scoreEl = document.getElementById("expresso-score");
+      const roundBadge = document.getElementById("expresso-round-badge");
       if (!expressoState.target || !ansEl || !letEl) return;
 
       if (hintEl) hintEl.textContent = `Dica: ${expressoState.target.hint}`;
-      if (scoreEl) scoreEl.textContent = `${expressoState.score} ${expressoState.score === 1 ? "acerto" : "acertos"}`;
+      if (scoreEl) scoreEl.textContent = `${expressoState.score} / 3 acertos`;
+      if (roundBadge) roundBadge.textContent = `${Math.min(3, expressoState.roundIdx + 1)} / 3`;
 
       const len = expressoState.target.word.length;
       ansEl.innerHTML = Array.from({ length: len }, (_, i) => {
@@ -7546,6 +7940,7 @@
 
       ansEl.querySelectorAll("[data-exp-undo]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          if (expressoState.over) return;
           const i = Number(btn.dataset.expUndo);
           const item = expressoState.picked[i];
           if (!item) return;
@@ -7557,6 +7952,7 @@
 
       letEl.querySelectorAll("[data-exp-tile]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          if (expressoState.over) return;
           const id = Number(btn.dataset.expTile);
           const tile = expressoState.tiles.find((x) => x.id === id);
           if (!tile || tile.used) return;
@@ -7566,16 +7962,26 @@
           if (built.length === expressoState.target.word.length) {
             if (built === expressoState.target.word) {
               expressoState.score++;
-              showToast(`Perfeito! ${expressoState.target.display || expressoState.target.word} 🎉`);
-              if (expressoState.score >= 3) {
-                const done = state.gamesCompletedByDate[todayKey()] || [];
-                if (!done.includes("expresso")) toggleGameDoneToday("expresso", 30);
-                else {
-                  addXP(15, 2);
-                  completeHabitAuto("jogos", "Expresso Verbal concluído");
-                }
+              const solvedWord = expressoState.target.display || expressoState.target.word;
+              if (expressoState.score >= 3 || expressoState.roundIdx >= expressoState.queue.length - 1) {
+                expressoState.over = true;
+                renderExpresso();
+                setTimeout(() => {
+                  finishNativeGame({
+                    gameId: "expresso",
+                    gameName: "Expresso Verbal",
+                    difficulty: (diffSel && diffSel.value) || "medium",
+                    won: true,
+                    scoreLabel: `${expressoState.score}/3 palavras`,
+                    xp: 30
+                  });
+                }, 550);
+                return;
+              } else {
+                showToast(`Acertou ${solvedWord}! (${expressoState.score}/3)`);
+                expressoState.roundIdx++;
+                setTimeout(loadCurrentWord, 600);
               }
-              setTimeout(loadWord, 650);
             } else {
               showToast("Ainda não é essa palavra — tente outra ordem!");
             }
@@ -7585,16 +7991,22 @@
       });
     };
 
-    if (diffSel) diffSel.addEventListener("change", loadWord);
-    if (newBtn) newBtn.addEventListener("click", loadWord);
+    if (diffSel) diffSel.addEventListener("change", startMatch);
     if (clearBtn) {
       clearBtn.addEventListener("click", () => {
+        if (expressoState.over) return;
         expressoState.tiles.forEach((t) => (t.used = false));
         expressoState.picked = [];
         renderExpresso();
       });
     }
-    loadWord();
+
+    const lockBackBtn = document.getElementById("game-lock-back-btn");
+    if (lockBackBtn) {
+      lockBackBtn.addEventListener("click", () => setGameSubtab("hub"));
+    }
+
+    startMatch();
   }
 
   // ==================== SETTINGS & GOOGLE DRIVE ====================

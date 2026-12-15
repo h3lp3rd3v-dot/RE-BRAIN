@@ -1735,10 +1735,52 @@
             <span id="games-daily-counter" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 jogos concluídos hoje</span>
           </div>
 
+          <!-- Live Match Timer + Record Bar (visible inside active native games) -->
+          <div id="game-live-bar" hidden class="px-4 py-2.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5 font-mono text-title-md text-light-primary dark:text-soft-neon-pink tabular-nums">
+                <span class="material-symbols-outlined text-[18px]">timer</span>
+                <span id="game-live-timer">00:00</span>
+              </span>
+              <span id="game-live-record" class="font-mono text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Recorde: —</span>
+            </div>
+            <span class="font-label text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Desafio diário · 1 partida por dia</span>
+          </div>
+
+          <!-- Daily Lock Card (shown when today's match of the selected game is already finished!) -->
+          <article id="game-daily-lock-card" hidden class="max-w-lg mx-auto w-full p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-vibrant-rose/40 shadow-sm flex flex-col items-center text-center gap-gutter-md">
+            <span class="w-12 h-12 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center">
+              <span class="material-symbols-outlined text-2xl">emoji_events</span>
+            </span>
+            <div class="flex flex-col gap-1">
+              <span class="font-mono text-[11px] uppercase tracking-wider text-light-primary dark:text-soft-neon-pink">Desafio de hoje concluído ✓</span>
+              <h2 id="game-lock-title" class="font-headline text-headline-lg">Partida Finalizada</h2>
+              <p id="game-lock-result" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+            </div>
+            <div class="grid grid-cols-3 gap-2 w-full">
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="block font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Tempo hoje</span>
+                <span id="game-lock-time" class="font-mono text-title-md tabular-nums">00:00</span>
+              </div>
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="block font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Melhor tempo</span>
+                <span id="game-lock-best" class="font-mono text-title-md text-light-primary dark:text-soft-neon-pink tabular-nums">—</span>
+              </div>
+              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="block font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Acertos totais</span>
+                <span id="game-lock-wins" class="font-mono text-title-md tabular-nums">0</span>
+              </div>
+            </div>
+            <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Próximo desafio disponível amanhã em <strong id="game-lock-countdown" class="text-light-primary dark:text-soft-neon-pink tabular-nums">--:--:--</strong>
+            </p>
+            <button id="game-lock-back-btn" type="button" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Voltar ao Hub &amp; Ranking</button>
+          </article>
+
           <!-- Sub-view: Hub de Jogos -->
-          <div id="game-subview-hub" class="flex flex-col gap-gutter-md">
+          <div id="game-subview-hub" class="flex flex-col gap-gutter-lg">
             <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              <strong>Murdoku</strong> roda embutido direto aqui dentro. Os demais sites bloqueiam iframe por segurança do navegador, então abrem em janela limpa ao lado — marque cada um como concluído ao terminar para acompanhar sua constância cognitiva.
+              Cada jogo nativo tem <strong>1 partida diária</strong> com cronômetro e ranking de acertos e melhores tempos — ao concluir, conta automaticamente nas suas <strong>Sessões</strong>, <strong>Hábitos</strong> e <strong>Agenda</strong> e libera novamente no dia seguinte!
             </p>
             <div id="games-return-banner" hidden class="p-3.5 rounded-lg bg-light-primary-container/70 dark:bg-dark-primary-container/70 border border-vibrant-rose/40 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -1756,6 +1798,22 @@
               </div>
             </div>
             <div id="games-hub-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-md"></div>
+
+            <!-- Ranking Pessoal, Acertos & Melhores Tempos -->
+            <article id="games-ranking-card" class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Ranking Pessoal &amp; Recordes</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe seus acertos, melhor tempo e histórico das partidas diárias (também somadas em Cadernos &amp; Sessões).</p>
+                </div>
+                <span id="games-ranking-summary" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 partidas registradas</span>
+              </div>
+              <div id="games-ranking-table" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-sm"></div>
+              <div class="flex flex-col gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Histórico recente de partidas</span>
+                <div id="games-ranking-history" class="flex flex-col gap-1.5 max-h-[240px] overflow-y-auto pr-1"></div>
+              </div>
+            </article>
           </div>
 
           <!-- Sub-view: Murdoku Live Embed -->
@@ -1983,13 +2041,13 @@
             </article>
           </div>
 
-          <!-- Sub-view: Expresso Verbal (Nativo inspirado no Expresso) -->
+          <!-- Sub-view: Expresso Verbal (Nativo inspirado no Expresso — 3 palavras por partida diária) -->
           <div id="game-subview-expresso" hidden>
             <article class="max-w-lg mx-auto p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center text-center gap-gutter-md">
               <div class="w-full flex flex-wrap items-center justify-between gap-2 text-left">
                 <div>
                   <h2 class="font-headline text-headline-md">Expresso Verbal</h2>
-                  <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique nas letras embaralhadas na ordem certa para formar a palavra.</p>
+                  <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Resolva <strong>3 palavras</strong> seguidas para concluir o desafio de hoje.</p>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <select id="expresso-diff-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1">
@@ -1997,7 +2055,7 @@
                     <option value="medium" selected>Médio (6 letras)</option>
                     <option value="hard">Difícil (7+ letras)</option>
                   </select>
-                  <button id="expresso-new-btn" type="button" class="px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Próxima</button>
+                  <span id="expresso-round-badge" class="font-mono text-mono-sm px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">1 / 3</span>
                 </div>
               </div>
               <p id="expresso-hint" class="px-3.5 py-2 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md w-full"></p>
@@ -2005,7 +2063,7 @@
               <div id="expresso-letters" class="flex flex-wrap justify-center gap-2"></div>
               <div class="flex items-center gap-2">
                 <button id="expresso-clear-btn" type="button" class="px-3.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm cursor-pointer">Limpar</button>
-                <span id="expresso-score" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0 acertos</span>
+                <span id="expresso-score" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0 / 3 acertos</span>
               </div>
             </article>
           </div>
@@ -3089,6 +3147,6 @@
 
   <script src="/static/topics.js?v=4"></script>
   <script src="/static/games.js?v=4"></script>
-  <script src="/static/app.js?v=24"></script>
+  <script src="/static/app.js?v=25"></script>
 </body>
 </html>
