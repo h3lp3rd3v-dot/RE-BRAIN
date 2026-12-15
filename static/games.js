@@ -57,27 +57,31 @@ window.REBRAIN_GAMES = [
     id: "expresso",
     name: "Expresso",
     pillar: "Agilidade Verbal",
-    description: "Forme palavras conectadas rapidamente estimulando fluência lexical.",
+    description: "Desembaralhe letras e forme palavras com agilidade verbal (disponível nativo aqui sem login!).",
     url: "https://expresso.ac/br/",
     icon: "speed",
     embeddable: false,
+    hasNative: true,
+    nativeTab: "expresso",
     xp: 30
   },
   {
     id: "ordeno",
     name: "Ordeno",
     pillar: "Sequência & Lógica",
-    description: "Coloque itens e eventos na ordem correta exercitando memória e raciocínio.",
+    description: "Coloque fatos, eventos e grandezas na ordem correta (disponível nativo aqui sem login!).",
     url: "https://ordeno.ws/br/",
     icon: "swap_vert",
     embeddable: false,
+    hasNative: true,
+    nativeTab: "ordena",
     xp: 30
   },
   {
     id: "sudoku",
     name: "Sudoku",
     pillar: "Lógica Numérica",
-    description: "Clássico treino de raciocínio lógico (disponível nativo aqui ou no Sudoku.com).",
+    description: "Clássico treino de raciocínio lógico com anotações, teclado 1–9 e níveis (disponível nativo aqui!).",
     url: "https://sudoku.com/br",
     icon: "grid_on",
     embeddable: false,
@@ -89,10 +93,12 @@ window.REBRAIN_GAMES = [
     id: "coquetel",
     name: "Palavras Cruzadas",
     pillar: "Conhecimento Geral",
-    description: "Palavras cruzadas clássicas da Coquetel para memória semântica.",
+    description: "Palavras cruzadas interativas em português com 3 níveis de dificuldade (sem login!).",
     url: "https://www.coquetel.com.br/jogos/palavras-cruzadas",
     icon: "border_all",
     embeddable: false,
+    hasNative: true,
+    nativeTab: "cruzadinha",
     xp: 40
   },
   {
@@ -218,7 +224,8 @@ window.REBRAIN_CONEXOES_POOL = [
   { theme: "Objetos de Estudo", words: ["CADERNO", "CANETA", "MARCADOR", "RÉGUA"] }
 ];
 
-window.generateConexoesBoard = function () {
+window.generateConexoesBoard = function (difficulty = "medium") {
+  const groupCount = difficulty === "easy" ? 3 : 4;
   const pool = [...window.REBRAIN_CONEXOES_POOL];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -227,7 +234,7 @@ window.generateConexoesBoard = function () {
   const chosen = [];
   const usedWords = new Set();
   for (const cat of pool) {
-    if (chosen.length === 4) break;
+    if (chosen.length === groupCount) break;
     if (cat.words.some((w) => usedWords.has(w))) continue;
     cat.words.forEach((w) => usedWords.add(w));
     chosen.push(cat);
@@ -240,58 +247,74 @@ window.generateConexoesBoard = function () {
     const j = Math.floor(Math.random() * (i + 1));
     [cards[i], cards[j]] = [cards[j], cards[i]];
   }
-  return { groups: chosen, cards };
+  return { groups: chosen, cards, difficulty, maxMistakes: difficulty === "hard" ? 4 : null };
 };
 
-// ==================== PALAVRA SECRETA (estilo Letroso / Termo em PT-BR) ====================
-window.REBRAIN_PALAVRA_WORDS = [
-  "MENTE", "CALMA", "RITMO", "LIVRO", "SONHO", "IDEIA", "FOCAR", "SABER",
-  "PLENO", "NOBRE", "FORÇA", "SORTE", "CLARO", "PAUSA", "CANTO", "TAROT",
-  "PLANO", "TEMPO", "VIVER", "FLUIR", "VERBO", "VOZES", "NOITE", "MANHÃ",
-  "BRISA", "FLORA", "LUZES", "TERRA", "VENTO", "MARES", "CHUVA", "ASTRO",
-  "PODER", "CRIAR", "FALAR", "ORDEM", "LOGOS", "ÉTICA", "SÁBIO", "FÉRIA",
-  "POEMA", "VERSO", "PROSA", "LETRA", "TEXTO", "FRASE", "NOTAS", "LINHA",
-  "CHAVE", "PORTA", "PONTE", "NORTE", "SULCO", "CAMPO", "MONTE", "PRAIA",
-  "SERRA", "GRAÇA", "VIGOR", "SAÚDE", "CORPO", "ALMAS", "PULSO", "PELE",
-  "CORES", "VERDE", "PRETO", "CINZA", "LILÁS", "ROSAS", "FRUTO", "FOLHA",
-  "DOCES", "CAFÉS", "TRIGO", "MELÃO", "LIMÃO", "CACAU", "AMORA", "MANGA",
-  "PENSAR", "LEVAR", "ANDAR", "OLHAR", "OUVIR", "SORRIR", "AMIGO", "MUNDO"
-].filter((w) => w.length === 5);
+// ==================== PALAVRA SECRETA (Fácil 4, Médio 5, Difícil 6 letras) ====================
+window.REBRAIN_PALAVRA_BY_DIFF = {
+  easy: [
+    "FOCO", "ALMA", "VIDA", "LUAR", "AMOR", "PAZO".replace("PAZO", "PATO"), "FLOR", "CASA",
+    "LAGO", "MARÉ", "SOIS", "SOLO", "VENT", "NOTA", "SOMO", "ARTE",
+    "VOAR", "CAIR", "LIDO", "REAL", "VELA", "SEDA", "OURO", "PELE",
+    "CAFÉ", "DOCE", "FRIO", "LEVE", "PURO", "SINO", "RAIO", "GOTA"
+  ].filter((w) => w.length === 4 && !["VENT", "SOMO", "SOIS"].includes(w)),
+  medium: [
+    "MENTE", "CALMA", "RITMO", "LIVRO", "SONHO", "IDEIA", "FOCAR", "SABER",
+    "PLENO", "NOBRE", "FORÇA", "SORTE", "CLARO", "PAUSA", "CANTO", "TAROT",
+    "PLANO", "TEMPO", "VIVER", "FLUIR", "VERBO", "VOZES", "NOITE", "MANHÃ",
+    "BRISA", "FLORA", "LUZES", "TERRA", "VENTO", "MARES", "CHUVA", "ASTRO",
+    "PODER", "CRIAR", "FALAR", "ORDEM", "LOGOS", "ÉTICA", "SÁBIO", "FÉRIA",
+    "POEMA", "VERSO", "PROSA", "LETRA", "TEXTO", "FRASE", "NOTAS", "LINHA",
+    "CHAVE", "PORTA", "PONTE", "NORTE", "SULCO", "CAMPO", "MONTE", "PRAIA",
+    "SERRA", "GRAÇA", "VIGOR", "SAÚDE", "CORPO", "ALMAS", "PULSO", "CORES",
+    "VERDE", "PRETO", "CINZA", "LILÁS", "ROSAS", "FRUTO", "FOLHA", "DOCES",
+    "TRIGO", "MELÃO", "LIMÃO", "CACAU", "AMORA", "MANGA", "AMIGO", "MUNDO"
+  ].filter((w) => w.length === 5),
+  hard: [
+    "ESTUDO", "ESCRITA".slice(0, 6), "PENSAR", "SENTIR", "SÉCULO", "MÚSICA", "HÁBITO", "AGENDA",
+    "DIÁRIO", "CLAREZ", "SERENO", "ESCURO", "BRILHO", "QUENTE", "JARDIM", "CAMPO",
+    "CIDADE", "CAMINH", "SONHAR", "FLORES", "NUVENS", "PLANET", "ÓRBITA", "COMETA",
+    "ESPELH", "VIOLÃO", "CANETA", "FOLHAS", "VERÃO", "OUTONO", "TECLAD", "IDIOMA",
+    "LÍNGUA", "POESIA", "FÁBULA", "LÓGICA", "ESCOLH", "FORÇAS", "TREINO", "CORRER",
+    "DANÇAR", "PINTAR", "CANTAR", "LEITOR", "AUTORA", "SÁBIOS", "PALMAS", "FRUTAS"
+  ].filter((w) => w.length === 6 && !["ESCRIT", "CLAREZ", "CAMINH", "PLANET", "ESPELH", "TECLAD", "ESCOLH"].includes(w))
+};
+window.REBRAIN_PALAVRA_WORDS = window.REBRAIN_PALAVRA_BY_DIFF.medium;
 
-// ==================== CAÇA-PALAVRAS AUTOMÁTICO (gerador procedural 10x10) ====================
+// ==================== CAÇA-PALAVRAS AUTOMÁTICO (Fácil 8x8, Médio 10x10, Difícil 12x12) ====================
 window.REBRAIN_WORDSEARCH_THEMES = [
-  { name: "Cognição & Foco", words: ["MENTE", "FOCO", "CALMA", "IDEIA", "RITMO", "LOGICA"] },
-  { name: "Natureza & Paz", words: ["FLORA", "BRISA", "CHUVA", "MONTE", "FOLHA", "SOLAR"] },
-  { name: "Idiomas & Estudo", words: ["LIVRO", "VERBO", "FRASE", "NOTAS", "VOZES", "ESTUDO"] },
-  { name: "Arte & Hobbies", words: ["CANTO", "TAROT", "CORES", "POEMA", "PIANO", "TRAÇO"] },
-  { name: "Rotina & Autocuidado", words: ["SAUDE", "SONO", "PELE", "AGUA", "CORPO", "TREINO"] },
-  { name: "Astronomia", words: ["MARTE", "VENUS", "ASTRO", "COMETA", "ORBITA", "LUAR"] },
-  { name: "Sabores & Café", words: ["CAFE", "CACAU", "LIMAO", "MANGA", "MELAO", "AMORA"] },
-  { name: "Palavras de Sabedoria", words: ["SABER", "ETICA", "ORDEM", "TEMPO", "PAUSA", "CLARO"] }
+  { name: "Cognição & Foco", words: ["MENTE", "FOCO", "CALMA", "IDEIA", "RITMO", "LOGICA", "SABER", "CLARO"] },
+  { name: "Natureza & Paz", words: ["FLORA", "BRISA", "CHUVA", "MONTE", "FOLHA", "SOLAR", "VENTO", "TERRA"] },
+  { name: "Idiomas & Estudo", words: ["LIVRO", "VERBO", "FRASE", "NOTAS", "VOZES", "ESTUDO", "TEXTO", "LETRA"] },
+  { name: "Arte & Hobbies", words: ["CANTO", "TAROT", "CORES", "POEMA", "PIANO", "TRACO", "HARPA", "ARTE"] },
+  { name: "Rotina & Autocuidado", words: ["SAUDE", "SONO", "PELE", "AGUA", "CORPO", "TREINO", "PAUSA", "VIGOR"] },
+  { name: "Astronomia", words: ["MARTE", "VENUS", "ASTRO", "COMETA", "ORBITA", "LUAR", "TERRA", "SOLAR"] },
+  { name: "Sabores & Café", words: ["CAFE", "CACAU", "LIMAO", "MANGA", "MELAO", "AMORA", "DOCE", "TRIGO"] },
+  { name: "Palavras de Sabedoria", words: ["SABER", "ETICA", "ORDEM", "TEMPO", "PAUSA", "CLARO", "RAZAO", "PLENO"] }
 ];
 
-window.generateWordSearch = function (themeIndex) {
+window.generateWordSearch = function (themeIndex, difficulty = "medium") {
   const themes = window.REBRAIN_WORDSEARCH_THEMES;
   const idx = typeof themeIndex === "number" ? themeIndex % themes.length : Math.floor(Math.random() * themes.length);
   const theme = themes[idx];
-  const size = 10;
+  const size = difficulty === "easy" ? 8 : difficulty === "hard" ? 12 : 10;
+  const wordLimit = difficulty === "easy" ? 5 : difficulty === "hard" ? 8 : 6;
   const grid = Array.from({ length: size }, () => Array(size).fill(""));
-  const dirs = [
-    [0, 1],  // horizontal →
-    [1, 0],  // vertical ↓
-    [1, 1],  // diagonal ↘
-    [0, -1], // horizontal ←
-    [-1, 0]  // vertical ↑
-  ];
+  const dirs =
+    difficulty === "easy"
+      ? [[0, 1], [1, 0]]
+      : difficulty === "hard"
+      ? [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1], [-1, 1]]
+      : [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0]];
   const placed = [];
 
   const cleanWord = (w) =>
     w.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z]/g, "");
 
-  for (const raw of theme.words) {
+  for (const raw of theme.words.slice(0, wordLimit)) {
     const word = cleanWord(raw);
     let ok = false;
-    for (let attempt = 0; attempt < 160 && !ok; attempt++) {
+    for (let attempt = 0; attempt < 200 && !ok; attempt++) {
       const [dr, dc] = dirs[Math.floor(Math.random() * dirs.length)];
       const r0 = Math.floor(Math.random() * size);
       const c0 = Math.floor(Math.random() * size);
@@ -327,5 +350,246 @@ window.generateWordSearch = function (themeIndex) {
       }
     }
   }
-  return { themeIndex: idx, themeName: theme.name, size, grid, placed };
+  return { themeIndex: idx, themeName: theme.name, difficulty, size, grid, placed };
+};
+
+// ==================== SUDOKU PROCEDURAL GENERATOR (Fácil / Médio / Difícil) ====================
+window.generateSudokuPuzzle = function (difficulty = "easy") {
+  // Base valid complete 9x9 Sudoku solution
+  const base = [
+    5,3,4,6,7,8,9,1,2,
+    6,7,2,1,9,5,3,4,8,
+    1,9,8,3,4,2,5,6,7,
+    8,5,9,7,6,1,4,2,3,
+    4,2,6,8,5,3,7,9,1,
+    7,1,3,9,2,4,8,5,6,
+    9,6,1,5,3,7,2,8,4,
+    2,8,7,4,1,9,6,3,5,
+    3,4,5,2,8,6,1,7,9
+  ];
+  const shuffle = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  // 1) Random digit relabeling
+  const digitMap = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  // 2) Random row order within bands + band order
+  const rowBands = shuffle([0, 1, 2]);
+  const rowOrder = [];
+  rowBands.forEach((b) => shuffle([0, 1, 2]).forEach((r) => rowOrder.push(b * 3 + r)));
+  // 3) Random col order within stacks + stack order
+  const colStacks = shuffle([0, 1, 2]);
+  const colOrder = [];
+  colStacks.forEach((s) => shuffle([0, 1, 2]).forEach((c) => colOrder.push(s * 3 + c)));
+  const transpose = Math.random() < 0.5;
+
+  const solution = Array(81).fill(0);
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const sr = rowOrder[r];
+      const sc = colOrder[c];
+      const val = digitMap[base[sr * 9 + sc] - 1];
+      const idx = transpose ? c * 9 + r : r * 9 + c;
+      solution[idx] = val;
+    }
+  }
+
+  const clues = difficulty === "hard" ? 26 : difficulty === "medium" ? 33 : 42;
+  const puzzle = [...solution];
+  const removeOrder = shuffle(Array.from({ length: 81 }, (_, i) => i));
+  const toRemove = 81 - clues;
+  for (let i = 0; i < toRemove; i++) {
+    puzzle[removeOrder[i]] = 0;
+  }
+  return { difficulty, puzzle, solution };
+};
+
+// ==================== ORDENA (estilo Ordeno — Fácil 4, Médio 5, Difícil 6 itens) ====================
+window.REBRAIN_ORDENA_CHALLENGES = [
+  {
+    title: "Planetas do mais próximo ao mais distante do Sol",
+    unit: "",
+    items: [
+      { label: "Mercúrio", value: 1, hint: "1º planeta" },
+      { label: "Vênus", value: 2, hint: "2º planeta" },
+      { label: "Terra", value: 3, hint: "3º planeta" },
+      { label: "Marte", value: 4, hint: "4º planeta" },
+      { label: "Júpiter", value: 5, hint: "5º planeta" },
+      { label: "Saturno", value: 6, hint: "6º planeta" }
+    ]
+  },
+  {
+    title: "Invenções da mais antiga para a mais recente",
+    items: [
+      { label: "Imprensa de Gutenberg", value: 1440, hint: "1440" },
+      { label: "Máquina a vapor", value: 1712, hint: "1712" },
+      { label: "Telefone", value: 1876, hint: "1876" },
+      { label: "Avião (14-Bis)", value: 1906, hint: "1906" },
+      { label: "Chegada à Lua", value: 1969, hint: "1969" },
+      { label: "World Wide Web", value: 1989, hint: "1989" }
+    ]
+  },
+  {
+    title: "Países do menor para o maior em território",
+    items: [
+      { label: "Portugal", value: 92, hint: "92 mil km²" },
+      { label: "Japão", value: 378, hint: "378 mil km²" },
+      { label: "França", value: 551, hint: "551 mil km²" },
+      { label: "Argentina", value: 2780, hint: "2,78 mi km²" },
+      { label: "Brasil", value: 8516, hint: "8,51 mi km²" },
+      { label: "Rússia", value: 17100, hint: "17,1 mi km²" }
+    ]
+  },
+  {
+    title: "Livros da Bíblia na ordem em que aparecem",
+    items: [
+      { label: "Gênesis", value: 1, hint: "1º livro" },
+      { label: "Êxodo", value: 2, hint: "2º livro" },
+      { label: "Salmos", value: 19, hint: "19º livro" },
+      { label: "Provérbios", value: 20, hint: "20º livro" },
+      { label: "Mateus", value: 40, hint: "40º livro" },
+      { label: "Apocalipse", value: 66, hint: "66º livro" }
+    ]
+  },
+  {
+    title: "Ordem ideal de uma rotina de Skincare (do 1º ao último passo)",
+    items: [
+      { label: "Demaquilante / Cleansing Oil", value: 1, hint: "Passo 1" },
+      { label: "Sabonete facial", value: 2, hint: "Passo 2" },
+      { label: "Tônico / Essência", value: 3, hint: "Passo 3" },
+      { label: "Sérum de tratamento", value: 4, hint: "Passo 4" },
+      { label: "Hidratante", value: 5, hint: "Passo 5" },
+      { label: "Protetor solar", value: 6, hint: "Passo 6" }
+    ]
+  },
+  {
+    title: "Escala musical das notas (do grave ao agudo)",
+    items: [
+      { label: "Dó (C)", value: 1, hint: "1ª nota" },
+      { label: "Ré (D)", value: 2, hint: "2ª nota" },
+      { label: "Mi (E)", value: 3, hint: "3ª nota" },
+      { label: "Fá (F)", value: 4, hint: "4ª nota" },
+      { label: "Sol (G)", value: 5, hint: "5ª nota" },
+      { label: "Lá (A)", value: 6, hint: "6ª nota" }
+    ]
+  },
+  {
+    title: "Unidades de tempo da menor para a maior",
+    items: [
+      { label: "Milissegundo", value: 1, hint: "0,001s" },
+      { label: "Segundo", value: 2, hint: "1s" },
+      { label: "Minuto", value: 3, hint: "60s" },
+      { label: "Hora", value: 4, hint: "60 min" },
+      { label: "Semana", value: 5, hint: "7 dias" },
+      { label: "Século", value: 6, hint: "100 anos" }
+    ]
+  }
+];
+
+// ==================== EXPRESSO VERBAL (estilo Expresso — anagrama rápido) ====================
+window.REBRAIN_EXPRESSO_BY_DIFF = {
+  easy: [
+    { word: "CALMA", hint: "Tranquilidade, paz interior" },
+    { word: "LIVRO", hint: "Objeto cheio de páginas e histórias" },
+    { word: "RITMO", hint: "Cadência na música ou na rotina" },
+    { word: "CANTO", hint: "Arte de usar a voz musicalmente" },
+    { word: "FLORA", hint: "Conjunto de plantas de uma região" },
+    { word: "IDEIA", hint: "Pensamento criativo ou solução" },
+    { word: "SONHO", hint: "O que imaginamos dormindo ou desejamos realizar" },
+    { word: "CHUVA", hint: "Água que cai das nuvens" }
+  ],
+  medium: [
+    { word: "HABITO", display: "HÁBITO", hint: "Ação repetida que constrói constância" },
+    { word: "DIARIO", display: "DIÁRIO", hint: "Caderno de reflexões pessoais" },
+    { word: "ESTUDO", display: "ESTUDO", hint: "Dedicação para aprender algo novo" },
+    { word: "SERENO", display: "SERENO", hint: "Calmo, tranquilo, sem agitação" },
+    { word: "MUSICA", display: "MÚSICA", hint: "Arte dos sons e melodias" },
+    { word: "IDIOMA", display: "IDIOMA", hint: "Língua falada por um povo" },
+    { word: "JARDIM", display: "JARDIM", hint: "Espaço cultivado com flores e plantas" },
+    { word: "ORBITA", display: "ÓRBITA", hint: "Trajetória de um planeta ao redor do Sol" }
+  ],
+  hard: [
+    { word: "CADERNO", display: "CADERNO", hint: "Onde guardamos anotações e resumos" },
+    { word: "LEITURA", display: "LEITURA", hint: "Prática de interpretar textos e livros" },
+    { word: "MEMORIA", display: "MEMÓRIA", hint: "Capacidade do cérebro de guardar lembranças" },
+    { word: "FOCANDO", display: "FOCANDO", hint: "Mantendo atenção total no presente" },
+    { word: "PALAVRA", display: "PALAVRA", hint: "Unidade básica da linguagem" },
+    { word: "ENERGIA", display: "ENERGIA", hint: "Disposição física e mental" },
+    { word: "ORATORIA", display: "ORATÓRIA", hint: "Arte de falar bem em público" },
+    { word: "EXERCICIO", display: "EXERCÍCIO", hint: "Movimento corporal para saúde" }
+  ]
+};
+
+// ==================== CRUZADINHA NATIVA (Fácil / Médio / Difícil) ====================
+window.REBRAIN_CROSSWORDS_BY_DIFF = {
+  easy: [
+    {
+      title: "Mente & Calma",
+      rows: 5,
+      cols: 6,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 1, answer: "CALMA", clue: "Tranquilidade, ausência de pressa" },
+        { num: 2, dir: "V", r: 0, c: 2, answer: "ARTE", clue: "Expressão criativa como canto ou pintura" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "RITMO", clue: "Cadência constante na rotina" },
+        { num: 4, dir: "V", r: 2, c: 4, answer: "ORO", clue: "Forma do verbo orar na 1ª pessoa" }
+      ]
+    },
+    {
+      title: "Estudo & Luz",
+      rows: 5,
+      cols: 6,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "LIVRO", clue: "Companheiro de leitura diária" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "LUAR", clue: "Brilho suave da lua à noite" },
+        { num: 3, dir: "H", r: 3, c: 0, answer: "RAIO", clue: "Feixe de luz ou descarga elétrica" },
+        { num: 4, dir: "V", r: 0, c: 3, answer: "RIO", clue: "Curso natural de água doce" }
+      ]
+    }
+  ],
+  medium: [
+    {
+      title: "Rotina Cognitiva",
+      rows: 6,
+      cols: 7,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "MENTE", clue: "Centro do pensamento e cognição" },
+        { num: 2, dir: "V", r: 0, c: 4, answer: "ESTUDO", clue: "Prática dedicada ao aprendizado" },
+        { num: 3, dir: "H", r: 2, c: 2, answer: "NOTAS", clue: "Registros escritos no caderno" },
+        { num: 4, dir: "H", r: 4, c: 2, answer: "VIDA", clue: "Existência e vitalidade" },
+        { num: 5, dir: "H", r: 5, c: 1, answer: "FOCO", clue: "Atenção plena em uma tarefa" }
+      ]
+    },
+    {
+      title: "Natureza & Criatividade",
+      rows: 6,
+      cols: 7,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 1, answer: "FLORA", clue: "Conjunto das plantas e flores" },
+        { num: 2, dir: "V", r: 0, c: 1, answer: "FALAR", clue: "Treinar expressão oral" },
+        { num: 3, dir: "H", r: 2, c: 1, answer: "LUZ", clue: "Clareza que ilumina" },
+        { num: 4, dir: "V", r: 0, c: 5, answer: "AGUA", clue: "Essencial para hidratação" },
+        { num: 5, dir: "H", r: 3, c: 1, answer: "AMORA", clue: "Fruta roxa doce e antioxidante" },
+        { num: 6, dir: "H", r: 4, c: 1, answer: "RITMO", clue: "Cadência musical ou constância" }
+      ]
+    }
+  ],
+  hard: [
+    {
+      title: "Desafio Re-Brain",
+      rows: 6,
+      cols: 8,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "CADERNO", clue: "Espaço para notas e transcrições" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "CANTO", clue: "Prática vocal e melodia" },
+        { num: 3, dir: "V", r: 0, c: 3, answer: "ETICA", clue: "Ramo da filosofia sobre valores" },
+        { num: 4, dir: "V", r: 0, c: 6, answer: "ORDEM", clue: "Organização sequencial" },
+        { num: 5, dir: "H", r: 2, c: 3, answer: "IDADE", clue: "Tempo de vida em anos" },
+        { num: 6, dir: "H", r: 4, c: 0, answer: "OBRAS", clue: "Livros ou criações artísticas" }
+      ]
+    }
+  ]
 };
