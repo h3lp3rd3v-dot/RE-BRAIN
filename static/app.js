@@ -430,15 +430,23 @@
         exercicios: 30
       };
     }
+    // Always keep dailyGoalMinutes synced with the sum of dailyGoals per area!
+    const computedDailySum = ["estudos", "idiomas", "leitura", "jogos", "exercicios"].reduce(
+      (s, k) => s + Math.max(0, Number(state.dailyGoals[k]) || 0),
+      0
+    );
+    if (computedDailySum > 0) {
+      state.dailyGoalMinutes = computedDailySum;
+    }
+    if (!state.studio) state.studio = createDefaultState().studio;
+    if (!Array.isArray(state.studio.hiddenCategories)) state.studio.hiddenCategories = [];
+    if (!Array.isArray(state.studio.customCategories)) state.studio.customCategories = [];
+    if (!Array.isArray(state.studio.materials)) state.studio.materials = [];
     if (!state.yearlyGoals || typeof state.yearlyGoals !== "object") {
       state.yearlyGoals = createDefaultState().yearlyGoals;
     }
     if (!Array.isArray(state.yearlyGoals.current)) {
       state.yearlyGoals.current = createDefaultState().yearlyGoals.current;
-    }
-    while (state.yearlyGoals.current.length < 3) {
-      const idx = state.yearlyGoals.current.length + 1;
-      state.yearlyGoals.current.push({ id: `yg_${idx}`, title: "", metric: "manual", target: 10, currentValue: 0, done: false });
     }
     if (!Array.isArray(state.yearlyGoals.nextYear)) state.yearlyGoals.nextYear = [];
 
@@ -488,7 +496,8 @@
         }
       });
     }
-    if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
+    if (!state.journal || !state.journal.entries) state.journal = { entries: {}, customMoods: [] };
+    if (!Array.isArray(state.journal.customMoods)) state.journal.customMoods = [];
     if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
     if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
     if (!state.skincare || !Array.isArray(state.skincare.products)) state.skincare = { products: [], logsByDate: {} };
@@ -657,6 +666,24 @@
       } catch {
         // ignore
       }
+    }
+    for (const mat of (state.studio && state.studio.materials) || []) {
+      if (mat.storagePath) {
+        try {
+          const { data } = await supabaseClient.storage
+            .from(mat.bucket || "rebrain-media")
+            .createSignedUrl(mat.storagePath, 60 * 60 * 12);
+          if (data && data.signedUrl) {
+            mat.url = data.signedUrl;
+            changed = true;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (changed && activeView === "temas") {
+      renderStudio();
     }
     if (changed && activeView === "cadernos") {
       renderNotebookEditor();
@@ -1208,6 +1235,10 @@
     const goalPct = Math.min(100, Math.round(((state.todayMinutes || 0) / (state.dailyGoalMinutes || 20)) * 100));
     document.getElementById("sidebar-goal-pct").textContent = `${goalPct}%`;
     document.getElementById("sidebar-goal-text").textContent = `${state.todayMinutes || 0} / ${state.dailyGoalMinutes || 20} min hoje`;
+    const sideXp = document.getElementById("sidebar-xp-text");
+    const sideLvl = document.getElementById("sidebar-level-badge");
+    if (sideXp) sideXp.textContent = xpFmt;
+    if (sideLvl) sideLvl.textContent = `Nível ${level}`;
 
     // Weekly SVG chart (driven by real 7-day habit completion %)
     const last7 = lastNDaysKeys(7);
@@ -1504,10 +1535,12 @@
 
           const todaySkip = skipsByDate[today] && skipsByDate[today][h.id];
           const skipBtnHtml = `<button type="button" data-habit-skip="${h.id}" title="${
-            todaySkip ? `Não feito hoje: ${escapeHtml(todaySkip.reason || "sem justificativa")} (editar)` : "Marcar hoje como não feito + justificativa"
-          }" class="p-1 rounded-md transition-colors cursor-pointer ${
-            todaySkip ? "text-warning bg-warning/10" : "text-light-on-surface-variant hover:text-warning"
-          }"><span class="material-symbols-outlined text-[16px]">event_busy</span></button>`;
+            todaySkip ? `Não feito hoje: ${escapeHtml(todaySkip.reason || "sem justificativa")} (clique para editar)` : "Marcar hoje como não feito e registrar justificativa"
+          }" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-label transition-colors cursor-pointer whitespace-nowrap ${
+            todaySkip
+              ? "border-warning/60 text-warning bg-warning/10"
+              : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant hover:text-warning hover:border-warning/60"
+          }"><span class="material-symbols-outlined text-[14px]">event_busy</span><span>${todaySkip ? "Justificado" : "Não fiz"}</span></button>`;
 
           const navOrDelHtml = h.nav
             ? `<button type="button" data-habit-go="${h.nav}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline whitespace-nowrap cursor-pointer">Ir fazer →</button>`
@@ -2351,10 +2384,16 @@
                     <div class="flex flex-wrap items-center gap-1.5">
                       ${
                         b.status !== "concluido"
-                          ? `<button type="button" data-book-addpages="${b.id}" class="px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">+10 pág</button>
+                          ? `<button type="button" data-book-addpages="${b.id}" data-add-count="1" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+1</button>
+                             <button type="button" data-book-addpages="${b.id}" data-add-count="5" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+5</button>
+                             <button type="button" data-book-addpages="${b.id}" data-add-count="10" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+10</button>
                              <button type="button" data-book-edit-toggle="${b.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">
                                <span class="material-symbols-outlined text-[14px]">tune</span>
                                <span>Pág / %</span>
+                             </button>
+                             <button type="button" data-book-finish="${b.id}" title="Marcar livro como concluído" class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] hover:opacity-90 cursor-pointer">
+                               <span class="material-symbols-outlined text-[14px]">check</span>
+                               <span>Concluído</span>
                              </button>`
                           : ""
                       }
@@ -2515,15 +2554,35 @@
         btn.addEventListener("click", () => {
           const bk = state.reading.books.find((x) => x.id === btn.dataset.bookAddpages);
           if (!bk) return;
-          bk.currentPage = Math.min(bk.totalPages || 9999, (bk.currentPage || 0) + 10);
+          const inc = Math.max(1, Number(btn.dataset.addCount) || 10);
+          bk.currentPage = Math.min(bk.totalPages || 9999, (bk.currentPage || 0) + inc);
           if (bk.totalPages && bk.currentPage >= bk.totalPages) {
             bk.status = "concluido";
             bk.finishedAt = new Date().toLocaleDateString("pt-BR");
             showToast(`Livro "${bk.title}" movido para sua Biblioteca!`);
+          } else {
+            showToast(`+${inc} pág em "${bk.title}" (pág. ${bk.currentPage})`);
           }
-          addXP(15, 0);
+          addXP(inc >= 10 ? 15 : 8, 0);
+          scheduleSave();
           renderReading();
-          completeHabitAuto("leitura", `+10 pág em ${bk.title}`);
+          completeHabitAuto("leitura", `+${inc} pág em ${bk.title}`);
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-finish]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.bookFinish);
+          if (!bk) return;
+          bk.status = "concluido";
+          bk.manualPct = 100;
+          if (bk.totalPages) bk.currentPage = bk.totalPages;
+          bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+          addXP(40, 0);
+          scheduleSave();
+          renderReading();
+          completeHabitAuto("leitura", `Livro concluído: ${bk.title}`);
+          showToast(`Parabéns! "${bk.title}" concluído e movido para sua Biblioteca! 🎉`);
         });
       });
 
@@ -2666,7 +2725,50 @@
     });
   }
 
-  // ==================== TEMAS & ORATÓRIA (EM PAUTA + UNPROMPTED) ====================
+  // ==================== TEMAS & ORATÓRIA ====================
+  let studioManageCatsMode = false;
+
+  function getActiveStudioCategories() {
+    const hidden = new Set((state.studio && state.studio.hiddenCategories) || []);
+    const base = ALL_CATEGORIES.filter((c) => !hidden.has(c.id));
+    const custom = ((state.studio && state.studio.customCategories) || []).map((c) => ({
+      ...c,
+      icon: c.icon || "bookmark",
+      isCustom: true
+    }));
+    return [...base, ...custom];
+  }
+
+  function renderStudioMaterials() {
+    const listEl = document.getElementById("custom-materials-list");
+    if (!listEl) return;
+    const mats = (state.studio && state.studio.materials) || [];
+    listEl.innerHTML = mats.length
+      ? mats
+          .map(
+            (m) => `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+              <a href="${escapeHtml(m.url || "#")}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 min-w-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface hover:text-light-primary dark:hover:text-soft-neon-pink">
+                <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink shrink-0">${m.kind === "file" ? "description" : "link"}</span>
+                <span class="truncate font-medium">${escapeHtml(m.title || "Material de estudo")}</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shrink-0">${escapeHtml(m.badge || (m.kind === "file" ? "Arquivo" : "Link"))}</span>
+              </a>
+              <button type="button" data-del-material="${m.id}" title="Remover material" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            </div>`
+          )
+          .join("")
+      : `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma apostila ou link salvo ainda.</p>`;
+
+    listEl.querySelectorAll("[data-del-material]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.studio.materials = (state.studio.materials || []).filter((x) => x.id !== btn.dataset.delMaterial);
+        scheduleSave();
+        renderStudioMaterials();
+      });
+    });
+  }
+
   function renderStudio() {
     const mode = state.studio.mode || "pesquisa";
 
@@ -2695,15 +2797,18 @@
 
     const instructionEl = document.getElementById("studio-instruction");
     if (mode === "improviso") {
-      instructionEl.textContent = "Modo Improviso (Unprompted): gire um tema e fale imediatamente seguindo o Arco da Fala (O quê? → Por que importa? → E agora?).";
+      instructionEl.textContent = "Modo Improviso: gire um tema e fale imediatamente seguindo o Arco da Fala (O quê? → Por que importa? → E agora?).";
     } else if (mode === "custom") {
-      instructionEl.textContent = "Escolha os seus temas (Em Pauta): monte sua própria lista de assuntos para girar, pesquisar e gravar no caderno.";
+      instructionEl.textContent = "Use quando estiver em um determinado mood ou quiser estudar para algum curso, prova ou assunto específico — com suporte às suas apostilas.";
     } else {
       instructionEl.textContent = `Modo Pesquisa Profunda: gire um assunto, pesquise por ${rMin} min anotando links e depois explique por ${sMin} min gravando sua voz.`;
     }
 
-    // Category filter pills
-    const selected = state.studio.selectedCategories || [];
+    // Category filter pills (customizable per user!)
+    const visibleCats = getActiveStudioCategories();
+    const visibleIds = new Set(visibleCats.map((c) => c.id));
+    state.studio.selectedCategories = (state.studio.selectedCategories || []).filter((id) => visibleIds.has(id));
+    const selected = state.studio.selectedCategories;
     const allBtn = document.getElementById("cat-all-btn");
     const isAll = selected.length === 0;
     allBtn.className = `px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
@@ -2712,38 +2817,39 @@
         : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose"
     }`;
 
-    document.querySelectorAll(".group-tab-btn").forEach((btn) => {
-      const gActive = state.studio.selectedGroup === btn.dataset.groupFilter;
-      btn.className = `group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
-        gActive
-          ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/40"
-          : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose"
-      }`;
-    });
+    const restoreBtn = document.getElementById("studio-restore-cats-btn");
+    if (restoreBtn) restoreBtn.hidden = !((state.studio.hiddenCategories || []).length > 0);
 
-    const visibleCats =
-      state.studio.selectedGroup === "all"
-        ? ALL_CATEGORIES
-        : ALL_CATEGORIES.filter((c) => c.groupId === state.studio.selectedGroup);
+    const manageLbl = document.getElementById("studio-manage-cats-label");
+    if (manageLbl) manageLbl.textContent = studioManageCatsMode ? "Concluir remoção" : "Remover áreas";
 
     document.getElementById("selected-cats-count").textContent = isAll
-      ? `Todas as áreas (${ALL_CATEGORIES.length})`
+      ? `Todas as áreas (${visibleCats.length})`
       : `${selected.length} selecionada(s)`;
 
     const pillsContainer = document.getElementById("category-pills-container");
-    pillsContainer.innerHTML = visibleCats
-      .map((cat) => {
-        const active = selected.includes(cat.id);
-        return `<button type="button" data-cat-id="${cat.id}" class="cat-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
-          active
-            ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose"
-            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/60"
-        }">
-          <span class="material-symbols-outlined text-[15px]">${cat.icon}</span>
-          <span>${escapeHtml(cat.name)}</span>
-        </button>`;
-      })
-      .join("");
+    pillsContainer.innerHTML = visibleCats.length
+      ? visibleCats
+          .map((cat) => {
+            const active = selected.includes(cat.id);
+            return `<span class="inline-flex items-center rounded-full border transition-colors ${
+              active
+                ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose"
+                : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/60"
+            }">
+              <button type="button" data-cat-id="${cat.id}" class="cat-pill inline-flex items-center gap-1.5 px-3 py-1.5 font-label text-label-sm cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">${cat.icon}</span>
+                <span>${escapeHtml(cat.name)}</span>
+              </button>
+              ${
+                studioManageCatsMode
+                  ? `<button type="button" data-remove-cat="${cat.id}" data-is-custom="${cat.isCustom ? "1" : "0"}" title="Remover área" class="pr-2.5 pl-0.5 text-error hover:opacity-75 cursor-pointer font-bold">×</button>`
+                  : ""
+              }
+            </span>`;
+          })
+          .join("")
+      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma área ativa. Clique em "+ Nova área" ou "Restaurar padrões".</p>`;
 
     pillsContainer.querySelectorAll(".cat-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2753,6 +2859,22 @@
         else state.studio.selectedCategories.push(id);
         scheduleSave();
         renderStudio();
+      });
+    });
+
+    pillsContainer.querySelectorAll("[data-remove-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.removeCat;
+        if (btn.dataset.isCustom === "1") {
+          state.studio.customCategories = (state.studio.customCategories || []).filter((c) => c.id !== id);
+        } else {
+          state.studio.hiddenCategories = state.studio.hiddenCategories || [];
+          if (!state.studio.hiddenCategories.includes(id)) state.studio.hiddenCategories.push(id);
+        }
+        state.studio.selectedCategories = (state.studio.selectedCategories || []).filter((x) => x !== id);
+        scheduleSave();
+        renderStudio();
+        showToast("Área removida da sua lista.");
       });
     });
 
@@ -2782,6 +2904,8 @@
         renderStudio();
       });
     });
+
+    renderStudioMaterials();
 
     // Current active topic display
     const cur = state.studio.currentTopic;
@@ -2849,13 +2973,11 @@
     if (state.studio.mode === "custom") {
       return (state.studio.customTopics || []).map((t) => ({ title: t, category: "Personalizado" }));
     }
+    const activeCats = getActiveStudioCategories();
     const sel = state.studio.selectedCategories || [];
-    let cats = sel.length ? ALL_CATEGORIES.filter((c) => sel.includes(c.id)) : ALL_CATEGORIES;
-    if (!sel.length && state.studio.selectedGroup !== "all") {
-      cats = ALL_CATEGORIES.filter((c) => c.groupId === state.studio.selectedGroup);
-    }
+    const cats = sel.length ? activeCats.filter((c) => sel.includes(c.id)) : activeCats;
     const pool = [];
-    cats.forEach((c) => c.topics.forEach((t) => pool.push({ title: t, category: c.name })));
+    cats.forEach((c) => (c.topics || [c.name]).forEach((t) => pool.push({ title: t, category: c.name })));
     return pool;
   }
 
@@ -3604,6 +3726,71 @@
     { id: "cansada", label: "Cansada", emoji: "🌙" }
   ];
 
+  let journalCalYear = new Date().getFullYear();
+  let journalCalMonth = new Date().getMonth();
+
+  function getAllJournalMoods() {
+    const custom = (state.journal && Array.isArray(state.journal.customMoods) ? state.journal.customMoods : []).map((m) => ({
+      ...m,
+      isCustom: true
+    }));
+    return [...JOURNAL_MOODS, ...custom];
+  }
+
+  function getEntryMoodIds(entry) {
+    if (!entry) return [];
+    if (Array.isArray(entry.moods) && entry.moods.length) return [...new Set(entry.moods.filter(Boolean))];
+    if (entry.mood) return [entry.mood];
+    return [];
+  }
+
+  function renderJournalCalendarPopover() {
+    const grid = document.getElementById("journal-cal-grid");
+    const lbl = document.getElementById("journal-cal-month-label");
+    if (!grid || !lbl) return;
+
+    const entriesObj = (state.journal && state.journal.entries) || {};
+    const today = todayKey();
+    const first = new Date(journalCalYear, journalCalMonth, 1);
+    const daysInMonth = new Date(journalCalYear, journalCalMonth + 1, 0).getDate();
+    const startDow = first.getDay();
+
+    lbl.textContent = first.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+
+    const cells = [];
+    for (let i = 0; i < startDow; i++) {
+      cells.push(`<div></div>`);
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dk = `${journalCalYear}-${String(journalCalMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      const isSelected = dk === activeJournalDate;
+      const isToday = dk === today;
+      const hasEntry = !!entriesObj[dk];
+      cells.push(`<button type="button" data-jcal-pick="${dk}" class="relative h-8 rounded-full font-mono text-[12px] flex items-center justify-center transition-all cursor-pointer ${
+        isSelected
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-bold shadow-sm"
+          : hasEntry
+          ? "bg-light-primary-container/75 dark:bg-dark-primary-container/75 text-light-on-primary-container dark:text-dark-on-primary-container font-semibold hover:opacity-90"
+          : isToday
+          ? "border border-vibrant-rose text-light-primary dark:text-soft-neon-pink font-semibold"
+          : "hover:bg-light-surface-container dark:hover:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface"
+      }">
+        <span>${d}</span>
+        ${hasEntry && !isSelected ? `<span class="absolute bottom-0.5 w-1 h-1 rounded-full bg-vibrant-rose dark:bg-soft-neon-pink"></span>` : ""}
+      </button>`);
+    }
+    grid.innerHTML = cells.join("");
+
+    grid.querySelectorAll("[data-jcal-pick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeJournalDate = btn.dataset.jcalPick;
+        const pop = document.getElementById("journal-cal-popover");
+        if (pop) pop.hidden = true;
+        renderJournal();
+      });
+    });
+  }
+
   function getDailyJournalPrompt(offset = 0) {
     const prompts = window.REBRAIN_JOURNAL_PROMPTS || [
       "O que despertou sua curiosidade hoje?"
@@ -3646,9 +3833,11 @@
   }
 
   function renderJournal() {
-    if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
+    if (!state.journal || !state.journal.entries) state.journal = { entries: {}, customMoods: [] };
+    if (!Array.isArray(state.journal.customMoods)) state.journal.customMoods = [];
     const entriesObj = state.journal.entries;
     const allKeys = Object.keys(entriesObj).sort().reverse();
+    const allMoods = getAllJournalMoods();
 
     const sideCount = document.getElementById("sidebar-journal-count");
     if (sideCount) sideCount.textContent = String(allKeys.length);
@@ -3679,7 +3868,13 @@
             .map((k) => {
               const e = entriesObj[k];
               const isCur = k === activeJournalDate;
-              const moodObj = JOURNAL_MOODS.find((m) => m.id === e.mood);
+              const mIds = getEntryMoodIds(e);
+              const moodBadges = mIds
+                .map((id) => allMoods.find((m) => m.id === id))
+                .filter(Boolean)
+                .slice(0, 3)
+                .map((m) => `${m.emoji} ${m.label}`)
+                .join(" · ");
               return `<button type="button" data-open-journal="${k}" class="w-full text-left p-3 rounded-md border transition-colors cursor-pointer ${
                 isCur
                   ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose/50"
@@ -3687,7 +3882,7 @@
               }">
                 <div class="flex items-center justify-between gap-2 mb-1">
                   <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${k.split("-").reverse().join("/")}</span>
-                  ${moodObj ? `<span class="text-[11px] font-label">${moodObj.emoji} ${moodObj.label}</span>` : ""}
+                  ${moodBadges ? `<span class="text-[11px] font-label truncate max-w-[160px]">${escapeHtml(moodBadges)}</span>` : ""}
                 </div>
                 <p class="font-title text-title-md line-clamp-1">${escapeHtml(e.title || "Reflexão do dia")}</p>
                 <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant line-clamp-2 mt-0.5">${escapeHtml(e.body || e.highlight || "")}</p>
@@ -3705,13 +3900,25 @@
     }
 
     // Active entry editor
-    const entry = entriesObj[activeJournalDate] || { title: "", body: "", highlight: "", mood: "" };
+    const entry = entriesObj[activeJournalDate] || { title: "", body: "", highlight: "", mood: "", moods: [] };
     const dateInp = document.getElementById("journal-date-input");
+    const dateBtnLbl = document.getElementById("journal-date-btn-label");
     const datePretty = document.getElementById("journal-date-pretty");
     const delBtn = document.getElementById("journal-delete-btn");
-    if (dateInp && dateInp.value !== activeJournalDate) dateInp.value = activeJournalDate;
+    if (dateInp) dateInp.value = activeJournalDate;
+    if (dateBtnLbl) dateBtnLbl.textContent = activeJournalDate.split("-").reverse().join("/");
     if (datePretty) datePretty.textContent = formatPrettyDateKey(activeJournalDate);
     if (delBtn) delBtn.hidden = !entriesObj[activeJournalDate];
+
+    // Sync calendar popover month to activeJournalDate when closed
+    const calPop = document.getElementById("journal-cal-popover");
+    if (calPop && calPop.hidden && /^\d{4}-\d{2}-\d{2}$/.test(activeJournalDate)) {
+      const [yy, mm] = activeJournalDate.split("-").map(Number);
+      journalCalYear = yy;
+      journalCalMonth = mm - 1;
+    } else if (calPop && !calPop.hidden) {
+      renderJournalCalendarPopover();
+    }
 
     const titleInp = document.getElementById("journal-title-input");
     const bodyTa = document.getElementById("journal-body-textarea");
@@ -3720,29 +3927,56 @@
     if (bodyTa && document.activeElement !== bodyTa) bodyTa.value = entry.body || "";
     if (hlInp && document.activeElement !== hlInp) hlInp.value = entry.highlight || "";
 
-    // Mood pills
+    // Multi-select mood pills (built-in + custom moods!)
+    const activeMoodIds = getEntryMoodIds(entry);
     const moodBox = document.getElementById("journal-mood-pills");
     if (moodBox) {
-      moodBox.innerHTML = JOURNAL_MOODS.map((m) => {
-        const active = entry.mood === m.id;
-        return `<button type="button" data-journal-mood="${m.id}" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer ${
-          active
-            ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/60"
-            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/50"
-        }">
-          <span>${m.emoji}</span>
-          <span>${m.label}</span>
-        </button>`;
-      }).join("");
+      moodBox.innerHTML = allMoods
+        .map((m) => {
+          const active = activeMoodIds.includes(m.id);
+          return `<span class="inline-flex items-center rounded-full border transition-colors ${
+            active
+              ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/60"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose/50"
+          }">
+            <button type="button" data-journal-mood="${m.id}" class="inline-flex items-center gap-1 px-3 py-1 font-label text-label-sm cursor-pointer">
+              <span>${escapeHtml(m.emoji || "💫")}</span>
+              <span>${escapeHtml(m.label)}</span>
+            </button>
+            ${
+              m.isCustom
+                ? `<button type="button" data-del-custom-mood="${m.id}" title="Remover emoção personalizada" class="pr-2 pl-0.5 text-[11px] opacity-60 hover:opacity-100 hover:text-error cursor-pointer">×</button>`
+                : ""
+            }
+          </span>`;
+        })
+        .join("");
 
       moodBox.querySelectorAll("[data-journal-mood]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          const cur = state.journal.entries[activeJournalDate] || { title: "", body: "", highlight: "", mood: "" };
-          cur.mood = cur.mood === btn.dataset.journalMood ? "" : btn.dataset.journalMood;
+          const id = btn.dataset.journalMood;
+          const cur = state.journal.entries[activeJournalDate] || { title: "", body: "", highlight: "", mood: "", moods: [] };
+          const list = getEntryMoodIds(cur);
+          const idx = list.indexOf(id);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(id);
+          cur.moods = list;
+          cur.mood = list[0] || "";
           cur.updatedAt = new Date().toISOString();
           state.journal.entries[activeJournalDate] = cur;
           scheduleSave();
           renderJournal();
+          renderEmotionBoard();
+        });
+      });
+
+      moodBox.querySelectorAll("[data-del-custom-mood]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.delCustomMood;
+          state.journal.customMoods = (state.journal.customMoods || []).filter((x) => x.id !== id);
+          scheduleSave();
+          renderJournal();
+          renderEmotionBoard();
         });
       });
     }
@@ -3758,13 +3992,15 @@
   }
 
   function saveJournalEntry(showFeedback = false) {
-    if (!state.journal || !state.journal.entries) state.journal = { entries: {} };
+    if (!state.journal || !state.journal.entries) state.journal = { entries: {}, customMoods: [] };
+    if (!Array.isArray(state.journal.customMoods)) state.journal.customMoods = [];
     const title = (document.getElementById("journal-title-input")?.value || "").trim();
     const body = (document.getElementById("journal-body-textarea")?.value || "").trim();
     const highlight = (document.getElementById("journal-highlight-input")?.value || "").trim();
     const existing = state.journal.entries[activeJournalDate] || {};
 
-    if (!title && !body && !highlight && !existing.mood) {
+    const existingMoods = getEntryMoodIds(existing);
+    if (!title && !body && !highlight && !existingMoods.length) {
       updateJournalWordCount();
       return;
     }
@@ -3773,7 +4009,8 @@
       title,
       body,
       highlight,
-      mood: existing.mood || "",
+      mood: existingMoods[0] || "",
+      moods: existingMoods,
       updatedAt: new Date().toISOString()
     };
 
@@ -6415,63 +6652,94 @@
     if (wBadge) wBadge.textContent = `Semanal: ${dailySum * 7} min/sem`;
   }
 
+  let emotionViewYear = new Date().getFullYear();
+  let emotionViewMonth = new Date().getMonth();
+
   function renderEmotionBoard() {
     const barsEl = document.getElementById("profile-emotion-bars");
     const tlEl = document.getElementById("profile-emotion-timeline");
     const topEl = document.getElementById("profile-emotion-top-badge");
+    const monthLbl = document.getElementById("emotion-month-label");
     if (!barsEl || !tlEl) return;
 
+    const allMoods = getAllJournalMoods();
     const entries = (state.journal && state.journal.entries) || {};
-    const allList = Object.values(entries).filter((e) => e && e.mood);
+    const prefix = `${emotionViewYear}-${String(emotionViewMonth + 1).padStart(2, "0")}-`;
+    const first = new Date(emotionViewYear, emotionViewMonth, 1);
+    const daysInMonth = new Date(emotionViewYear, emotionViewMonth + 1, 0).getDate();
+    const startDow = first.getDay();
+
+    if (monthLbl) {
+      monthLbl.textContent = first.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    }
+
     const counts = {};
-    JOURNAL_MOODS.forEach((m) => (counts[m.id] = 0));
-    allList.forEach((e) => {
-      if (counts[e.mood] !== undefined) counts[e.mood]++;
+    allMoods.forEach((m) => (counts[m.id] = 0));
+    let totalMarks = 0;
+
+    Object.entries(entries).forEach(([dk, e]) => {
+      if (!dk.startsWith(prefix)) return;
+      getEntryMoodIds(e).forEach((mid) => {
+        if (counts[mid] === undefined) counts[mid] = 0;
+        counts[mid]++;
+        totalMarks++;
+      });
     });
-    const total = allList.length;
 
     if (topEl) {
-      if (!total) {
-        topEl.textContent = "Sem emoções registradas ainda";
+      if (!totalMarks) {
+        topEl.textContent = "Sem emoções neste mês";
       } else {
-        const topMood = [...JOURNAL_MOODS].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0))[0];
-        const pct = Math.round(((counts[topMood.id] || 0) / total) * 100);
+        const topMood = [...allMoods].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0))[0];
+        const pct = Math.round(((counts[topMood.id] || 0) / totalMarks) * 100);
         topEl.textContent = `Predominante: ${topMood.emoji} ${topMood.label} (${pct}%)`;
       }
     }
 
-    barsEl.innerHTML = JOURNAL_MOODS.map((m) => {
-      const c = counts[m.id] || 0;
-      const pct = total ? Math.round((c / total) * 100) : 0;
-      return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
-        <div class="flex items-center justify-between gap-1">
-          <span class="font-label text-label-sm">${m.emoji} ${escapeHtml(m.label)}</span>
-          <span class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink font-semibold">${pct}%</span>
-        </div>
-        <div class="w-full h-1.5 rounded-full bg-light-primary-container/60 dark:bg-dark-surface overflow-hidden">
-          <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${pct}%"></div>
-        </div>
-        <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c} registro(s)</span>
-      </div>`;
-    }).join("");
-
-    const last14 = lastNDaysKeys(14);
-    tlEl.innerHTML = last14
-      .map((dk) => {
-        const e = entries[dk];
-        const m = e && e.mood ? JOURNAL_MOODS.find((x) => x.id === e.mood) : null;
-        const dayNum = dk.slice(8, 10);
-        const label = dk.split("-").reverse().slice(0, 2).join("/");
-        return `<button type="button" data-emo-day="${dk}" title="${label}${m ? ` · ${m.label}` : " · Sem registro"}" class="p-1.5 rounded-md border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-          m
-            ? "bg-light-primary-container/50 dark:bg-dark-primary-container/50 border-vibrant-rose/40"
-            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant opacity-60 hover:opacity-100"
-        }">
-          <span class="text-base leading-none">${m ? m.emoji : "·"}</span>
-          <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${dayNum}</span>
-        </button>`;
+    barsEl.innerHTML = allMoods
+      .map((m) => {
+        const c = counts[m.id] || 0;
+        const pct = totalMarks ? Math.round((c / totalMarks) * 100) : 0;
+        return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-label text-label-sm truncate">${escapeHtml(m.emoji || "💫")} ${escapeHtml(m.label)}</span>
+            <span class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink font-semibold">${pct}%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-light-primary-container/60 dark:bg-dark-surface overflow-hidden">
+            <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${pct}%"></div>
+          </div>
+          <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c} registro(s)</span>
+        </div>`;
       })
       .join("");
+
+    const cells = [];
+    for (let i = 0; i < startDow; i++) {
+      cells.push(`<div></div>`);
+    }
+    const today = todayKey();
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dk = `${prefix}${String(d).padStart(2, "0")}`;
+      const e = entries[dk];
+      const mObjs = getEntryMoodIds(e)
+        .map((id) => allMoods.find((x) => x.id === id))
+        .filter(Boolean);
+      const emojisStr = mObjs.length ? mObjs.slice(0, 3).map((m) => m.emoji).join("") : "·";
+      const tipNames = mObjs.length ? mObjs.map((m) => m.label).join(", ") : "Sem registro";
+      const label = dk.split("-").reverse().join("/");
+      const isToday = dk === today;
+      cells.push(`<button type="button" data-emo-day="${dk}" title="${label} · ${escapeHtml(tipNames)}" class="p-1.5 min-h-[46px] rounded-lg border flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+        mObjs.length
+          ? "bg-light-primary-container/55 dark:bg-dark-primary-container/55 border-vibrant-rose/45"
+          : isToday
+          ? "bg-light-surface-container dark:bg-dark-surface-container border-vibrant-rose/50"
+          : "bg-light-surface-container/60 dark:bg-dark-surface-container/60 border-light-outline-variant/70 dark:border-dark-outline-variant/70 opacity-70 hover:opacity-100"
+      }">
+        <span class="text-sm leading-none tracking-tight">${emojisStr}</span>
+        <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${d}</span>
+      </button>`);
+    }
+    tlEl.innerHTML = cells.join("");
 
     tlEl.querySelectorAll("[data-emo-day]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -6481,7 +6749,73 @@
     });
   }
 
+  function detectMatchingHabitForGoal(titleText) {
+    const norm = String(titleText || "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    if (norm.length < 3) return null;
+    const items = (state.habits && state.habits.items) || [];
+    const byAuto = (k) => items.find((h) => h.autoKey === k);
+
+    const keywordRules = [
+      { keys: ["livro", "leitura", "ler ", "paginas", "biblioteca"], habit: byAuto("leitura"), metric: "livros_lidos" },
+      { keys: ["exercic", "trein", "academia", "correr", "corrida", "musculacao", "pilates", "yoga", "caminhad"], habit: byAuto("exercicio"), metric: "exercicios_dias" },
+      { keys: ["ingles", "frances", "idioma", "espanhol", "fluenc", "duolingo", "vocabulario"], habit: byAuto("idiomas"), metric: "idiomas_horas" },
+      { keys: ["flashcard", "anki", "memhack"], habit: byAuto("flashcards") },
+      { keys: ["biblia", "devocional", "evangelho", "salmo", "oracao"], habit: byAuto("biblia"), metric: "biblia_registros" },
+      { keys: ["skincare", "pele", "protetor"], habit: byAuto("skincare_am") },
+      { keys: ["diario", "escrever", "reflexao", "journal"], habit: byAuto("diario"), metric: "diario_entradas" },
+      { keys: ["jogo", "sudoku", "logica", "cognitiv"], habit: byAuto("jogos"), metric: "jogos_partidas" },
+      { keys: ["digitacao", "digitar", "teclado", "ppm"], habit: byAuto("digitacao") },
+      { keys: ["caderno", "resumo", "anotacao"], habit: byAuto("caderno"), metric: "cadernos_dominados" },
+      { keys: ["canto", "tarot", "hobby", "hobbies"], habit: byAuto("hobby") },
+      { keys: ["tema", "oratoria", "estudar", "estudo"], habit: byAuto("temas") }
+    ];
+    for (const r of keywordRules) {
+      if (r.keys.some((k) => norm.includes(k)) && r.habit) {
+        return { habit: r.habit, suggestedMetric: r.metric || null };
+      }
+    }
+    // Check user-created habit names directly
+    for (const h of items) {
+      const hNorm = String(h.name || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+      if (hNorm.length >= 3 && (norm.includes(hNorm) || hNorm.split(/\s+/).some((w) => w.length >= 4 && norm.includes(w)))) {
+        return { habit: h, suggestedMetric: null };
+      }
+    }
+    return null;
+  }
+
+  function populateYearlyGoalSourceOptions(selectEl, selectedVal = "manual") {
+    if (!selectEl) return;
+    const habits = (state.habits && state.habits.items) || [];
+    const habitOpts = habits
+      .map((h) => `<option value="habit:${h.id}" ${selectedVal === `habit:${h.id}` ? "selected" : ""}>Hábito · ${escapeHtml(h.name)}</option>`)
+      .join("");
+    const metricOpts = YEARLY_GOAL_METRICS.map(
+      (m) => `<option value="${m.id}" ${selectedVal === m.id ? "selected" : ""}>${escapeHtml(m.label)}</option>`
+    ).join("");
+    selectEl.innerHTML = `
+      <optgroup label="Vincular a um Hábito (dias concluídos)">
+        ${habitOpts}
+        <option value="__new_habit__">+ Criar novo hábito e vincular</option>
+      </optgroup>
+      <optgroup label="Métricas Automáticas / Manual">
+        ${metricOpts}
+      </optgroup>`;
+  }
+
   function getYearlyGoalAutoValue(metric) {
+    if (String(metric || "").startsWith("habit:")) {
+      const hid = metric.slice(6);
+      const yrPrefix = `${new Date().getFullYear()}-`;
+      const comps = (state.habits && state.habits.completions) || {};
+      return Object.entries(comps).filter(([dk, arr]) => dk.startsWith(yrPrefix) && Array.isArray(arr) && arr.includes(hid)).length;
+    }
     if (metric === "livros_lidos") {
       return ((state.reading && state.reading.books) || []).filter((b) => b.status === "concluido").length;
     }
@@ -6519,6 +6853,7 @@
 
   function renderYearlyGoals() {
     if (!state.yearlyGoals) state.yearlyGoals = createDefaultState().yearlyGoals;
+    if (!Array.isArray(state.yearlyGoals.current)) state.yearlyGoals.current = [];
     const yr = new Date().getFullYear();
     const nextYr = yr + 1;
 
@@ -6529,72 +6864,102 @@
     const nextCnt = document.getElementById("profile-next-year-count");
     const nextList = document.getElementById("profile-next-year-list");
 
-    if (head) head.textContent = `3 Metas de Conclusão de ${yr}`;
+    const srcSel = document.getElementById("yg-new-source");
+    if (srcSel) populateYearlyGoalSourceOptions(srcSel, srcSel.value || "manual");
+
+    if (head) head.textContent = `Metas de Conclusão de ${yr}`;
     if (nextHead) nextHead.textContent = `Metas para ${nextYr}`;
 
-    const goals = (state.yearlyGoals.current || []).slice(0, 3);
+    const goals = state.yearlyGoals.current;
+    const habits = (state.habits && state.habits.items) || [];
     let doneCount = 0;
 
     if (grid) {
-      grid.innerHTML = goals
-        .map((g, idx) => {
-          const isAuto = g.metric && g.metric !== "manual";
-          const metInfo = YEARLY_GOAL_METRICS.find((m) => m.id === (g.metric || "manual")) || YEARLY_GOAL_METRICS[YEARLY_GOAL_METRICS.length - 1];
-          const curVal = isAuto ? getYearlyGoalAutoValue(g.metric) : Number(g.currentValue) || 0;
-          const targetVal = Math.max(1, Number(g.target) || 1);
-          const pct = Math.min(100, Math.round((curVal / targetVal) * 100));
-          const isDone = g.done || (isAuto && curVal >= targetVal);
-          if (isDone) doneCount++;
+      grid.innerHTML = goals.length
+        ? goals
+            .map((g, idx) => {
+              const metricKey = g.metric || "manual";
+              const isHabitLink = metricKey.startsWith("habit:");
+              const linkedHabit = isHabitLink ? habits.find((h) => h.id === metricKey.slice(6)) : null;
+              const isAuto = metricKey !== "manual";
+              const metInfo = isHabitLink
+                ? { label: linkedHabit ? `Hábito · ${linkedHabit.name}` : "Hábito vinculado", unit: "dia(s)" }
+                : YEARLY_GOAL_METRICS.find((m) => m.id === metricKey) || YEARLY_GOAL_METRICS[YEARLY_GOAL_METRICS.length - 1];
+              const curVal = isAuto ? getYearlyGoalAutoValue(metricKey) : Number(g.currentValue) || 0;
+              const targetVal = Math.max(1, Number(g.target) || 1);
+              const pct = Math.min(100, Math.round((curVal / targetVal) * 100));
+              const isDone = g.done || (isAuto && curVal >= targetVal);
+              if (isDone) doneCount++;
 
-          const optsHtml = YEARLY_GOAL_METRICS.map(
-            (m) => `<option value="${m.id}" ${m.id === (g.metric || "manual") ? "selected" : ""}>${escapeHtml(m.label)}</option>`
-          ).join("");
+              const habitOptsHtml = habits
+                .map((h) => `<option value="habit:${h.id}" ${metricKey === `habit:${h.id}` ? "selected" : ""}>Hábito · ${escapeHtml(h.name)}</option>`)
+                .join("");
+              const metricOptsHtml = YEARLY_GOAL_METRICS.map(
+                (m) => `<option value="${m.id}" ${metricKey === m.id ? "selected" : ""}>${escapeHtml(m.label)}</option>`
+              ).join("");
 
-          return `<div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border ${
-            isDone ? "border-vibrant-rose/60" : "border-light-outline-variant dark:border-dark-outline-variant"
-          } flex flex-col justify-between gap-3">
-            <div class="flex flex-col gap-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Meta ${idx + 1}</span>
-                <button type="button" data-yg-toggle="${g.id}" class="inline-flex items-center gap-1 font-label text-[11px] cursor-pointer ${
-                  isDone ? "text-light-primary dark:text-soft-neon-pink font-semibold" : "text-light-on-surface-variant hover:text-light-primary"
-                }">
-                  <span class="material-symbols-outlined text-[16px]">${isDone ? "check_circle" : "radio_button_unchecked"}</span>
-                  <span>${isDone ? "Concluída!" : "Marcar feita"}</span>
-                </button>
-              </div>
-              <input type="text" data-yg-title="${g.id}" value="${escapeHtml(g.title || "")}" placeholder="Escreva sua meta #${idx + 1} para ${yr}..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-1.5 font-medium">
-              <select data-yg-metric="${g.id}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2.5 py-1.5">${optsHtml}</select>
-              <div class="grid grid-cols-2 gap-2">
-                ${
-                  isAuto
-                    ? `<div class="flex flex-col gap-0.5 px-2.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
-                         <span class="font-label text-[10px] text-light-on-surface-variant">Progresso (auto)</span>
-                         <span class="font-mono text-body-md font-bold text-light-primary dark:text-soft-neon-pink">${curVal} ${escapeHtml(metInfo.unit)}</span>
-                       </div>`
-                    : `<label class="flex flex-col gap-0.5">
-                         <span class="font-label text-[10px] text-light-on-surface-variant">Atual</span>
-                         <input type="number" min="0" step="1" data-yg-cur="${g.id}" value="${curVal}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-1 text-center">
-                       </label>`
-                }
-                <label class="flex flex-col gap-0.5">
-                  <span class="font-label text-[10px] text-light-on-surface-variant">Alvo ${metInfo.unit ? `(${escapeHtml(metInfo.unit)})` : ""}</span>
-                  <input type="number" min="1" step="1" data-yg-target="${g.id}" value="${targetVal}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-1 text-center">
-                </label>
-              </div>
-            </div>
-            <div class="flex flex-col gap-1">
-              <div class="flex items-center justify-between font-mono text-[11px]">
-                <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${curVal} / ${targetVal} ${escapeHtml(metInfo.unit)}</span>
-                <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${isDone ? "100%" : `${pct}%`}</span>
-              </div>
-              <div class="w-full h-2 rounded-full bg-light-primary-container/60 dark:bg-dark-surface overflow-hidden">
-                <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${isDone ? 100 : pct}%"></div>
-              </div>
-            </div>
-          </div>`;
-        })
-        .join("");
+              return `<div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border ${
+                isDone ? "border-vibrant-rose/60" : "border-light-outline-variant dark:border-dark-outline-variant"
+              } flex flex-col justify-between gap-3">
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Meta ${idx + 1}</span>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-yg-toggle="${g.id}" class="inline-flex items-center gap-1 font-label text-[11px] cursor-pointer ${
+                        isDone ? "text-light-primary dark:text-soft-neon-pink font-semibold" : "text-light-on-surface-variant hover:text-light-primary"
+                      }">
+                        <span class="material-symbols-outlined text-[16px]">${isDone ? "check_circle" : "radio_button_unchecked"}</span>
+                        <span>${isDone ? "Concluída!" : "Concluir"}</span>
+                      </button>
+                      <button type="button" data-yg-del="${g.id}" title="Remover meta" class="p-0.5 text-light-on-surface-variant hover:text-error cursor-pointer">
+                        <span class="material-symbols-outlined text-[16px]">close</span>
+                      </button>
+                    </div>
+                  </div>
+                  <input type="text" data-yg-title="${g.id}" value="${escapeHtml(g.title || "")}" placeholder="Escreva sua meta para ${yr}..." class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-1.5 font-medium">
+                  <select data-yg-metric="${g.id}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2.5 py-1.5">
+                    <optgroup label="Hábito Dependente (dias concluídos)">${habitOptsHtml}</optgroup>
+                    <optgroup label="Métricas Automáticas / Manual">${metricOptsHtml}</optgroup>
+                  </select>
+                  ${
+                    linkedHabit
+                      ? `<span class="inline-flex items-center gap-1 font-body text-[11px] text-light-primary dark:text-soft-neon-pink">
+                           <span class="material-symbols-outlined text-[14px]">link</span>
+                           <span>Dependente do hábito: <strong>${escapeHtml(linkedHabit.name)}</strong></span>
+                         </span>`
+                      : ""
+                  }
+                  <div class="grid grid-cols-2 gap-2">
+                    ${
+                      isAuto
+                        ? `<div class="flex flex-col gap-0.5 px-2.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                             <span class="font-label text-[10px] text-light-on-surface-variant">Progresso (auto)</span>
+                             <span class="font-mono text-body-md font-bold text-light-primary dark:text-soft-neon-pink">${curVal} ${escapeHtml(metInfo.unit)}</span>
+                           </div>`
+                        : `<label class="flex flex-col gap-0.5">
+                             <span class="font-label text-[10px] text-light-on-surface-variant">Atual</span>
+                             <input type="number" min="0" step="1" data-yg-cur="${g.id}" value="${curVal}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-1 text-center">
+                           </label>`
+                    }
+                    <label class="flex flex-col gap-0.5">
+                      <span class="font-label text-[10px] text-light-on-surface-variant">Alvo ${metInfo.unit ? `(${escapeHtml(metInfo.unit)})` : ""}</span>
+                      <input type="number" min="1" step="1" data-yg-target="${g.id}" value="${targetVal}" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-1 text-center">
+                    </label>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <div class="flex items-center justify-between font-mono text-[11px]">
+                    <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${curVal} / ${targetVal} ${escapeHtml(metInfo.unit)}</span>
+                    <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${isDone ? "100%" : `${pct}%`}</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-light-primary-container/60 dark:bg-dark-surface overflow-hidden">
+                    <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${isDone ? 100 : pct}%"></div>
+                  </div>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="lg:col-span-3 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">Nenhuma meta do ano cadastrada ainda. Clique em <strong>+ Adicionar meta</strong> acima para começar!</p>`;
 
       grid.querySelectorAll("[data-yg-title]").forEach((inp) => {
         inp.addEventListener("change", () => {
@@ -6647,9 +7012,17 @@
           }
         });
       });
+      grid.querySelectorAll("[data-yg-del]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.yearlyGoals.current = state.yearlyGoals.current.filter((x) => x.id !== btn.dataset.ygDel);
+          scheduleSave();
+          renderYearlyGoals();
+          showToast("Meta removida.");
+        });
+      });
     }
 
-    if (sumEl) sumEl.textContent = `${doneCount} / 3 concluídas`;
+    if (sumEl) sumEl.textContent = `${doneCount} / ${goals.length} concluída(s)`;
 
     const nextArr = state.yearlyGoals.nextYear || [];
     if (nextCnt) nextCnt.textContent = `${nextArr.length} meta(s)`;
@@ -6730,8 +7103,8 @@
     if (fVolLbl) fVolLbl.textContent = `${fp.volume ?? 45}%`;
   }
 
-  // ==================== TYPING TRAINER (VOCATYPE STYLE + TEXTO DO DIA + TEXTOS PERSONALIZADOS) ====================
-  let typingState = { lessonIdx: 0, dailyIdx: 0, startTime: null, finished: false };
+  // ==================== TYPING TRAINER (TEMAS ROTATIVOS + QUOTES + TEXTOS PRÓPRIOS) ====================
+  let typingState = { lessonIdx: 0, dailyIdx: 0, variantOffset: 0, startTime: null, finished: false };
 
   function getAllTypingLessons() {
     const builtIn = (window.REBRAIN_TYPING_LESSONS || []).map((l) => ({ ...l, isCustom: false }));
@@ -6744,6 +7117,36 @@
     if (!list.length) return 0;
     const dNum = Number(todayKey().replace(/-/g, "")) || 1;
     return dNum % list.length;
+  }
+
+  function getActiveTypingPassage(lesson) {
+    if (!lesson) return { text: "", meta: "", diaryText: "" };
+    const dNum = Number(todayKey().replace(/-/g, "")) || 1;
+    if (lesson.isQuotePool) {
+      const quotes = window.REBRAIN_QUOTES || [];
+      if (!quotes.length) return { text: "A disciplina é a ponte entre metas e realizações.", meta: "Citação", diaryText: "" };
+      const idx = (dNum + (typingState.variantOffset || 0)) % quotes.length;
+      const q = quotes[idx < 0 ? idx + quotes.length : idx];
+      return {
+        text: q.text,
+        meta: `Citação (${idx + 1}/${quotes.length}) · ${q.author}`,
+        diaryText: `"${q.text}" — ${q.author}`
+      };
+    }
+    if (Array.isArray(lesson.texts) && lesson.texts.length) {
+      const idx = (dNum + (typingState.variantOffset || 0)) % lesson.texts.length;
+      const txt = lesson.texts[idx < 0 ? idx + lesson.texts.length : idx];
+      return {
+        text: txt,
+        meta: `${lesson.title} · Texto ${idx + 1}/${lesson.texts.length} (atualiza todo dia)`,
+        diaryText: `"${txt}" (${lesson.title})`
+      };
+    }
+    return {
+      text: lesson.text || "",
+      meta: `Meu texto salvo · ${lesson.title}`,
+      diaryText: `${lesson.title}: ${lesson.text || ""}`
+    };
   }
 
   function refreshTypingLessonSelect() {
@@ -6770,13 +7173,16 @@
     const customForm = document.getElementById("typing-custom-form");
     const customCancel = document.getElementById("typing-custom-cancel");
     const delCustomBtn = document.getElementById("typing-delete-custom-btn");
+    const saveDiaryBtn = document.getElementById("typing-save-diary-btn");
 
     typingState.dailyIdx = getDailyTypingLessonIndex();
     typingState.lessonIdx = typingState.dailyIdx;
+    typingState.variantOffset = 0;
     refreshTypingLessonSelect();
 
     sel.addEventListener("change", () => {
       typingState.lessonIdx = Number(sel.value);
+      typingState.variantOffset = 0;
       refreshTypingLessonSelect();
       resetTyping();
     });
@@ -6784,12 +7190,37 @@
     if (nextBtn) {
       nextBtn.addEventListener("click", () => {
         const lessons = getAllTypingLessons();
-        if (lessons.length <= 1) return;
-        typingState.lessonIdx = (typingState.lessonIdx + 1) % lessons.length;
-        refreshTypingLessonSelect();
+        const cur = lessons[typingState.lessonIdx];
+        if (cur && (cur.isQuotePool || (Array.isArray(cur.texts) && cur.texts.length > 1))) {
+          typingState.variantOffset = (typingState.variantOffset || 0) + 1;
+        } else if (lessons.length > 1) {
+          typingState.lessonIdx = (typingState.lessonIdx + 1) % lessons.length;
+          typingState.variantOffset = 0;
+          refreshTypingLessonSelect();
+        }
         resetTyping();
         const inp = document.getElementById("typing-input");
         if (inp) inp.focus();
+      });
+    }
+
+    if (saveDiaryBtn) {
+      saveDiaryBtn.addEventListener("click", () => {
+        const lessons = getAllTypingLessons();
+        const cur = lessons[typingState.lessonIdx] || lessons[0];
+        const passage = getActiveTypingPassage(cur);
+        if (!passage.text) return;
+        const today = todayKey();
+        if (!state.journal || !state.journal.entries) state.journal = { entries: {}, customMoods: [] };
+        const entry = state.journal.entries[today] || { title: "", body: "", highlight: "", mood: "", moods: [] };
+        const line = `✨ ${passage.diaryText || passage.text}`;
+        entry.body = entry.body ? `${entry.body}\n\n${line}` : line;
+        if (!entry.highlight) entry.highlight = passage.diaryText || passage.text;
+        entry.updatedAt = new Date().toISOString();
+        state.journal.entries[today] = entry;
+        scheduleSave();
+        renderJournal();
+        showToast("Frase guardada no seu Diário de hoje ✓");
       });
     }
 
@@ -6809,6 +7240,7 @@
         e.preventDefault();
         const titleEl = document.getElementById("typing-custom-title");
         const textEl = document.getElementById("typing-custom-text");
+        const saveNbCb = document.getElementById("typing-custom-save-notebook");
         const title = (titleEl?.value || "").trim();
         const text = (textEl?.value || "").replace(/\s+/g, " ").trim();
         if (!title || text.length < 15) {
@@ -6818,15 +7250,42 @@
         if (!state.typing) state.typing = createDefaultState().typing;
         if (!Array.isArray(state.typing.customLessons)) state.typing.customLessons = [];
         state.typing.customLessons.push({ id: "ct_" + uid(), title, text });
+
+        if (saveNbCb && saveNbCb.checked) {
+          const nb = {
+            id: "nb_" + uid(),
+            title,
+            category: "Digitação",
+            type: "tema",
+            status: "em-estudo",
+            notes: `## ${title}\n\n${text}`,
+            aiEnhanced: "",
+            aiProvider: "",
+            links: [],
+            images: [],
+            recordings: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          state.notebooks.unshift(nb);
+          renderNotebooksView();
+          renderHeaderAndDashboard();
+        }
+
         const all = getAllTypingLessons();
         typingState.lessonIdx = all.length - 1;
+        typingState.variantOffset = 0;
         titleEl.value = "";
         textEl.value = "";
         customForm.hidden = true;
         scheduleSave();
         refreshTypingLessonSelect();
         resetTyping();
-        showToast(`Texto "${title}" salvo e pronto para treinar!`);
+        showToast(
+          saveNbCb && saveNbCb.checked
+            ? `Texto "${title}" salvo na Digitação e também nos seus Cadernos!`
+            : `Texto "${title}" salvo e pronto para treinar!`
+        );
       });
     }
     if (delCustomBtn) {
@@ -6836,6 +7295,7 @@
         if (!cur || !cur.isCustom) return;
         state.typing.customLessons = (state.typing.customLessons || []).filter((x) => x.id !== cur.id);
         typingState.lessonIdx = typingState.dailyIdx;
+        typingState.variantOffset = 0;
         scheduleSave();
         refreshTypingLessonSelect();
         resetTyping();
@@ -6856,17 +7316,22 @@
     document.getElementById("typing-acc").textContent = "100%";
     const lessons = getAllTypingLessons();
     const cur = lessons[typingState.lessonIdx];
+    const passage = getActiveTypingPassage(cur);
+    const metaEl = document.getElementById("typing-source-meta");
+    if (metaEl) metaEl.textContent = passage.meta;
     const badge = document.getElementById("typing-daily-badge");
     if (badge) {
       const doneToday = (state.typing.sessions || []).some((s) => s.date === todayKey());
       badge.textContent =
         typingState.lessonIdx === typingState.dailyIdx
           ? doneToday
-            ? "Texto do dia · Feito ✓"
-            : "Texto do dia"
+            ? "Tema do dia · Feito ✓"
+            : "Tema do dia"
           : cur && cur.isCustom
           ? "Meu texto"
-          : "Treino extra";
+          : cur && cur.isQuotePool
+          ? "Quotes"
+          : "Tema escolhido";
     }
     renderTypingDisplay("");
     renderTypingHistory();
@@ -6876,7 +7341,7 @@
     const lessons = getAllTypingLessons();
     const lesson = lessons[typingState.lessonIdx] || lessons[0];
     if (!lesson) return;
-    const target = lesson.text;
+    const target = getActiveTypingPassage(lesson).text;
     const html = target
       .split("")
       .map((ch, idx) => {
@@ -6898,7 +7363,7 @@
     const lessons = getAllTypingLessons();
     const lesson = lessons[typingState.lessonIdx] || lessons[0];
     if (!lesson) return;
-    const target = lesson.text;
+    const target = getActiveTypingPassage(lesson).text;
     if (!typingState.startTime && val.length > 0) {
       typingState.startTime = Date.now();
     }
@@ -7005,6 +7470,8 @@
   let gameTickInterval = null;
   let selectedGameDate = todayKey();
   let gameSidePanelBound = false;
+  let activeRankingDiff = "all";
+  let activeSideDiff = "all";
 
   function ensureGameStats() {
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
@@ -7041,9 +7508,12 @@
     return getGameRecordForDate(gameId, todayKey());
   }
 
-  function getGameAggregateStats(gameId) {
+  function getGameAggregateStats(gameId, diffFilter = "all") {
     const gs = ensureGameStats();
-    const matches = gs.history.filter((m) => m.gameId === gameId);
+    let matches = gs.history.filter((m) => m.gameId === gameId);
+    if (diffFilter && diffFilter !== "all") {
+      matches = matches.filter((m) => (m.difficulty || "Médio") === diffFilter);
+    }
     const wins = matches.filter((m) => m.won !== false);
     const winTimes = wins.map((m) => Number(m.timeSec) || 0).filter((t) => t > 0);
     const bestTimeSec = winTimes.length ? Math.min(...winTimes) : null;
@@ -7181,20 +7651,38 @@
         };
       }
       if (gameId === "rachacuca" && wsState && wsState.board) {
-        const placed = wsState.board.placedWords || [];
+        const b = wsState.board;
+        const placed = b.placed || [];
+        const themeName = b.themeName || "Caça-Palavras";
         const pills = placed
-          .map((w) => {
-            const ok = wsState.foundWords && wsState.foundWords.has(w);
+          .map((p) => {
+            const ok = wsState.foundWords && wsState.foundWords.has(p.word);
             return `<span class="px-2.5 py-0.5 rounded-full font-mono text-[11px] border ${
               ok
-                ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 line-through"
+                ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent line-through opacity-90"
                 : "bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant opacity-70"
-            }">${escapeHtml(w)}</span>`;
+            }">${escapeHtml(p.display || p.word)}</span>`;
           })
           .join("");
+        let gridHtml = "";
+        if (Array.isArray(b.grid) && b.size) {
+          const cells = [];
+          const textSize = b.size >= 12 ? "text-[10px]" : "text-xs";
+          for (let r = 0; r < b.size; r++) {
+            for (let c = 0; c < b.size; c++) {
+              const isFound = wsState.foundCells && wsState.foundCells.has(`${r},${c}`);
+              cells.push(`<div class="aspect-square rounded border font-mono ${textSize} font-bold flex items-center justify-center ${
+                isFound
+                  ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/60"
+                  : "bg-light-surface dark:bg-dark-surface border-light-outline-variant/70 dark:border-dark-outline-variant/70 opacity-65"
+              }">${escapeHtml(b.grid[r][c])}</div>`);
+            }
+          }
+          gridHtml = `<div class="grid gap-1 max-w-[360px] w-full mx-auto" style="grid-template-columns:repeat(${b.size},minmax(0,1fr))">${cells.join("")}</div>`;
+        }
         return {
-          snapshotHtml: `<div class="flex flex-col gap-2"><p class="font-label text-label-sm">Tema: ${escapeHtml(wsState.board.theme || "Caça-Palavras")}</p><div class="flex flex-wrap gap-1.5">${pills}</div></div>`,
-          solutionReveal: `Palavras (${wsState.board.theme || "Caça-Palavras"}): ${placed.join(", ")}`
+          snapshotHtml: `<div class="flex flex-col gap-3 items-center"><p class="font-label text-label-sm">Tema: <strong>${escapeHtml(themeName)}</strong></p><div class="flex flex-wrap justify-center gap-1.5">${pills}</div>${gridHtml}</div>`,
+          solutionReveal: `Palavras (${themeName}): ${placed.map((p) => p.display || p.word).join(", ")}`
         };
       }
       if (gameId === "sudoku" && sudokuData && Array.isArray(sudokuValues) && sudokuValues.length === 81) {
@@ -7424,6 +7912,20 @@
       });
     }
     if (hubBtn) hubBtn.addEventListener("click", () => setGameSubtab("hub"));
+
+    document.querySelectorAll(".rank-diff-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeRankingDiff = btn.dataset.rankDiff || "all";
+        renderGamesRanking();
+      });
+    });
+    document.querySelectorAll(".side-diff-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeSideDiff = btn.dataset.sideDiff || "all";
+        const meta = NATIVE_GAME_META[activeGameSubtab];
+        if (meta) renderGameSidePanel(meta);
+      });
+    });
   }
 
   function renderGameSidePanel(meta) {
@@ -7438,9 +7940,17 @@
     const cdEl = document.getElementById("game-side-countdown");
     if (!calGrid || !meta) return;
 
+    document.querySelectorAll(".side-diff-btn").forEach((btn) => {
+      const act = (btn.dataset.sideDiff || "all") === activeSideDiff;
+      btn.classList.toggle("bg-light-primary-container", act);
+      btn.classList.toggle("dark:bg-dark-primary-container", act);
+      btn.classList.toggle("text-light-on-primary-container", act);
+      btn.classList.toggle("dark:text-dark-on-primary-container", act);
+    });
+
     const today = todayKey();
     const gs = ensureGameStats();
-    const agg = getGameAggregateStats(meta.gameId);
+    const agg = getGameAggregateStats(meta.gameId, activeSideDiff);
 
     // Build 28-day weekday-aligned calendar ending on this week's Saturday
     const now = new Date();
@@ -7612,24 +8122,38 @@
   }
 
   function renderGamesRanking() {
+    bindGameSidePanelEvents();
     const sumEl = document.getElementById("games-ranking-summary");
     const tblEl = document.getElementById("games-ranking-table");
     const histEl = document.getElementById("games-ranking-history");
     if (!tblEl) return;
 
+    document.querySelectorAll(".rank-diff-btn").forEach((btn) => {
+      const act = (btn.dataset.rankDiff || "all") === activeRankingDiff;
+      btn.classList.toggle("bg-light-primary-container", act);
+      btn.classList.toggle("dark:bg-dark-primary-container", act);
+      btn.classList.toggle("text-light-on-primary-container", act);
+      btn.classList.toggle("dark:text-dark-on-primary-container", act);
+    });
+
     const gs = ensureGameStats();
-    const totalPlays = gs.history.length;
-    const totalWins = gs.history.filter((m) => m.won !== false).length;
+    const filteredHist = activeRankingDiff === "all"
+      ? gs.history
+      : gs.history.filter((m) => (m.difficulty || "Médio") === activeRankingDiff);
+    const totalPlays = filteredHist.length;
+    const totalWins = filteredHist.filter((m) => m.won !== false).length;
     if (sumEl) {
       sumEl.textContent = totalPlays
-        ? `${totalPlays} partida(s) · ${totalWins} acerto(s)`
+        ? `${totalPlays} partida(s) · ${totalWins} acerto(s)${activeRankingDiff !== "all" ? ` (${activeRankingDiff})` : ""}`
+        : activeRankingDiff !== "all"
+        ? `0 partidas (${activeRankingDiff})`
         : "0 partidas registradas";
     }
 
     const metaList = Object.entries(NATIVE_GAME_META).map(([subtab, m]) => ({
       subtab,
       ...m,
-      stats: getGameAggregateStats(m.gameId)
+      stats: getGameAggregateStats(m.gameId, activeRankingDiff)
     }));
 
     metaList.sort((a, b) => {
@@ -7679,8 +8203,8 @@
 
     if (histEl) {
       const today = todayKey();
-      histEl.innerHTML = gs.history.length
-        ? gs.history
+      histEl.innerHTML = filteredHist.length
+        ? filteredHist
             .slice(0, 12)
             .map((m) => {
               const dLabel = m.date === today ? "Hoje" : (m.date || "").split("-").reverse().slice(0, 2).join("/");
@@ -7697,7 +8221,7 @@
               </div>`;
             })
             .join("")
-        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">Conclua uma partida diária para inaugurar seu ranking de acertos e tempos!</p>`;
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2">Nenhuma partida registrada neste filtro ainda.</p>`;
     }
   }
 
@@ -7706,12 +8230,14 @@
     selectedGameDate = todayKey();
     bindGameSidePanelEvents();
 
+    const subtabsBar = document.getElementById("games-subtabs-bar");
     const hubEl = document.getElementById("game-subview-hub");
     const murdokuEl = document.getElementById("game-subview-murdoku");
     const playLayout = document.getElementById("game-play-layout");
     const nativeTabs = Object.keys(NATIVE_GAME_META);
     const meta = NATIVE_GAME_META[tab];
 
+    if (subtabsBar) subtabsBar.hidden = tab === "hub";
     if (hubEl) hubEl.hidden = tab !== "hub";
     if (murdokuEl) murdokuEl.hidden = tab !== "murdoku";
     if (playLayout) playLayout.hidden = !meta;
@@ -11639,6 +12165,127 @@
       });
     }
 
+    // Emotion Board Month Navigation
+    const emoPrev = document.getElementById("emotion-prev-month");
+    const emoNext = document.getElementById("emotion-next-month");
+    if (emoPrev) {
+      emoPrev.addEventListener("click", () => {
+        emotionViewMonth--;
+        if (emotionViewMonth < 0) {
+          emotionViewMonth = 11;
+          emotionViewYear--;
+        }
+        renderEmotionBoard();
+      });
+    }
+    if (emoNext) {
+      emoNext.addEventListener("click", () => {
+        emotionViewMonth++;
+        if (emotionViewMonth > 11) {
+          emotionViewMonth = 0;
+          emotionViewYear++;
+        }
+        renderEmotionBoard();
+      });
+    }
+
+    // Add Current-Year Goal (with automatic habit detection + optional new habit creation!)
+    const toggleAddYgBtn = document.getElementById("toggle-add-year-goal-btn");
+    const addYgForm = document.getElementById("profile-add-year-goal-form");
+    const ygCancelBtn = document.getElementById("yg-new-cancel");
+    const ygTitleInp = document.getElementById("yg-new-title");
+    const ygSourceSel = document.getElementById("yg-new-source");
+    const ygMatchHint = document.getElementById("yg-habit-match-hint");
+    const ygNewHabitWrap = document.getElementById("yg-new-habit-wrap");
+    const ygNewHabitName = document.getElementById("yg-new-habit-name");
+
+    if (toggleAddYgBtn && addYgForm) {
+      toggleAddYgBtn.addEventListener("click", () => {
+        addYgForm.hidden = !addYgForm.hidden;
+        if (!addYgForm.hidden) {
+          populateYearlyGoalSourceOptions(ygSourceSel, "manual");
+          if (ygNewHabitWrap) ygNewHabitWrap.hidden = true;
+          if (ygMatchHint) ygMatchHint.hidden = true;
+          ygTitleInp?.focus();
+        }
+      });
+    }
+    if (ygCancelBtn && addYgForm) {
+      ygCancelBtn.addEventListener("click", () => {
+        addYgForm.hidden = true;
+      });
+    }
+    if (ygSourceSel && ygNewHabitWrap) {
+      ygSourceSel.addEventListener("change", () => {
+        ygNewHabitWrap.hidden = ygSourceSel.value !== "__new_habit__";
+        if (!ygNewHabitWrap.hidden && ygNewHabitName) {
+          if (!ygNewHabitName.value && ygTitleInp?.value) ygNewHabitName.value = ygTitleInp.value.trim();
+          ygNewHabitName.focus();
+        }
+      });
+    }
+    if (ygTitleInp && ygSourceSel) {
+      ygTitleInp.addEventListener("input", () => {
+        const match = detectMatchingHabitForGoal(ygTitleInp.value);
+        if (match && match.habit) {
+          ygSourceSel.value = `habit:${match.habit.id}`;
+          if (ygNewHabitWrap) ygNewHabitWrap.hidden = true;
+          if (ygMatchHint) {
+            ygMatchHint.textContent = `✓ Hábito compatível encontrado e pré-vinculado: "${match.habit.name}" (cada dia feito soma nesta meta!). Você pode trocar ao lado se preferir.`;
+            ygMatchHint.hidden = false;
+          }
+        } else if (ygMatchHint) {
+          ygMatchHint.hidden = true;
+        }
+      });
+    }
+    if (addYgForm) {
+      addYgForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = (ygTitleInp?.value || "").trim();
+        if (!title) return;
+        let metricVal = (ygSourceSel && ygSourceSel.value) || "manual";
+        const target = Math.max(1, Number(document.getElementById("yg-new-target")?.value) || 30);
+
+        if (metricVal === "__new_habit__") {
+          const hName = (ygNewHabitName?.value || "").trim() || title;
+          if (!state.habits || !Array.isArray(state.habits.items)) state.habits = createDefaultState().habits;
+          const newHabit = {
+            id: "h_custom_" + uid(),
+            name: hName,
+            icon: "flag",
+            autoKey: null,
+            nav: null,
+            custom: true
+          };
+          state.habits.items.push(newHabit);
+          metricVal = `habit:${newHabit.id}`;
+          renderHabits();
+          showToast(`Novo hábito "${hName}" criado na tela de Hábitos e vinculado à meta!`);
+        } else {
+          showToast(`Meta "${title}" adicionada ✓`);
+        }
+
+        if (!state.yearlyGoals) state.yearlyGoals = createDefaultState().yearlyGoals;
+        if (!Array.isArray(state.yearlyGoals.current)) state.yearlyGoals.current = [];
+        state.yearlyGoals.current.push({
+          id: "yg_" + uid(),
+          title,
+          metric: metricVal,
+          target,
+          currentValue: 0,
+          done: false
+        });
+        ygTitleInp.value = "";
+        if (ygNewHabitName) ygNewHabitName.value = "";
+        if (ygMatchHint) ygMatchHint.hidden = true;
+        if (ygNewHabitWrap) ygNewHabitWrap.hidden = true;
+        addYgForm.hidden = true;
+        scheduleSave();
+        renderYearlyGoals();
+      });
+    }
+
     // Add Next-Year Goal
     const nextYearForm = document.getElementById("profile-next-year-form");
     if (nextYearForm) {
@@ -11657,7 +12304,101 @@
       });
     }
 
-    // Studio mode buttons
+    // Journal Custom Calendar Popover & Custom Mood Creation
+    const jDateTrigger = document.getElementById("journal-date-trigger");
+    const jCalPop = document.getElementById("journal-cal-popover");
+    const jCalPrev = document.getElementById("journal-cal-prev");
+    const jCalNext = document.getElementById("journal-cal-next");
+    const jCalToday = document.getElementById("journal-cal-today");
+    if (jDateTrigger && jCalPop) {
+      jDateTrigger.addEventListener("click", (e) => {
+        e.stopPropagation();
+        jCalPop.hidden = !jCalPop.hidden;
+        if (!jCalPop.hidden) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(activeJournalDate)) {
+            const [yy, mm] = activeJournalDate.split("-").map(Number);
+            journalCalYear = yy;
+            journalCalMonth = mm - 1;
+          }
+          renderJournalCalendarPopover();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!jCalPop.hidden && !jCalPop.contains(e.target) && !jDateTrigger.contains(e.target)) {
+          jCalPop.hidden = true;
+        }
+      });
+    }
+    if (jCalPrev) {
+      jCalPrev.addEventListener("click", (e) => {
+        e.stopPropagation();
+        journalCalMonth--;
+        if (journalCalMonth < 0) {
+          journalCalMonth = 11;
+          journalCalYear--;
+        }
+        renderJournalCalendarPopover();
+      });
+    }
+    if (jCalNext) {
+      jCalNext.addEventListener("click", (e) => {
+        e.stopPropagation();
+        journalCalMonth++;
+        if (journalCalMonth > 11) {
+          journalCalMonth = 0;
+          journalCalYear++;
+        }
+        renderJournalCalendarPopover();
+      });
+    }
+    if (jCalToday) {
+      jCalToday.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activeJournalDate = todayKey();
+        if (jCalPop) jCalPop.hidden = true;
+        renderJournal();
+      });
+    }
+
+    const jAddMoodBtn = document.getElementById("journal-add-mood-btn");
+    const jAddMoodForm = document.getElementById("journal-add-mood-form");
+    if (jAddMoodBtn && jAddMoodForm) {
+      jAddMoodBtn.addEventListener("click", () => {
+        jAddMoodForm.hidden = !jAddMoodForm.hidden;
+        if (!jAddMoodForm.hidden) document.getElementById("journal-new-mood-label")?.focus();
+      });
+    }
+    if (jAddMoodForm) {
+      jAddMoodForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const emojiEl = document.getElementById("journal-new-mood-emoji");
+        const labelEl = document.getElementById("journal-new-mood-label");
+        const label = (labelEl?.value || "").trim();
+        const emoji = (emojiEl?.value || "").trim() || "💫";
+        if (!label) return;
+        if (!state.journal) state.journal = { entries: {}, customMoods: [] };
+        if (!Array.isArray(state.journal.customMoods)) state.journal.customMoods = [];
+        const newMood = { id: "cm_" + uid(), label, emoji };
+        state.journal.customMoods.push(newMood);
+        // Also select it immediately on today's/active entry
+        const cur = state.journal.entries[activeJournalDate] || { title: "", body: "", highlight: "", mood: "", moods: [] };
+        const list = getEntryMoodIds(cur);
+        list.push(newMood.id);
+        cur.moods = list;
+        cur.mood = list[0] || "";
+        cur.updatedAt = new Date().toISOString();
+        state.journal.entries[activeJournalDate] = cur;
+        emojiEl.value = "";
+        labelEl.value = "";
+        jAddMoodForm.hidden = true;
+        scheduleSave();
+        renderJournal();
+        renderEmotionBoard();
+        showToast(`Emoção "${emoji} ${label}" adicionada!`);
+      });
+    }
+
+    // Studio mode buttons & customizable categories + study materials (apostilas)
     document.querySelectorAll(".studio-mode-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.studio.mode = btn.dataset.studioMode;
@@ -11673,14 +12414,135 @@
       renderStudio();
     });
 
-    document.querySelectorAll(".group-tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const g = btn.dataset.groupFilter;
-        state.studio.selectedGroup = state.studio.selectedGroup === g ? "all" : g;
+    const toggleAddCatBtn = document.getElementById("studio-toggle-add-cat-btn");
+    const addCatForm = document.getElementById("add-studio-cat-form");
+    const manageCatsBtn = document.getElementById("studio-manage-cats-btn");
+    const restoreCatsBtn = document.getElementById("studio-restore-cats-btn");
+
+    if (toggleAddCatBtn && addCatForm) {
+      toggleAddCatBtn.addEventListener("click", () => {
+        addCatForm.hidden = !addCatForm.hidden;
+        if (!addCatForm.hidden) document.getElementById("new-studio-cat-name")?.focus();
+      });
+    }
+    if (addCatForm) {
+      addCatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById("new-studio-cat-name");
+        const topicsEl = document.getElementById("new-studio-cat-topics");
+        const name = (nameEl?.value || "").trim();
+        if (!name) return;
+        const rawTopics = (topicsEl?.value || "")
+          .split(/[;\n]+/)
+          .map((x) => x.trim())
+          .filter(Boolean);
+        const topics = rawTopics.length ? rawTopics : [name];
+        if (!Array.isArray(state.studio.customCategories)) state.studio.customCategories = [];
+        const newCat = { id: "ucat_" + uid(), name, icon: "bookmark", topics };
+        state.studio.customCategories.push(newCat);
+        nameEl.value = "";
+        topicsEl.value = "";
+        addCatForm.hidden = true;
         scheduleSave();
         renderStudio();
+        showToast(`Área "${name}" criada com ${topics.length} tema(s)!`);
       });
-    });
+    }
+    if (manageCatsBtn) {
+      manageCatsBtn.addEventListener("click", () => {
+        studioManageCatsMode = !studioManageCatsMode;
+        renderStudio();
+      });
+    }
+    if (restoreCatsBtn) {
+      restoreCatsBtn.addEventListener("click", () => {
+        state.studio.hiddenCategories = [];
+        studioManageCatsMode = false;
+        scheduleSave();
+        renderStudio();
+        showToast("Áreas padrão restauradas ✓");
+      });
+    }
+
+    // Apostilas & Materiais de Apoio (upload PDF/TXT/MD/DOC/imagem ou salvar link)
+    const matFileInput = document.getElementById("custom-material-file");
+    if (matFileInput) {
+      matFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const lbl = document.getElementById("custom-material-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          let url = "";
+          let storagePath = "";
+          const bucket = "rebrain-media";
+          if (runtimeMode === "vercel" && supabaseClient && currentUser) {
+            const ext = (file.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "") || "pdf";
+            const path = `${currentUser.id}/materials/${Date.now()}_${uid()}.${ext}`;
+            const { error } = await supabaseClient.storage
+              .from(bucket)
+              .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+            if (error) throw error;
+            const { data } = await supabaseClient.storage.from(bucket).createSignedUrl(path, 60 * 60 * 12);
+            url = (data && data.signedUrl) || "";
+            storagePath = path;
+          } else {
+            if (file.size > 3 * 1024 * 1024) {
+              throw new Error("No modo local sem nuvem, use arquivos até 3 MB ou salve o link.");
+            }
+            url = await new Promise((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result || ""));
+              r.onerror = reject;
+              r.readAsDataURL(file);
+            });
+          }
+          const extBadge = (file.name.split(".").pop() || "ARQ").toUpperCase().slice(0, 5);
+          if (!Array.isArray(state.studio.materials)) state.studio.materials = [];
+          state.studio.materials.unshift({
+            id: "mat_" + uid(),
+            title: file.name,
+            url,
+            storagePath,
+            bucket,
+            kind: "file",
+            badge: extBadge
+          });
+          scheduleSave();
+          renderStudioMaterials();
+          showToast(`Apostila "${file.name}" anexada ✓`);
+        } catch (err) {
+          showToast("Não foi possível anexar: " + (err.message || err));
+        } finally {
+          if (lbl) lbl.textContent = "Anexar apostila";
+          matFileInput.value = "";
+        }
+      });
+    }
+    const matLinkForm = document.getElementById("custom-material-link-form");
+    if (matLinkForm) {
+      matLinkForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const tEl = document.getElementById("custom-material-title");
+        const uEl = document.getElementById("custom-material-url");
+        const url = (uEl?.value || "").trim();
+        if (!url) return;
+        const title = (tEl?.value || "").trim() || url.replace(/^https?:\/\//, "").slice(0, 45);
+        if (!Array.isArray(state.studio.materials)) state.studio.materials = [];
+        state.studio.materials.unshift({
+          id: "mat_" + uid(),
+          title,
+          url,
+          kind: "link",
+          badge: "Link"
+        });
+        tEl.value = "";
+        uEl.value = "";
+        scheduleSave();
+        renderStudioMaterials();
+        showToast("Material de estudo salvo ✓");
+      });
+    }
 
     document.getElementById("custom-topic-form").addEventListener("submit", (e) => {
       e.preventDefault();

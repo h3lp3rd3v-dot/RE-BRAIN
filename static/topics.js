@@ -386,88 +386,121 @@ window.REBRAIN_TOPIC_GROUPS = [
 
 window.REBRAIN_TYPING_LESSONS = [
   {
+    id: "quotes-diario",
+    title: "✨ Quotes & Frases Inspiradoras",
+    language: "Português",
+    level: "Todos",
+    isQuotePool: true,
+    texts: []
+  },
+  {
     id: "en-basics-1",
-    title: "Inglês · Cognição & Foco (VocaType Style)",
+    title: "Inglês · Cognição & Foco",
     language: "Inglês",
     level: "B1",
-    text: "Deep learning requires calm focus, active recall, and the patience to explain complex ideas in simple words every single day."
+    texts: [
+      "Deep learning requires calm focus, active recall, and the patience to explain complex ideas in simple words every single day.",
+      "Attention is a quiet muscle: every time you return gently from a distraction, you strengthen your clarity and memory.",
+      "Writing down what you just studied in your own voice turns passive reading into durable understanding.",
+      "Consistency beats intensity when building mental agility, especially when your study ritual feels peaceful and welcoming.",
+      "Curiosity turns routine practice into exploration, helping your brain connect ideas across languages, books, and daily life."
+    ]
   },
   {
     id: "en-history-2",
     title: "Inglês · História & Arqueologia",
     language: "Inglês",
     level: "B1/B2",
-    text: "Archaeology reveals how ancient civilizations organized cities, preserved memory in stone, and traded knowledge across vast oceans."
+    texts: [
+      "Archaeology reveals how ancient civilizations organized cities, preserved memory in stone, and traded knowledge across vast oceans.",
+      "The Library of Alexandria symbolized the dream of gathering every manuscript, map, and astronomical observation under one roof.",
+      "Along the Silk Road, merchants carried not only silk and spices, but also paper making, mathematics, music, and stories.",
+      "Every clay tablet and painted vessel offers a quiet conversation with people who lived thousands of years before us."
+    ]
   },
   {
     id: "en-science-3",
     title: "Inglês · Biologia & Oceanos",
     language: "Inglês",
     level: "B2",
-    text: "Beneath the sunlit surface, deep ocean ecosystems thrive around hydrothermal vents while phytoplankton quietly sustain global oxygen."
+    texts: [
+      "Beneath the sunlit surface, deep ocean ecosystems thrive around hydrothermal vents while phytoplankton quietly sustain global oxygen.",
+      "Coral reefs occupy less than one percent of the ocean floor, yet they shelter nearly a quarter of all known marine species.",
+      "In the midnight zone of the sea, bioluminescent creatures craft their own soft light to communicate, hide, and navigate the dark.",
+      "From tiny tardigrades to migrating whales, nature solves survival puzzles with astonishing elegance and adaptability."
+    ]
   },
   {
     id: "en-daily-4",
-    title: "Inglês · Conversação Fluente",
+    title: "Inglês · Conversação & Hábitos",
     language: "Inglês",
     level: "A2/B1",
-    text: "Whenever I learn a new expression on Duolingo or in my speaking classes, I write an example sentence and read it aloud twice."
-  },
-  {
-    id: "fr-basics-5",
-    title: "Francês · Cotidiano & Aprendizado",
-    language: "Francês",
-    level: "A1/A2",
-    text: "Apprendre le français chaque matin avec calme, curiosité et régularité ouvre la porte à une nouvelle façon de penser et de lire le monde."
-  },
-  {
-    id: "fr-culture-6",
-    title: "Francês · História & Cultura",
-    language: "Francês",
-    level: "A2/B1",
-    text: "Les bibliothèques, la philosophie et la littérature nous invitent à ralentir, observer les détails et mieux comprendre notre histoire."
-  },
-  {
-    id: "pt-philosophy-7",
-    title: "Português · Acentuação & Filosofia",
-    language: "Português",
-    level: "Avançado",
-    text: "A atenção plena transforma o estudo cotidiano em descoberta: refletir, anotar com clareza e articular em voz alta fortalece a memória."
-  },
-  {
-    id: "en-habits-8",
-    title: "Inglês · Hábitos & Consistência",
-    language: "Inglês",
-    level: "B1",
-    text: "Small consistent habits practiced with kindness create deeper transformation than intense bursts of motivation that fade after a week."
-  },
-  {
-    id: "pt-reading-9",
-    title: "Português · Leitura & Imaginário",
-    language: "Português",
-    level: "Intermediário",
-    text: "Cada capítulo lido com presença expande o vocabulário, acalma o ritmo da mente e cria pontes entre mundos que antes pareciam distantes."
-  },
-  {
-    id: "fr-morning-10",
-    title: "Francês · Rituel du Matin",
-    language: "Francês",
-    level: "A2",
-    text: "Un matin paisible commence par une respiration profonde, quelques pages d'un bon livre et le plaisir simple de prendre soin de soi."
+    texts: [
+      "Whenever I learn a new expression in my speaking classes, I write an example sentence and read it aloud twice.",
+      "Small consistent habits practiced with kindness create deeper transformation than intense bursts of motivation that fade after a week.",
+      "Speaking a second language feels lighter when you focus on sharing a clear thought rather than chasing perfection.",
+      "Recording one minute of voice notes every day builds pronunciation confidence faster than silently reading grammar rules."
+    ]
   },
   {
     id: "en-creativity-11",
     title: "Inglês · Criatividade & Arte",
     language: "Inglês",
     level: "B1/B2",
-    text: "Creativity grows when we allow space for curiosity, play without pressure, and listen carefully to the quiet patterns in everyday life."
+    texts: [
+      "Creativity grows when we allow space for curiosity, play without pressure, and listen carefully to the quiet patterns in everyday life.",
+      "Great notebooks are not meant to look spotless; they are living gardens where half-formed ideas meet unexpected questions.",
+      "When you read widely across fiction, philosophy, and history, your imagination gains richer colors to paint new thoughts.",
+      "Rest and quiet walks often unlock the exact solution that hours of forced concentration could not find."
+    ]
   },
   {
-    id: "pt-neuro-12",
-    title: "Português · Neuroplasticidade",
+    id: "fr-basics-5",
+    title: "Francês · Cotidiano & Aprendizado",
+    language: "Francês",
+    level: "A1/A2",
+    texts: [
+      "Apprendre le français chaque matin avec calme, curiosité et régularité ouvre la porte à une nouvelle façon de penser et de lire le monde.",
+      "Un matin paisible commence par une respiration profonde, quelques pages d'un bon livre et le plaisir simple de prendre soin de soi.",
+      "Chaque nouveau mot appris aujourd'hui devient une petite clé pour comprendre une chanson, un film ou une conversation.",
+      "Prendre quinze minutes par jour pour écouter, répéter et écrire en français crée une habitude douce et durable."
+    ]
+  },
+  {
+    id: "fr-culture-6",
+    title: "Francês · História & Cultura",
+    language: "Francês",
+    level: "A2/B1",
+    texts: [
+      "Les bibliothèques, la philosophie et la littérature nous invitent à ralentir, observer les détails et mieux comprendre notre histoire.",
+      "Dans les petits cafés de Paris, les carnets ouverts et les conversations tranquilles rappellent le goût du temps bien vécu.",
+      "L'architecture, la peinture et la musique racontent les rêves de chaque époque bien mieux que de simples dates sur une carte.",
+      "Lire un roman dans sa langue originale permet d'entendre la musique secrète cachée derrière chaque phrase."
+    ]
+  },
+  {
+    id: "pt-philosophy-7",
+    title: "Português · Acentuação & Filosofia",
     language: "Português",
     level: "Avançado",
-    text: "O cérebro se reorganiza a cada desafio novo: aprender idiomas, resolver lógica e escrever reflexões mantém as conexões vivas e flexíveis."
+    texts: [
+      "A atenção plena transforma o estudo cotidiano em descoberta: refletir, anotar com clareza e articular em voz alta fortalece a memória.",
+      "O cérebro se reorganiza a cada desafio novo: aprender idiomas, resolver lógica e escrever reflexões mantém as conexões vivas e flexíveis.",
+      "A serenidade não significa ausência de movimento, mas a escolha consciente de direcionar energia ao que realmente importa.",
+      "Fazer boas perguntas costuma abrir mais horizontes do que colecionar respostas rápidas sem tempo para digeri-las."
+    ]
+  },
+  {
+    id: "pt-reading-9",
+    title: "Português · Leitura & Imaginário",
+    language: "Português",
+    level: "Intermediário",
+    texts: [
+      "Cada capítulo lido com presença expande o vocabulário, acalma o ritmo da mente e cria pontes entre mundos que antes pareciam distantes.",
+      "Um livro bem escolhido funciona como uma conversa íntima com outra mente, atravessando séculos sem perder o frescor.",
+      "Anotar trechos favoritos no caderno transforma a leitura em memória viva que acompanha suas próprias ideias no dia a dia.",
+      "Ler um pouco antes de dormir desacelera o pensamento, silencia o ruído das telas e devolve espaço à imaginação."
+    ]
   }
 ];
 

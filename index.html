@@ -242,37 +242,26 @@
             </ul>
           </div>
 
-          <!-- Inspirações Originais -->
-          <div class="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
-            <span class="px-gutter-md font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Referências Originais</span>
-            <div class="flex flex-col gap-0.5 px-1">
-              <a href="https://empauta.co/" target="_blank" rel="noopener" class="flex items-center justify-between px-3 py-1.5 rounded-md text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors">
-                <span class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[16px]">auto_stories</span>
-                  <span>Em Pauta</span>
-                </span>
-                <span class="material-symbols-outlined text-[14px] opacity-60">open_in_new</span>
-              </a>
-              <a href="https://www.unprompted.cool/" target="_blank" rel="noopener" class="flex items-center justify-between px-3 py-1.5 rounded-md text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container transition-colors">
-                <span class="flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[16px]">podcasts</span>
-                  <span>Unprompted</span>
-                </span>
-                <span class="material-symbols-outlined text-[14px] opacity-60">open_in_new</span>
-              </a>
-            </div>
-          </div>
         </nav>
       </div>
 
-      <!-- Bottom Daily Focus + Settings Gear -->
+      <!-- Bottom Daily Focus + XP + Settings Gear -->
       <div class="flex flex-col gap-gutter-sm pt-gutter-md">
-        <button type="button" data-nav="configuracoes" title="Clique para ajustar sua meta diária" class="w-full text-left px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 transition-colors cursor-pointer">
-          <div class="flex items-center justify-between">
-            <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta diária</p>
-            <span id="sidebar-goal-pct" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0%</span>
+        <button type="button" data-nav="configuracoes" title="Clique para ajustar suas metas diárias e semanais" class="w-full text-left px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 transition-colors cursor-pointer flex flex-col gap-1.5">
+          <div>
+            <div class="flex items-center justify-between">
+              <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta diária</p>
+              <span id="sidebar-goal-pct" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0%</span>
+            </div>
+            <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 115 min hoje</p>
           </div>
-          <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 20 min hoje</p>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-light-outline-variant/70 dark:border-dark-outline-variant/70">
+            <span class="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-light-primary dark:text-soft-neon-pink">
+              <span class="material-symbols-outlined text-[15px]">stars</span>
+              <span id="sidebar-xp-text">0 XP</span>
+            </span>
+            <span id="sidebar-level-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Nível 1</span>
+          </div>
         </button>
 
         <button id="sidebar-pwa-install-btn" type="button" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-left transition-colors duration-state-change cursor-pointer hover:opacity-90">
@@ -779,38 +768,9 @@
         </section>
 
         <!-- ================================================================ -->
-        <!-- VIEW 2: TEMAS & ORATÓRIA (Em Pauta + Unprompted + Seus Temas)    -->
+        <!-- VIEW 2: TEMAS & ORATÓRIA (Pesquisa, Improviso & Roleta Própria)  -->
         <!-- ================================================================ -->
         <section id="view-temas" class="app-view hidden flex flex-col gap-gutter-lg">
-          <!-- Cronômetro de Foco (Estudos & Oratória — abre modo tela cheia com Flip Clock) -->
-          <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
-            <div class="flex items-center gap-gutter-sm">
-              <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined">timer</span>
-              </span>
-              <div>
-                <span class="block font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Cronômetro de Foco &amp; Estudos</span>
-                <span id="stopwatch-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="stopwatch-toggle" type="button" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
-                <span id="stopwatch-toggle-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
-                <span id="stopwatch-toggle-label">Iniciar</span>
-              </button>
-              <button id="stopwatch-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-primary-container dark:hover:bg-dark-primary-container cursor-pointer">Salvar</button>
-              <button id="stopwatch-reset" type="button" title="Reiniciar cronômetro" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">restart_alt</span>
-                <span>Reiniciar</span>
-              </button>
-              <button id="add-practice-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15m</button>
-              <button id="temas-clear-week-btn" type="button" title="Zerar minutos de estudo registrados esta semana" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error hover:border-error/50 font-label text-label-sm cursor-pointer">
-                <span class="material-symbols-outlined text-[15px]">delete_sweep</span>
-                <span>Limpar semana</span>
-              </button>
-            </div>
-          </article>
-
           <!-- Mode bar + Settings -->
           <div class="flex flex-wrap items-center justify-between gap-gutter-md">
             <div class="inline-flex flex-wrap p-1 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-1" role="tablist">
@@ -825,37 +785,78 @@
             </button>
           </div>
 
-          <!-- Category Selector Card (hidden in custom mode) -->
+          <!-- Category Selector Card (customizable: add/remove areas!) -->
           <article id="studio-categories-card" class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <button id="cat-all-btn" type="button" class="px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Tudo</button>
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Grupos:</span>
-                <button type="button" data-group-filter="aprofundamento" class="group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Seus Temas</button>
-                <button type="button" data-group-filter="empauta" class="group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Em Pauta</button>
-                <button type="button" data-group-filter="unprompted" class="group-tab-btn px-3 py-1 rounded-full font-label text-label-sm border transition-colors cursor-pointer">Unprompted</button>
+                <button id="studio-toggle-add-cat-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">add</span>
+                  <span>Nova área</span>
+                </button>
+                <button id="studio-manage-cats-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">edit</span>
+                  <span id="studio-manage-cats-label">Remover áreas</span>
+                </button>
+                <button id="studio-restore-cats-btn" type="button" hidden class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm text-light-primary dark:text-soft-neon-pink cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">restore</span>
+                  <span>Restaurar padrões</span>
+                </button>
               </div>
               <span id="selected-cats-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Todas as áreas</span>
             </div>
 
+            <!-- Inline form to add a new custom study area + topics -->
+            <form id="add-studio-cat-form" hidden class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="new-studio-cat-name" type="text" required placeholder="Nome da área (ex.: Direito, Medicina, Música, Concurso...)" class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                <input id="new-studio-cat-topics" type="text" placeholder="Temas separados por ponto e vírgula (ex.: Tema 1; Tema 2; Tema 3)" class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-1.5 hover:opacity-90 cursor-pointer">Criar área</button>
+              </div>
+            </form>
+
             <div id="category-pills-container" class="flex flex-wrap gap-2"></div>
           </article>
 
-          <!-- Custom Wheel Card (Em Pauta /escolha-os-seus/ style) -->
+          <!-- Custom Wheel Card (Mood / Curso Específico + Apostilas) -->
           <article id="studio-custom-card" hidden class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex items-start justify-between gap-2">
               <div>
-                <h2 class="font-headline text-headline-md">Sua roleta personalizada</h2>
-                <p id="custom-wheel-counter" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">0 temas na roleta</p>
+                <h2 class="font-headline text-headline-md">Seus Temas &amp; Estudos Específicos</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Use quando estiver em um determinado mood ou quiser estudar para algum curso, prova ou assunto específico.
+                </p>
+                <p id="custom-wheel-counter" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink mt-1">0 tema(s) na roleta</p>
               </div>
-              <button id="toggle-custom-compact" type="button" class="px-3.5 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Pronto</button>
+              <button id="toggle-custom-compact" type="button" class="px-3.5 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer shrink-0">Pronto</button>
             </div>
             <div id="custom-wheel-editor" class="flex flex-col gap-gutter-sm">
               <form id="custom-topic-form" class="flex gap-2">
-                <input id="custom-topic-input" type="text" placeholder="Digite um tema e aperte Enter (ex.: Mitologia Nórdica, Astrologia Mundana...)" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+                <input id="custom-topic-input" type="text" placeholder="Digite um tema e aperte Enter (ex.: Mitologia Nórdica, Módulo 3 do curso...)" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
                 <button type="submit" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Adicionar</button>
               </form>
               <div id="custom-topics-chips" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Apostilas & Materiais de Estudo -->
+            <div id="custom-materials-section" class="flex flex-col gap-2.5 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-title text-title-md">Apostilas &amp; Materiais de Apoio</h3>
+                  <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Anexe apostilas (PDF, TXT, imagem) ou salve links do curso para consultar enquanto estuda.</p>
+                </div>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">upload_file</span>
+                  <span id="custom-material-upload-label">Anexar apostila</span>
+                  <input id="custom-material-file" type="file" accept=".pdf,.txt,.md,.doc,.docx,image/*" hidden>
+                </label>
+              </div>
+              <form id="custom-material-link-form" class="flex flex-col sm:flex-row gap-2">
+                <input id="custom-material-title" type="text" placeholder="Nome da apostila ou aula (ex.: Apostila Cap. 2)" class="sm:w-56 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                <input id="custom-material-url" type="url" required placeholder="Ou cole um link (Drive, PDF, Notion, vídeo...)" class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                <button type="submit" class="px-3.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer shrink-0">+ Salvar link</button>
+              </form>
+              <div id="custom-materials-list" class="flex flex-col gap-1.5"></div>
             </div>
           </article>
 
@@ -1146,9 +1147,34 @@
             <!-- Right: Calm Daily Journal Canvas -->
             <article class="lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
               <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-light-outline-variant dark:border-dark-outline-variant">
-                <div class="flex flex-wrap items-center gap-2">
-                  <input id="journal-date-input" type="date" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-mono-sm px-3 py-1.5">
+                <div class="relative flex flex-wrap items-center gap-2">
+                  <input id="journal-date-input" type="hidden">
+                  <button id="journal-date-trigger" type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-light-primary-container/70 dark:bg-dark-primary-container/70 border border-vibrant-rose/30 text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-mono-sm hover:opacity-90 cursor-pointer transition-colors">
+                    <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                    <span id="journal-date-btn-label">--/--/----</span>
+                  </button>
                   <span id="journal-date-pretty" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+
+                  <!-- Custom Theme-Styled Calendar Popover -->
+                  <div id="journal-cal-popover" hidden class="absolute left-0 top-11 z-40 w-[290px] p-4 rounded-2xl bg-light-surface dark:bg-dark-surface border border-vibrant-rose/30 shadow-xl flex flex-col gap-3">
+                    <div class="flex items-center justify-between gap-2">
+                      <button id="journal-cal-prev" type="button" class="w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-primary-container dark:hover:bg-dark-primary-container flex items-center justify-center cursor-pointer">
+                        <span class="material-symbols-outlined text-[18px]">chevron_left</span>
+                      </button>
+                      <span id="journal-cal-month-label" class="font-headline text-title-md capitalize"></span>
+                      <button id="journal-cal-next" type="button" class="w-8 h-8 rounded-full bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-primary-container dark:hover:bg-dark-primary-container flex items-center justify-center cursor-pointer">
+                        <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+                      </button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+                    </div>
+                    <div id="journal-cal-grid" class="grid grid-cols-7 gap-1"></div>
+                    <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                      <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-vibrant-rose inline-block"></span> Com entrada</span>
+                      <button id="journal-cal-today" type="button" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">Ir para Hoje</button>
+                    </div>
+                  </div>
                 </div>
                 <div class="flex items-center gap-2">
                   <button id="journal-record-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
@@ -1163,10 +1189,21 @@
 
               <p id="journal-voice-status" hidden class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
 
-              <!-- Mood / Energy Pills -->
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Como está sua mente hoje:</span>
-                <div id="journal-mood-pills" class="flex flex-wrap gap-1.5"></div>
+              <!-- Mood / Energy Pills (multi-select + custom moods!) -->
+              <div class="flex flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Como está sua mente hoje <span class="opacity-70">(pode escolher várias)</span>:</span>
+                  <div id="journal-mood-pills" class="flex flex-wrap gap-1.5"></div>
+                  <button id="journal-add-mood-btn" type="button" class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-full border border-dashed border-vibrant-rose/60 text-light-primary dark:text-soft-neon-pink font-label text-[11px] hover:bg-light-primary-container/50 cursor-pointer">
+                    <span class="material-symbols-outlined text-[14px]">add</span>
+                    <span>Nova emoção</span>
+                  </button>
+                </div>
+                <form id="journal-add-mood-form" hidden class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <input id="journal-new-mood-emoji" type="text" maxlength="4" placeholder="Emoji (ex.: 😌)" class="w-24 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-center text-body-md px-2 py-1">
+                  <input id="journal-new-mood-label" type="text" required placeholder="Nome da emoção (ex.: Ansiosa, Inspirada, Em paz...)" class="flex-1 min-w-[160px] rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1">
+                  <button type="submit" class="px-3 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Adicionar</button>
+                </form>
               </div>
 
               <!-- Optional Short Title -->
@@ -1616,12 +1653,25 @@
                 </div>
                 <input id="typing-custom-title" type="text" required placeholder="Título (ex.: Vocabulário Francês, Trecho do livro...)" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
                 <textarea id="typing-custom-text" rows="3" required placeholder="Cole ou escreva o texto que deseja praticar na digitação..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md p-3"></textarea>
-                <div class="flex justify-end">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer">
+                    <input id="typing-custom-save-notebook" type="checkbox" checked class="rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+                    <span>Salvar também em um Caderno (com título e texto para revisar depois)</span>
+                  </label>
                   <button type="submit" class="px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar e treinar</button>
                 </div>
               </form>
 
-              <div id="typing-display" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-lg sm:text-xl leading-relaxed tracking-wide select-none"></div>
+              <div class="flex flex-col gap-2">
+                <div id="typing-display" class="p-gutter-lg rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-lg sm:text-xl leading-relaxed tracking-wide select-none"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span id="typing-source-meta" class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+                  <button id="typing-save-diary-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">
+                    <span class="material-symbols-outlined text-[14px]">bookmark_add</span>
+                    <span>Guardar frase no Diário</span>
+                  </button>
+                </div>
+              </div>
 
               <input id="typing-input" type="text" autocomplete="off" spellcheck="false" placeholder="Clique aqui e comece a digitar no seu ritmo..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-lg px-4 py-3 focus:border-vibrant-rose focus:ring-vibrant-rose">
 
@@ -1762,8 +1812,11 @@
         <!-- ================================================================ -->
         <section id="view-jogos" class="app-view hidden flex flex-col gap-gutter-lg">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="inline-flex flex-wrap p-1 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-1">
-              <button type="button" data-game-subtab="hub" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Hub</button>
+            <div id="games-subtabs-bar" hidden class="inline-flex flex-wrap items-center p-1 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-1">
+              <button type="button" data-game-subtab="hub" class="game-subtab-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">arrow_back</span>
+                <span>Hub</span>
+              </button>
               <button type="button" data-game-subtab="sudoku-nativo" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Sudoku</button>
               <button type="button" data-game-subtab="conexoes" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Conexões</button>
               <button type="button" data-game-subtab="palavra" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Palavra</button>
@@ -1825,9 +1878,17 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 class="font-headline text-headline-md">Ranking Pessoal &amp; Recordes</h2>
-                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe seus acertos, melhor tempo e histórico das partidas diárias (também somadas em Cadernos &amp; Sessões).</p>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Acompanhe seus acertos, melhor tempo e histórico por dificuldade.</p>
                 </div>
-                <span id="games-ranking-summary" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 partidas registradas</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <div id="games-ranking-diff-filter" class="inline-flex p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-0.5">
+                    <button type="button" data-rank-diff="all" class="rank-diff-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Todas</button>
+                    <button type="button" data-rank-diff="Fácil" class="rank-diff-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Fácil</button>
+                    <button type="button" data-rank-diff="Médio" class="rank-diff-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Médio</button>
+                    <button type="button" data-rank-diff="Difícil" class="rank-diff-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Difícil</button>
+                  </div>
+                  <span id="games-ranking-summary" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 partidas registradas</span>
+                </div>
               </div>
               <div id="games-ranking-table" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-sm"></div>
               <div class="flex flex-col gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
@@ -2192,6 +2253,12 @@
                 <div class="flex items-center justify-between gap-2">
                   <h3 id="game-side-stats-title" class="font-headline text-title-md">Estatísticas de Hoje</h3>
                   <span id="game-side-status-pill" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Em aberto</span>
+                </div>
+                <div id="game-side-diff-filter" class="inline-flex p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-0.5 self-start">
+                  <button type="button" data-side-diff="all" class="side-diff-btn px-2 py-0.5 rounded font-label text-[10px] cursor-pointer">Todas</button>
+                  <button type="button" data-side-diff="Fácil" class="side-diff-btn px-2 py-0.5 rounded font-label text-[10px] cursor-pointer">Fácil</button>
+                  <button type="button" data-side-diff="Médio" class="side-diff-btn px-2 py-0.5 rounded font-label text-[10px] cursor-pointer">Médio</button>
+                  <button type="button" data-side-diff="Difícil" class="side-diff-btn px-2 py-0.5 rounded font-label text-[10px] cursor-pointer">Difícil</button>
                 </div>
                 <p id="game-side-result-note" class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Inicie o desafio de hoje para registrar seu tempo e resultado.</p>
                 <div class="grid grid-cols-3 gap-2 text-center">
@@ -2780,35 +2847,85 @@
             </div>
           </article>
 
-          <!-- 3. QUADRO DE EMOÇÕES (Alimentado automaticamente pelo Diário) -->
+          <!-- 3. QUADRO DE EMOÇÕES (Visualização Mensal + Múltiplas Emoções do Diário) -->
           <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="font-headline text-headline-md">Quadro de Emoções</h2>
-                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Resumo automático de como sua mente tem estado com base nas suas entradas do Diário.</p>
+                <h2 class="font-headline text-headline-md">Quadro de Emoções (Mensal)</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Visualize todas as emoções registradas no Diário mês a mês — inclusive múltiplas por dia e personalizadas.</p>
               </div>
-              <div class="flex items-center gap-2">
-                <span id="profile-emotion-top-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Sem registros ainda</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <button id="emotion-prev-month" type="button" class="w-7 h-7 rounded-full hover:bg-light-primary-container dark:hover:bg-dark-primary-container flex items-center justify-center cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">chevron_left</span>
+                  </button>
+                  <span id="emotion-month-label" class="font-mono text-[12px] px-2 capitalize min-w-[125px] text-center"></span>
+                  <button id="emotion-next-month" type="button" class="w-7 h-7 rounded-full hover:bg-light-primary-container dark:hover:bg-dark-primary-container flex items-center justify-center cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+                  </button>
+                </div>
+                <span id="profile-emotion-top-badge" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Sem registros neste mês</span>
                 <button type="button" data-nav="diario" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Abrir Diário →</button>
               </div>
             </div>
-            <div id="profile-emotion-bars" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5"></div>
-            <div class="flex flex-col gap-1.5 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
-              <span class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Últimos 14 dias no Diário</span>
-              <div id="profile-emotion-timeline" class="grid grid-cols-7 sm:grid-cols-14 gap-1.5"></div>
+            <div id="profile-emotion-bars" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+            <div class="flex flex-col gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="grid grid-cols-7 gap-1.5 text-center font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+              </div>
+              <div id="profile-emotion-timeline" class="grid grid-cols-7 gap-1.5"></div>
             </div>
           </article>
 
-          <!-- 4. METAS DE CONCLUSÃO DE ANO (3 Metas Atuais + Metas do Ano que Vem) -->
+          <!-- 4. METAS DE CONCLUSÃO DE ANO (Adicionar + Vínculo Automático com Hábitos) -->
           <article class="lg:col-span-2 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-lg">
             <div class="flex flex-col gap-gutter-md">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 id="profile-year-goals-heading" class="font-headline text-headline-md">3 Metas de Conclusão do Ano</h2>
-                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Escolha metas conectadas ao Re-Brain (progresso automático!) ou acompanhe manualmente.</p>
+                  <h2 id="profile-year-goals-heading" class="font-headline text-headline-md">Metas de Conclusão do Ano</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Adicione suas metas principais do ano, conecte a hábitos existentes (ou crie um novo hábito que já vai para a tela de Hábitos!).</p>
                 </div>
-                <span id="profile-year-goals-summary" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 / 3 concluídas</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="profile-year-goals-summary" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 concluídas</span>
+                  <button id="toggle-add-year-goal-btn" type="button" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">add</span>
+                    <span>Adicionar meta</span>
+                  </button>
+                </div>
               </div>
+
+              <!-- Formulário inteligente de Nova Meta do Ano com detecção/criação de hábito -->
+              <form id="profile-add-year-goal-form" hidden class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-vibrant-rose/30 flex flex-col gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <label class="sm:col-span-6 flex flex-col gap-1">
+                    <span class="font-label text-label-sm">Qual meta deseja concluir este ano?</span>
+                    <input id="yg-new-title" type="text" required placeholder="Ex.: Ler 12 livros, Treinar 120 dias, Falar francês B1, Meditar..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                  </label>
+                  <label class="sm:col-span-4 flex flex-col gap-1">
+                    <span class="font-label text-label-sm">Como acompanhar / Hábito dependente</span>
+                    <select id="yg-new-source" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2.5 py-2"></select>
+                  </label>
+                  <label class="sm:col-span-2 flex flex-col gap-1">
+                    <span class="font-label text-label-sm">Alvo</span>
+                    <input id="yg-new-target" type="number" min="1" value="30" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-2 text-center">
+                  </label>
+                </div>
+
+                <!-- Auto-detected habit match banner -->
+                <p id="yg-habit-match-hint" hidden class="font-body text-[12px] text-light-primary dark:text-soft-neon-pink"></p>
+
+                <!-- Optional: create a new habit right here & add it to Hábitos tab -->
+                <div id="yg-new-habit-wrap" hidden class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                  <input id="yg-new-habit-name" type="text" placeholder="Nome do novo hábito (ex.: Meditar 10 min, Estudar música...)" class="sm:col-span-12 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                  <span class="sm:col-span-12 font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Este hábito será criado automaticamente na sua tela de <strong>Hábitos</strong> e cada dia concluído somará nesta meta!</span>
+                </div>
+
+                <div class="flex items-center justify-end gap-2">
+                  <button id="yg-new-cancel" type="button" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm cursor-pointer">Cancelar</button>
+                  <button type="submit" class="px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar meta do ano</button>
+                </div>
+              </form>
+
               <div id="profile-year-goals-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-gutter-md"></div>
             </div>
 
@@ -3041,6 +3158,26 @@
                 </label>
               </div>
               <button id="save-settings-btn" type="button" class="px-5 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">Salvar Configurações</button>
+            </div>
+          </article>
+
+          <!-- Créditos & Inspirações -->
+          <article class="lg:col-span-2 p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-title text-title-md">Créditos &amp; Inspirações</h2>
+              <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                O modo de pesquisa e oratória do Re-Brain foi inspirado nos projetos incríveis abaixo:
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="https://empauta.co/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm">
+                <span>Em Pauta</span>
+                <span class="material-symbols-outlined text-[14px] opacity-70">open_in_new</span>
+              </a>
+              <a href="https://www.unprompted.cool/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm">
+                <span>Unprompted</span>
+                <span class="material-symbols-outlined text-[14px] opacity-70">open_in_new</span>
+              </a>
             </div>
           </article>
         </section>
@@ -3516,8 +3653,8 @@
     </div>
   </div>
 
-  <script src="/static/topics.js?v=5"></script>
+  <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=28"></script>
+  <script src="/static/app.js?v=29"></script>
 </body>
 </html>
