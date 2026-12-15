@@ -1258,6 +1258,7 @@
 
     scheduleSave();
     renderHabits();
+    renderRoutine();
     renderHomeWeeklyHabitsOverview();
     renderJournalWeeklyReview();
     if (gcalEventsCache.length) renderGcalEventsList();
@@ -1284,6 +1285,7 @@
     }
     scheduleSave();
     renderHabits();
+    renderRoutine();
     renderHomeWeeklyHabitsOverview();
     renderJournalWeeklyReview();
     if (gcalEventsCache.length) renderGcalEventsList();
@@ -2366,24 +2368,69 @@
     }
   }
 
+  function getRoutineLinkedHabit(item) {
+    if (!item || !state.habits || !Array.isArray(state.habits.items)) return null;
+    const byIdMap = {
+      r1: "temas",
+      r2: "caderno",
+      r3: "idiomas",
+      r4: "flashcards",
+      r5: "leitura",
+      r6: "digitacao",
+      r7: "jogos"
+    };
+    const mappedKey = byIdMap[item.id];
+    if (mappedKey) {
+      const exact = state.habits.items.find((h) => h.autoKey === mappedKey);
+      if (exact) return exact;
+    }
+    const matched = matchAgendaEventToHabit({ summary: `${item.text || ""} ${item.badge || ""}` });
+    return matched ? matched.habit : null;
+  }
+
   function renderRoutine() {
     const list = document.getElementById("routine-list");
+    if (!list) return;
     const items = state.routine || [];
-    const done = items.filter((r) => r.done).length;
+    const last7 = lastNDaysKeys(7);
+    const completions = (state.habits && state.habits.completions) || {};
+
+    const enriched = items.map((item) => {
+      const linkedHabit = getRoutineLinkedHabit(item);
+      let weekDaysDone = 0;
+      if (linkedHabit) {
+        last7.forEach((d) => {
+          if ((completions[d.key] || []).includes(linkedHabit.id)) weekDaysDone++;
+        });
+      }
+      const isDone = linkedHabit ? (weekDaysDone > 0 || !!item.done) : !!item.done;
+      return { item, linkedHabit, weekDaysDone, isDone };
+    });
+
+    const done = enriched.filter((x) => x.isDone).length;
     const pct = items.length ? Math.round((done / items.length) * 100) : 0;
 
     document.getElementById("routine-summary").textContent = `${done} de ${items.length} concluídas · ${pct}%`;
     document.getElementById("routine-progress-bar").style.width = `${pct}%`;
 
-    list.innerHTML = items
+    list.innerHTML = enriched
       .map(
-        (item) => `
-      <div class="flex items-center justify-between gap-2 p-3 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 transition-colors">
-        <label class="flex items-center gap-3 flex-1 cursor-pointer">
-          <input type="checkbox" data-routine-id="${item.id}" ${item.done ? "checked" : ""} class="routine-cb w-4 h-4 rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
-          <span class="font-body text-body-md ${item.done ? "line-through text-light-on-surface-variant dark:text-dark-on-surface-variant" : ""}">${escapeHtml(item.text)}</span>
+        ({ item, weekDaysDone, isDone }) => `
+      <div class="flex items-center justify-between gap-2 p-3 rounded-md ${
+        isDone
+          ? "bg-light-primary-container/45 dark:bg-dark-primary-container/45 border border-vibrant-rose/40"
+          : "bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+      } hover:border-vibrant-rose/60 transition-colors">
+        <label class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
+          <input type="checkbox" data-routine-id="${item.id}" ${isDone ? "checked" : ""} class="routine-cb w-4 h-4 rounded-sm text-vibrant-rose focus:ring-vibrant-rose shrink-0">
+          <span class="font-body text-body-md ${isDone ? "line-through text-light-on-surface-variant dark:text-dark-on-surface-variant" : ""}">${escapeHtml(item.text)}</span>
         </label>
-        <div class="flex items-center gap-1.5">
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${
+            weekDaysDone > 0
+              ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">${weekDaysDone}/7d ✓</span>`
+              : ""
+          }
           <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(item.badge || "Meta")}</span>
           <button type="button" data-del-routine="${item.id}" title="Remover" class="opacity-50 hover:opacity-100 text-light-on-surface-variant cursor-pointer">
             <span class="material-symbols-outlined text-[16px]">close</span>
@@ -2396,12 +2443,27 @@
     list.querySelectorAll(".routine-cb").forEach((cb) => {
       cb.addEventListener("change", () => {
         const it = state.routine.find((r) => r.id === cb.dataset.routineId);
-        if (it) {
-          it.done = cb.checked;
-          if (cb.checked) addXP(15, 0);
-          else scheduleSave();
-          renderRoutine();
+        if (!it) return;
+        const linkedHabit = getRoutineLinkedHabit(it);
+        it.done = cb.checked;
+        if (linkedHabit) {
+          const today = todayKey();
+          state.habits.completions = state.habits.completions || {};
+          state.habits.completions[today] = state.habits.completions[today] || [];
+          const hasToday = state.habits.completions[today].includes(linkedHabit.id);
+          if (cb.checked && !hasToday) {
+            toggleHabitDay(linkedHabit.id, today);
+          } else if (!cb.checked && hasToday) {
+            toggleHabitDay(linkedHabit.id, today);
+          } else {
+            scheduleSave();
+          }
+        } else if (cb.checked) {
+          addXP(15, 0);
+        } else {
+          scheduleSave();
         }
+        renderRoutine();
       });
     });
 
