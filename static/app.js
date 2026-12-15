@@ -523,6 +523,7 @@
     if (!Array.isArray(state.languages.flashcards)) state.languages.flashcards = createDefaultState().languages.flashcards;
     if (!state.agendaDone || typeof state.agendaDone !== "object") state.agendaDone = {};
     if (!state.agendaSkipped || typeof state.agendaSkipped !== "object") state.agendaSkipped = {};
+    if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
     if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
     if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
@@ -736,48 +737,116 @@
     }
   }
 
-  const GCAL_TOKEN_KEY = "rebrain_gcal_token_v1";
+  const GCAL_TOKEN_KEY = "rebrain_gcal_token_v2";
+  const GCAL_REFRESH_KEY = "rebrain_gcal_refresh_v1";
+  let gcalRefreshPromise = null;
 
-  function saveGoogleCalendarToken(token) {
+  function saveGoogleCalendarToken(token, expiresInSec = 3400) {
     if (!token) return;
     try {
-      sessionStorage.setItem(
-        GCAL_TOKEN_KEY,
-        JSON.stringify({ token, expiresAt: Date.now() + 52 * 60 * 1000 })
-      );
+      const ttlMs = Math.max(300, Number(expiresInSec) - 120) * 1000;
+      localStorage.setItem(GCAL_TOKEN_KEY, JSON.stringify({ token, expiresAt: Date.now() + ttlMs }));
     } catch {
       // ignore
     }
   }
 
+  function saveGoogleRefreshToken(refreshToken) {
+    if (!refreshToken) return;
+    try {
+      localStorage.setItem(GCAL_REFRESH_KEY, refreshToken);
+    } catch {
+      // ignore
+    }
+    if (state) {
+      state.googleRefreshToken = refreshToken;
+      scheduleSave();
+    }
+  }
+
+  function getGoogleRefreshToken() {
+    try {
+      const local = localStorage.getItem(GCAL_REFRESH_KEY);
+      if (local) return local;
+    } catch {
+      // ignore
+    }
+    return (state && state.googleRefreshToken) || "";
+  }
+
   function getGoogleCalendarToken() {
     try {
-      const raw = sessionStorage.getItem(GCAL_TOKEN_KEY);
+      const raw = localStorage.getItem(GCAL_TOKEN_KEY);
       if (!raw) return "";
       const parsed = JSON.parse(raw);
       if (parsed && parsed.token && (!parsed.expiresAt || Date.now() < parsed.expiresAt)) {
         return parsed.token;
       }
-      sessionStorage.removeItem(GCAL_TOKEN_KEY);
+      localStorage.removeItem(GCAL_TOKEN_KEY);
     } catch {
       // ignore
     }
     return "";
   }
 
-  function clearGoogleCalendarToken() {
+  function clearGoogleCalendarToken(clearRefresh = false) {
     try {
-      sessionStorage.removeItem(GCAL_TOKEN_KEY);
+      localStorage.removeItem(GCAL_TOKEN_KEY);
+      sessionStorage.removeItem("rebrain_gcal_token_v1");
+      if (clearRefresh) localStorage.removeItem(GCAL_REFRESH_KEY);
     } catch {
       // ignore
     }
+    if (clearRefresh && state && state.googleRefreshToken) {
+      state.googleRefreshToken = "";
+    }
+  }
+
+  async function refreshGoogleTokenIfPossible() {
+    const rt = getGoogleRefreshToken();
+    if (!rt) return "";
+    if (gcalRefreshPromise) return gcalRefreshPromise;
+    gcalRefreshPromise = (async () => {
+      try {
+        const res = await fetch("/api/google-refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: rt })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok && data.access_token) {
+          saveGoogleCalendarToken(data.access_token, data.expires_in || 3500);
+          return data.access_token;
+        }
+        return "";
+      } catch {
+        return "";
+      } finally {
+        gcalRefreshPromise = null;
+      }
+    })();
+    return gcalRefreshPromise;
+  }
+
+  async function ensureValidGoogleToken(forceRefresh = false) {
+    if (!forceRefresh) {
+      const cur = getGoogleCalendarToken();
+      if (cur) return cur;
+    } else {
+      clearGoogleCalendarToken(false);
+    }
+    return await refreshGoogleTokenIfPossible();
   }
 
   async function handleSignedInSession(session) {
     currentUser = session.user;
     currentAccessToken = session.access_token || "";
+    const pendingRefresh = session.provider_refresh_token || "";
     if (session.provider_token) {
       saveGoogleCalendarToken(session.provider_token);
+    }
+    if (pendingRefresh) {
+      try { localStorage.setItem(GCAL_REFRESH_KEY, pendingRefresh); } catch {}
     }
     const overlay = document.getElementById("auth-overlay");
     if (overlay) overlay.hidden = true;
@@ -832,6 +901,17 @@
     }
 
     ensureStateIntegrity();
+    if (pendingRefresh) {
+      saveGoogleRefreshToken(pendingRefresh);
+    } else if (state.googleRefreshToken && !getGoogleCalendarToken()) {
+      ensureValidGoogleToken(false).then((tok) => {
+        if (tok) {
+          updateGcalStatusUI();
+          renderHomeAgendaPreview();
+          if (activeView === "agenda") renderAgendaView();
+        }
+      });
+    }
     updateWhisperBadge();
     renderAll();
     hydrateCloudAudioUrls();
@@ -956,6 +1036,9 @@
               if (session.provider_token) {
                 saveGoogleCalendarToken(session.provider_token);
               }
+              if (session.provider_refresh_token) {
+                saveGoogleRefreshToken(session.provider_refresh_token);
+              }
               if (!currentUser || currentUser.id !== session.user.id) {
                 handleSignedInSession(session);
               } else {
@@ -963,7 +1046,7 @@
                 if (activeView === "agenda") renderAgendaView();
               }
             } else {
-              clearGoogleCalendarToken();
+              clearGoogleCalendarToken(true);
               showAuthScreen();
             }
           });
@@ -4088,8 +4171,8 @@
     const { error } = await supabaseClient.auth.signInWithOAuth({
       provider: "google",
       options: {
-        scopes: "https://www.googleapis.com/auth/calendar.events",
-        queryParams: { prompt: "consent" },
+        scopes: "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/tasks",
+        queryParams: { access_type: "offline", prompt: "consent" },
         redirectTo: window.location.origin
       }
     });
@@ -4740,7 +4823,7 @@
   }
 
   async function fetchGoogleCalendarEvents() {
-    const token = getGoogleCalendarToken();
+    let token = await ensureValidGoogleToken(false);
     updateGcalStatusUI();
     if (!token) {
       gcalEventsCache = [];
@@ -4767,12 +4850,19 @@
         maxResults: "60"
       });
 
-      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?${params}`;
+      let res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
 
       if (res.status === 401) {
-        clearGoogleCalendarToken();
+        const refreshed = await ensureValidGoogleToken(true);
+        if (refreshed) {
+          token = refreshed;
+          res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+        }
+      }
+
+      if (res.status === 401) {
+        clearGoogleCalendarToken(false);
         gcalEventsCache = [];
         gcalLoading = false;
         updateGcalStatusUI();
@@ -4808,7 +4898,7 @@
   }
 
   async function createGoogleCalendarEvent({ title, date, startTime, endTime, allDay, description }) {
-    const token = getGoogleCalendarToken();
+    let token = await ensureValidGoogleToken(false);
     if (!token) {
       showToast("Conecte sua Google Agenda primeiro ou use 'Abrir no Google'.");
       return false;
@@ -4829,17 +4919,24 @@
       body.end = { dateTime: formatLocalIsoWithOffset(date, safeEnd), timeZone: tz };
     }
 
-    const res = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(body)
-    });
+    const postEv = (tk) =>
+      fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+
+    let res = await postEv(token);
+    if (res.status === 401) {
+      const refreshed = await ensureValidGoogleToken(true);
+      if (refreshed) {
+        token = refreshed;
+        res = await postEv(token);
+      }
+    }
 
     if (res.status === 401) {
-      clearGoogleCalendarToken();
+      clearGoogleCalendarToken(false);
       updateGcalStatusUI();
       showGcalError("Sessão do Google expirou. Clique em <strong>Conectar Google Agenda</strong> para reconectar.");
       return false;
@@ -4898,7 +4995,301 @@
     window.open(url, "_blank", "noopener");
   }
 
+  // ==================== TAREFAS & COISAS A FAZER (GOOGLE TAREFAS + RE-BRAIN) ====================
+  let agendaTaskFilter = "pending"; // "pending" | "done"
+  let gtasksEnabled = false;
+  let gtasksLists = [];
+  let gtasksActiveListId = "@default";
+  let gtasksCache = [];
+  let gtasksEventsBound = false;
+
+  async function gtasksApiFetch(path, options = {}) {
+    let token = await ensureValidGoogleToken(false);
+    if (!token) return { ok: false, status: 401, data: null };
+    const run = (tk) =>
+      fetch(`https://tasks.googleapis.com/tasks/v1${path}`, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${tk}`,
+          "Content-Type": "application/json",
+          ...(options.headers || {})
+        }
+      });
+    let res = await run(token);
+    if (res.status === 401) {
+      const refreshed = await ensureValidGoogleToken(true);
+      if (refreshed) {
+        token = refreshed;
+        res = await run(token);
+      }
+    }
+    const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async function fetchGoogleTasks() {
+    const syncPill = document.getElementById("gtasks-sync-pill");
+    const hintEl = document.getElementById("gtasks-hint-banner");
+    const listSel = document.getElementById("gtasks-list-select");
+    const refBtn = document.getElementById("gtasks-refresh-btn");
+
+    const token = await ensureValidGoogleToken(false);
+    if (!token) {
+      gtasksEnabled = false;
+      if (syncPill) syncPill.textContent = "Re-Brain (Nuvem)";
+      if (listSel) listSel.hidden = true;
+      if (refBtn) refBtn.hidden = true;
+      if (hintEl) hintEl.hidden = true;
+      renderAgendaTasks();
+      return;
+    }
+
+    const listsRes = await gtasksApiFetch("/users/@me/lists");
+    if (!listsRes.ok) {
+      gtasksEnabled = false;
+      if (syncPill) syncPill.textContent = "Re-Brain (Nuvem)";
+      if (listSel) listSel.hidden = true;
+      if (refBtn) refBtn.hidden = true;
+      if (hintEl) {
+        if (listsRes.status === 403) {
+          hintEl.innerHTML =
+            `Suas tarefas abaixo estão salvas no <strong>Re-Brain</strong>. Para sincronizar também com o app <strong>Google Tarefas</strong>, ative a <a href="https://console.cloud.google.com/apis/library/tasks.googleapis.com" target="_blank" rel="noopener" class="underline font-semibold text-light-primary dark:text-soft-neon-pink">Google Tasks API</a> no seu Google Cloud e clique em <strong>Reconectar Google</strong> acima.`;
+          hintEl.hidden = false;
+        } else {
+          hintEl.hidden = true;
+        }
+      }
+      renderAgendaTasks();
+      return;
+    }
+
+    gtasksEnabled = true;
+    gtasksLists = Array.isArray(listsRes.data.items) ? listsRes.data.items : [];
+    if (gtasksLists.length && !gtasksLists.some((l) => l.id === gtasksActiveListId)) {
+      gtasksActiveListId = gtasksLists[0].id;
+    }
+
+    if (listSel && gtasksLists.length) {
+      listSel.innerHTML = gtasksLists
+        .map((l) => `<option value="${escapeHtml(l.id)}" ${l.id === gtasksActiveListId ? "selected" : ""}>${escapeHtml(l.title)}</option>`)
+        .join("");
+      listSel.hidden = gtasksLists.length <= 1;
+    }
+    if (syncPill) {
+      syncPill.textContent = "Google Tarefas ✓";
+      syncPill.className =
+        "font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container";
+    }
+    if (refBtn) refBtn.hidden = false;
+    if (hintEl) hintEl.hidden = true;
+
+    const tasksRes = await gtasksApiFetch(
+      `/lists/${encodeURIComponent(gtasksActiveListId)}/tasks?showCompleted=true&showHidden=true&maxResults=100`
+    );
+    if (tasksRes.ok && Array.isArray(tasksRes.data.items)) {
+      gtasksCache = tasksRes.data.items.filter((t) => t && t.title && !t.deleted);
+    } else {
+      gtasksCache = [];
+    }
+    renderAgendaTasks();
+  }
+
+  async function addAgendaTask({ title, due, notes }) {
+    const cleanTitle = (title || "").trim();
+    if (!cleanTitle) return;
+
+    if (gtasksEnabled) {
+      const payload = { title: cleanTitle, notes: (notes || "").trim() || undefined };
+      if (due && /^\d{4}-\d{2}-\d{2}$/.test(due)) {
+        payload.due = `${due}T00:00:00.000Z`;
+      }
+      const res = await gtasksApiFetch(`/lists/${encodeURIComponent(gtasksActiveListId)}/tasks`, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        showToast(`Tarefa "${cleanTitle}" salva no Google Tarefas ✓`);
+        await fetchGoogleTasks();
+        return;
+      }
+    }
+
+    if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
+    state.agendaTasks.unshift({
+      id: "tsk_" + uid(),
+      title: cleanTitle,
+      due: due || "",
+      notes: (notes || "").trim(),
+      done: false,
+      createdAt: new Date().toISOString()
+    });
+    scheduleSave();
+    renderAgendaTasks();
+    showToast(`Tarefa "${cleanTitle}" adicionada ✓`);
+  }
+
+  async function toggleAgendaTask(id, isGoogle) {
+    if (isGoogle && gtasksEnabled) {
+      const task = gtasksCache.find((t) => t.id === id);
+      if (!task) return;
+      const nextDone = task.status !== "completed";
+      const res = await gtasksApiFetch(
+        `/lists/${encodeURIComponent(gtasksActiveListId)}/tasks/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            id,
+            status: nextDone ? "completed" : "needsAction",
+            completed: nextDone ? new Date().toISOString() : null
+          })
+        }
+      );
+      if (res.ok) {
+        if (nextDone) addXP(10, 0);
+        await fetchGoogleTasks();
+        showToast(nextDone ? "Tarefa concluída no Google Tarefas ✓ (+10 XP)" : "Tarefa reaberta.");
+      }
+      return;
+    }
+
+    if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
+    const t = state.agendaTasks.find((x) => x.id === id);
+    if (!t) return;
+    t.done = !t.done;
+    if (t.done) addXP(10, 0);
+    scheduleSave();
+    renderAgendaTasks();
+    showToast(t.done ? "Tarefa concluída ✓ (+10 XP)" : "Tarefa reaberta.");
+  }
+
+  async function deleteAgendaTask(id, isGoogle) {
+    if (isGoogle && gtasksEnabled) {
+      const res = await gtasksApiFetch(
+        `/lists/${encodeURIComponent(gtasksActiveListId)}/tasks/${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        await fetchGoogleTasks();
+        showToast("Tarefa removida do Google Tarefas.");
+      }
+      return;
+    }
+    state.agendaTasks = (state.agendaTasks || []).filter((x) => x.id !== id);
+    scheduleSave();
+    renderAgendaTasks();
+    showToast("Tarefa removida.");
+  }
+
+  function renderAgendaTasks() {
+    const listEl = document.getElementById("agenda-tasks-list");
+    if (!listEl) return;
+
+    document.querySelectorAll(".agenda-task-filter-btn").forEach((btn) => {
+      const act = (btn.dataset.taskFilter || "pending") === agendaTaskFilter;
+      btn.classList.toggle("bg-light-primary-container", act);
+      btn.classList.toggle("dark:bg-dark-primary-container", act);
+      btn.classList.toggle("text-light-on-primary-container", act);
+      btn.classList.toggle("dark:text-dark-on-primary-container", act);
+    });
+
+    const unified = gtasksEnabled
+      ? gtasksCache.map((t) => ({
+          id: t.id,
+          title: t.title,
+          due: t.due ? t.due.slice(0, 10) : "",
+          notes: t.notes || "",
+          done: t.status === "completed",
+          isGoogle: true
+        }))
+      : (state.agendaTasks || []).map((t) => ({ ...t, isGoogle: false }));
+
+    const filtered = unified.filter((t) => (agendaTaskFilter === "done" ? t.done : !t.done));
+
+    listEl.innerHTML = filtered.length
+      ? filtered
+          .map((t) => {
+            const dueFmt = t.due ? t.due.split("-").reverse().slice(0, 2).join("/") : "";
+            const isOverdue = !t.done && t.due && t.due < todayKey();
+            return `<div class="flex items-start justify-between gap-2 p-3 rounded-lg border transition-colors ${
+              t.done
+                ? "bg-light-primary-container/35 dark:bg-dark-primary-container/30 border-vibrant-rose/25"
+                : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+            }">
+              <button type="button" data-toggle-task="${escapeHtml(t.id)}" data-task-google="${t.isGoogle ? "1" : "0"}" class="mt-0.5 text-light-primary dark:text-soft-neon-pink cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[20px]">${t.done ? "check_circle" : "radio_button_unchecked"}</span>
+              </button>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-body text-body-md font-medium ${t.done ? "line-through opacity-65" : ""}">${escapeHtml(t.title)}</span>
+                  ${
+                    dueFmt
+                      ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full ${
+                          isOverdue
+                            ? "bg-error/15 text-error"
+                            : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant"
+                        }">📅 ${escapeHtml(dueFmt)}</span>`
+                      : ""
+                  }
+                </div>
+                ${t.notes ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(t.notes)}</p>` : ""}
+              </div>
+              <button type="button" data-del-task="${escapeHtml(t.id)}" data-task-google="${t.isGoogle ? "1" : "0"}" title="Excluir tarefa" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[16px]">delete</span>
+              </button>
+            </div>`;
+          })
+          .join("")
+      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-3 text-center">${
+          agendaTaskFilter === "done"
+            ? "Nenhuma tarefa concluída ainda."
+            : "Tudo em dia! Adicione acima qualquer pendência que não precisa de horário fixo."
+        }</p>`;
+
+    listEl.querySelectorAll("[data-toggle-task]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleAgendaTask(btn.dataset.toggleTask, btn.dataset.taskGoogle === "1"));
+    });
+    listEl.querySelectorAll("[data-del-task]").forEach((btn) => {
+      btn.addEventListener("click", () => deleteAgendaTask(btn.dataset.delTask, btn.dataset.taskGoogle === "1"));
+    });
+  }
+
+  function bindAgendaTasksEventsOnce() {
+    if (gtasksEventsBound) return;
+    gtasksEventsBound = true;
+    const form = document.getElementById("agenda-task-form");
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const tEl = document.getElementById("agenda-task-title");
+        const dEl = document.getElementById("agenda-task-due");
+        const nEl = document.getElementById("agenda-task-notes");
+        const title = (tEl?.value || "").trim();
+        if (!title) return;
+        await addAgendaTask({ title, due: dEl?.value || "", notes: nEl?.value || "" });
+        if (tEl) tEl.value = "";
+        if (dEl) dEl.value = "";
+        if (nEl) nEl.value = "";
+      });
+    }
+    document.querySelectorAll(".agenda-task-filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        agendaTaskFilter = btn.dataset.taskFilter || "pending";
+        renderAgendaTasks();
+      });
+    });
+    const listSel = document.getElementById("gtasks-list-select");
+    if (listSel) {
+      listSel.addEventListener("change", () => {
+        gtasksActiveListId = listSel.value || "@default";
+        fetchGoogleTasks();
+      });
+    }
+    const refBtn = document.getElementById("gtasks-refresh-btn");
+    if (refBtn) refBtn.addEventListener("click", fetchGoogleTasks);
+  }
+
   function renderAgendaView() {
+    bindAgendaTasksEventsOnce();
     const chipsEl = document.getElementById("gcal-quick-chips");
     if (chipsEl && !chipsEl.dataset.ready) {
       chipsEl.dataset.ready = "1";
@@ -4920,11 +5311,16 @@
     if (dateInp && !dateInp.value) dateInp.value = todayKey();
 
     updateGcalStatusUI();
-    if (getGoogleCalendarToken()) {
-      fetchGoogleCalendarEvents();
-    } else {
-      renderGcalEventsList();
-    }
+    renderAgendaTasks();
+    ensureValidGoogleToken(false).then((tok) => {
+      updateGcalStatusUI();
+      if (tok) {
+        fetchGoogleCalendarEvents();
+        fetchGoogleTasks();
+      } else {
+        renderGcalEventsList();
+      }
+    });
   }
 
   // ==================== BÍBLIA & DEVOCIONAL ====================
@@ -10940,7 +11336,12 @@
       renderFocusBgOptions();
       if (focusQuickSound) focusQuickSound.value = fp.soundMode || "none";
       if (focusQuickVol) focusQuickVol.value = String(fp.volume ?? 45);
-      renderProfileGoalsForm();
+      const fSnd = document.getElementById("cfg-focus-sound");
+      const fVol = document.getElementById("cfg-focus-volume");
+      const fVolLbl = document.getElementById("cfg-focus-vol-label");
+      if (fSnd) fSnd.value = fp.soundMode || "none";
+      if (fVol) fVol.value = String(fp.volume ?? 45);
+      if (fVolLbl) fVolLbl.textContent = `${fp.volume ?? 45}%`;
     };
 
     const addFocusVideo = (nameRaw, urlRaw, selectNow = true) => {
@@ -11287,9 +11688,11 @@
       const el = document.getElementById("uni-sw-display");
       const lbl = document.getElementById("uni-sw-toggle-label");
       const ico = document.getElementById("uni-sw-toggle-icon");
+      const expBtn = document.getElementById("uni-sw-expand");
       if (el) el.textContent = fmtSw(uniSwSec);
       if (lbl) lbl.textContent = uniSwInt ? "Pausar" : uniSwSec > 0 ? "Retomar" : "Iniciar Foco";
       if (ico) ico.textContent = uniSwInt ? "pause" : "play_arrow";
+      if (expBtn) expBtn.hidden = !uniSwInt;
     };
 
     const pauseUniSw = () => {
@@ -11596,6 +11999,12 @@
     }
     const uniReset = document.getElementById("uni-sw-reset");
     if (uniReset) uniReset.addEventListener("click", () => resetUniSw(false));
+    const uniExpand = document.getElementById("uni-sw-expand");
+    if (uniExpand) {
+      uniExpand.addEventListener("click", () => {
+        if (uniSwInt) openStopwatchFocus("universal", uniSwSec);
+      });
+    }
 
     const closeDestBtn = document.getElementById("close-dest-modal-btn");
     if (closeDestBtn && destModal) {
