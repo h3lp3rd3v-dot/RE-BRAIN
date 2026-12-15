@@ -49,7 +49,7 @@ def _load_settings() -> dict:
         "whisperLanguage": "pt",
         "llmProvider": "local",  # local | gemini | openai | ollama
         "geminiApiKey": "",
-        "geminiModel": "gemini-2.5-flash",
+        "geminiModel": "gemini-3.5-flash-lite",
         "openaiApiKey": "",
         "openaiModel": "gpt-4o-mini",
         "ollamaUrl": "http://localhost:11434",
@@ -468,7 +468,7 @@ def api_enhance():
 
     try:
         if provider == "gemini" and settings.get("geminiApiKey"):
-            model = settings.get("geminiModel") or "gemini-2.5-flash"
+            model = settings.get("geminiModel") or "gemini-3.5-flash-lite"
             url = (
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                 f"?key={settings['geminiApiKey']}"
@@ -568,7 +568,7 @@ def api_evaluate_speech():
 
     # 1. Best path: Gemini multimodal listens directly to the audio (pronunciation + intonation!)
     if gemini_key:
-        model = settings.get("geminiModel") or "gemini-2.5-flash"
+        model = settings.get("geminiModel") or "gemini-3.5-flash-lite"
         audio_b64 = base64.b64encode(saved_path.read_bytes()).decode("ascii")
         instruction = (
             f"Você é um(a) avaliador(a) acolhedor(a) e preciso(a) de {language_name} (nível declarado: {level}).\n"

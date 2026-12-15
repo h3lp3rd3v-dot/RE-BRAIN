@@ -433,6 +433,41 @@ window.REBRAIN_TYPING_LESSONS = [
     language: "Português",
     level: "Avançado",
     text: "A atenção plena transforma o estudo cotidiano em descoberta: refletir, anotar com clareza e articular em voz alta fortalece a memória."
+  },
+  {
+    id: "en-habits-8",
+    title: "Inglês · Hábitos & Consistência",
+    language: "Inglês",
+    level: "B1",
+    text: "Small consistent habits practiced with kindness create deeper transformation than intense bursts of motivation that fade after a week."
+  },
+  {
+    id: "pt-reading-9",
+    title: "Português · Leitura & Imaginário",
+    language: "Português",
+    level: "Intermediário",
+    text: "Cada capítulo lido com presença expande o vocabulário, acalma o ritmo da mente e cria pontes entre mundos que antes pareciam distantes."
+  },
+  {
+    id: "fr-morning-10",
+    title: "Francês · Rituel du Matin",
+    language: "Francês",
+    level: "A2",
+    text: "Un matin paisible commence par une respiration profonde, quelques pages d'un bon livre et le plaisir simple de prendre soin de soi."
+  },
+  {
+    id: "en-creativity-11",
+    title: "Inglês · Criatividade & Arte",
+    language: "Inglês",
+    level: "B1/B2",
+    text: "Creativity grows when we allow space for curiosity, play without pressure, and listen carefully to the quiet patterns in everyday life."
+  },
+  {
+    id: "pt-neuro-12",
+    title: "Português · Neuroplasticidade",
+    language: "Português",
+    level: "Avançado",
+    text: "O cérebro se reorganiza a cada desafio novo: aprender idiomas, resolver lógica e escrever reflexões mantém as conexões vivas e flexíveis."
   }
 ];
 

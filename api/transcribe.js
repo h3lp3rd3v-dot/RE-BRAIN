@@ -67,7 +67,14 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ ok: false, error: "Nenhum áudio enviado." });
   }
 
-  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const envModel = (process.env.GEMINI_MODEL || "").trim();
+  const modelCandidates = [
+    ...(envModel && envModel !== "gemini-2.5-flash" ? [envModel] : []),
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
+  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
   const langHint = LANG_NAMES[langCode]
     ? `O idioma falado é ${LANG_NAMES[langCode]}.`
     : "Detecte automaticamente o idioma falado.";
@@ -80,36 +87,50 @@ module.exports = async function handler(req, res) {
 
   const t0 = Date.now();
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inline_data: {
-                  mime_type: mimeType,
-                  data: audioBase64
-                }
-              }
-            ]
-          }
-        ]
-      })
-    });
+    let lastStatus = 502;
+    let lastErr = "";
+    let usedModel = modelCandidates[0];
+    let data = null;
 
-    if (!resp.ok) {
-      const errText = await resp.text();
+    for (const model of modelCandidates) {
+      usedModel = model;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                {
+                  inline_data: {
+                    mime_type: mimeType,
+                    data: audioBase64
+                  }
+                }
+              ]
+            }
+          ]
+        })
+      });
+
+      if (resp.ok) {
+        data = await resp.json();
+        break;
+      }
+      lastStatus = resp.status;
+      lastErr = await resp.text();
+      if (resp.status !== 404 && resp.status !== 400) break;
+    }
+
+    if (!data) {
       return res.status(502).json({
         ok: false,
-        error: `Erro na API Gemini (${resp.status}): ${errText.slice(0, 220)}`
+        error: `Erro na API Gemini (${lastStatus}): ${lastErr.slice(0, 220)}`
       });
     }
 
-    const data = await resp.json();
     const transcript = (
       data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join(" ") || ""
     ).trim();
@@ -120,7 +141,7 @@ module.exports = async function handler(req, res) {
       transcript,
       language: langCode,
       processingSeconds: elapsed,
-      model: `Gemini (${model})`
+      model: `Gemini (${usedModel})`
     });
   } catch (err) {
     return res.status(500).json({

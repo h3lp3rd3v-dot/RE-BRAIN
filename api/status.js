@@ -7,7 +7,8 @@ module.exports = function handler(req, res) {
     ""
   ).trim();
   const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
-  const geminiModel = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const envModel = (process.env.GEMINI_MODEL || "").trim();
+  const geminiModel = envModel && envModel !== "gemini-2.5-flash" ? envModel : "gemini-3.5-flash-lite";
 
   res.status(200).json({
     ok: true,

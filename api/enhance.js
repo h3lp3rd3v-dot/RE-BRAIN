@@ -83,7 +83,14 @@ module.exports = async function handler(req, res) {
     return res.status(200).json(smartLocalEnhance(transcript, topic, category, mode));
   }
 
-  const model = (process.env.GEMINI_MODEL || "gemini-2.5-flash").trim();
+  const envModel = (process.env.GEMINI_MODEL || "").trim();
+  const modelCandidates = [
+    ...(envModel && envModel !== "gemini-2.5-flash" ? [envModel] : []),
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
+  ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
+
   const prompt =
     mode === "idioma"
       ? `Você é um tutor gentil e objetivo de idiomas dentro de um caderno pessoal chamado rebrain.\n` +
@@ -104,29 +111,41 @@ module.exports = async function handler(req, res) {
         `### Perguntas para Aprofundar\n(2 a 3 perguntas instigantes para uma próxima sessão)`;
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }]
-      })
-    });
+    let lastStatus = 502;
+    let usedModel = modelCandidates[0];
+    let data = null;
 
-    if (!resp.ok) {
+    for (const model of modelCandidates) {
+      usedModel = model;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }]
+        })
+      });
+      if (resp.ok) {
+        data = await resp.json();
+        break;
+      }
+      lastStatus = resp.status;
+      if (resp.status !== 404 && resp.status !== 400) break;
+    }
+
+    if (!data) {
       const fb = smartLocalEnhance(transcript, topic, category, mode);
-      fb.warning = `Gemini indisponível (${resp.status}). Aplicado organizador local.`;
+      fb.warning = `Gemini indisponível (${lastStatus}). Aplicado organizador local.`;
       return res.status(200).json(fb);
     }
 
-    const data = await resp.json();
     const text = (
       data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("\n") || ""
     ).trim();
 
     return res.status(200).json({
       ok: true,
-      provider: `Gemini (${model})`,
+      provider: `Gemini (${usedModel})`,
       cleanedTranscript: transcript,
       structuredNotebook: text || smartLocalEnhance(transcript, topic, category, mode).structuredNotebook
     });

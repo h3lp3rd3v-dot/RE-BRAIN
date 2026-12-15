@@ -126,6 +126,30 @@ window.REBRAIN_GAMES = [
     hasNative: true,
     nativeTab: "razzle",
     xp: 35
+  },
+  {
+    id: "stroop",
+    name: "Atenção Seletiva",
+    pillar: "Foco & Controle Inibitório",
+    description: "Efeito Stroop em 12 rodadas: clique na cor da tinta ignorando a palavra escrita (100% nativo!).",
+    url: "",
+    icon: "palette",
+    embeddable: false,
+    hasNative: true,
+    nativeTab: "stroop",
+    xp: 30
+  },
+  {
+    id: "memoria",
+    name: "Memória Visual",
+    pillar: "Memória de Trabalho",
+    description: "Observe os padrões iluminados e reproduza corretamente em 5 níveis progressivos (100% nativo!).",
+    url: "",
+    icon: "grid_view",
+    embeddable: false,
+    hasNative: true,
+    nativeTab: "memoria",
+    xp: 35
   }
 ];
 

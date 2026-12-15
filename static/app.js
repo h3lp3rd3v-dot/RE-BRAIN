@@ -2213,16 +2213,9 @@
                 ${
                   b.status !== "concluido"
                     ? `<div class="flex flex-col gap-1.5">
-                        <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-mono-sm">
-                          <label class="inline-flex items-center gap-1">
-                            <span>Pág.</span>
-                            <input type="number" min="0" max="${b.totalPages || 9999}" value="${b.currentPage || 0}" data-book-set-page="${b.id}" title="Digite a página atual" class="w-16 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-1.5 py-0.5 text-center font-mono text-[12px]">
-                            <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">/ ${b.totalPages || "?"}</span>
-                          </label>
-                          <label class="inline-flex items-center gap-1 text-light-primary dark:text-soft-neon-pink">
-                            <input type="number" min="0" max="100" value="${bpct}" data-book-set-pct="${b.id}" title="Digite a porcentagem lida" class="w-14 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface px-1.5 py-0.5 text-center font-mono text-[12px] text-light-primary dark:text-soft-neon-pink">
-                            <span>%</span>
-                          </label>
+                        <div class="flex items-center justify-between gap-2 font-mono text-mono-sm">
+                          <span>Pág. <strong>${b.currentPage || 0}</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">/ ${b.totalPages || "?"}</span></span>
+                          <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${bpct}%</span>
                         </div>
                         <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
                           <div class="h-full rounded-full bg-vibrant-rose dark:bg-soft-neon-pink transition-all" style="width:${bpct}%"></div>
@@ -2231,23 +2224,42 @@
                     : ""
                 }
 
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    ${
-                      b.status !== "concluido"
-                        ? `<button type="button" data-book-addpages="${b.id}" class="px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">+10 pág</button>`
-                        : ""
-                    }
-                    <select data-book-status="${b.id}" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2 py-1">
-                      <option value="lendo" ${b.status === "lendo" ? "selected" : ""}>Lendo</option>
-                      <option value="concluido" ${b.status === "concluido" ? "selected" : ""}>Já li (Biblioteca)</option>
-                      <option value="fila" ${b.status === "fila" ? "selected" : ""}>Quero ler</option>
-                    </select>
+                <div class="flex flex-col gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${
+                        b.status !== "concluido"
+                          ? `<button type="button" data-book-addpages="${b.id}" class="px-2.5 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">+10 pág</button>
+                             <button type="button" data-book-edit-toggle="${b.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">
+                               <span class="material-symbols-outlined text-[14px]">tune</span>
+                               <span>Pág / %</span>
+                             </button>`
+                          : ""
+                      }
+                      <select data-book-status="${b.id}" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2 py-1">
+                        <option value="lendo" ${b.status === "lendo" ? "selected" : ""}>Lendo</option>
+                        <option value="concluido" ${b.status === "concluido" ? "selected" : ""}>Já li (Biblioteca)</option>
+                        <option value="fila" ${b.status === "fila" ? "selected" : ""}>Quero ler</option>
+                      </select>
+                    </div>
+                    <button type="button" data-book-notebook="${b.id}" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
+                      <span class="material-symbols-outlined text-[16px]">edit_note</span>
+                      <span>Caderno do livro</span>
+                    </button>
                   </div>
-                  <button type="button" data-book-notebook="${b.id}" class="inline-flex items-center gap-1 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">
-                    <span class="material-symbols-outlined text-[16px]">edit_note</span>
-                    <span>Caderno do livro</span>
-                  </button>
+                  ${
+                    b.status !== "concluido"
+                      ? `<form data-book-custom-form="${b.id}" hidden class="flex flex-wrap items-center gap-1.5 p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                           <select data-book-custom-mode="${b.id}" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2 py-1">
+                             <option value="add">Somar páginas (+)</option>
+                             <option value="page">Ir para página</option>
+                             <option value="pct">Definir %</option>
+                           </select>
+                           <input type="number" min="0" max="${b.totalPages || 9999}" placeholder="Ex.: 15" data-book-custom-val="${b.id}" class="w-20 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2 py-1 text-center">
+                           <button type="submit" class="px-3 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer">Aplicar</button>
+                         </form>`
+                      : ""
+                  }
                 </div>
               </div>`;
             })
@@ -2287,44 +2299,93 @@
         });
       });
 
-      booksList.querySelectorAll("[data-book-set-page]").forEach((inp) => {
-        inp.addEventListener("change", () => {
-          const bk = state.reading.books.find((x) => x.id === inp.dataset.bookSetPage);
-          if (!bk) return;
-          const raw = Math.max(0, parseInt(inp.value, 10) || 0);
-          bk.currentPage = bk.totalPages ? Math.min(bk.totalPages, raw) : raw;
-          if (bk.totalPages && bk.currentPage >= bk.totalPages) {
-            bk.status = "concluido";
-            bk.finishedAt = new Date().toLocaleDateString("pt-BR");
-            showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
-          } else {
-            showToast(`Progresso atualizado: pág. ${bk.currentPage}`);
+      booksList.querySelectorAll("[data-book-edit-toggle]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const form = booksList.querySelector(`[data-book-custom-form="${btn.dataset.bookEditToggle}"]`);
+          if (!form) return;
+          form.hidden = !form.hidden;
+          if (!form.hidden) {
+            const inp = form.querySelector(`[data-book-custom-val]`);
+            if (inp) inp.focus();
           }
-          scheduleSave();
-          renderReading();
-          completeHabitAuto("leitura", `Leitura até pág. ${bk.currentPage} em ${bk.title}`);
         });
       });
 
-      booksList.querySelectorAll("[data-book-set-pct]").forEach((inp) => {
-        inp.addEventListener("change", () => {
-          const bk = state.reading.books.find((x) => x.id === inp.dataset.bookSetPct);
-          if (!bk) return;
-          const pctVal = Math.min(100, Math.max(0, parseInt(inp.value, 10) || 0));
-          bk.manualPct = pctVal;
-          if (bk.totalPages) {
-            bk.currentPage = Math.round((pctVal / 100) * bk.totalPages);
-          }
-          if (pctVal >= 100) {
-            bk.status = "concluido";
-            bk.finishedAt = new Date().toLocaleDateString("pt-BR");
-            showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
+      booksList.querySelectorAll("[data-book-custom-mode]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const id = sel.dataset.bookCustomMode;
+          const bk = state.reading.books.find((x) => x.id === id);
+          const inp = booksList.querySelector(`[data-book-custom-val="${id}"]`);
+          if (!inp || !bk) return;
+          if (sel.value === "pct") {
+            inp.max = "100";
+            inp.placeholder = "0-100%";
+            inp.value = String(bk.totalPages ? Math.round(((bk.currentPage || 0) / bk.totalPages) * 100) : Math.round(Number(bk.manualPct) || 0));
+          } else if (sel.value === "page") {
+            inp.max = String(bk.totalPages || 9999);
+            inp.placeholder = `Até ${bk.totalPages || "?"}`;
+            inp.value = String(bk.currentPage || 0);
           } else {
-            showToast(`Progresso atualizado: ${pctVal}%${bk.totalPages ? ` (pág. ${bk.currentPage})` : ""}`);
+            inp.max = String(bk.totalPages || 9999);
+            inp.placeholder = "Ex.: 15";
+            inp.value = "";
           }
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-custom-form]").forEach((form) => {
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const id = form.dataset.bookCustomForm;
+          const bk = state.reading.books.find((x) => x.id === id);
+          if (!bk) return;
+          const modeSel = form.querySelector(`[data-book-custom-mode="${id}"]`);
+          const valInp = form.querySelector(`[data-book-custom-val="${id}"]`);
+          const mode = (modeSel && modeSel.value) || "add";
+          const raw = parseInt(valInp && valInp.value, 10);
+          if (Number.isNaN(raw) || raw < 0) {
+            showToast("Informe um número válido.");
+            return;
+          }
+          let habitNote = "";
+          if (mode === "pct") {
+            const pctVal = Math.min(100, Math.max(0, raw));
+            bk.manualPct = pctVal;
+            if (bk.totalPages) bk.currentPage = Math.round((pctVal / 100) * bk.totalPages);
+            habitNote = `${pctVal}% lido em ${bk.title}`;
+            if (pctVal >= 100) {
+              bk.status = "concluido";
+              bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+              showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
+            } else {
+              showToast(`Progresso atualizado: ${pctVal}%${bk.totalPages ? ` (pág. ${bk.currentPage})` : ""}`);
+            }
+          } else if (mode === "page") {
+            bk.currentPage = bk.totalPages ? Math.min(bk.totalPages, raw) : raw;
+            habitNote = `Leitura até pág. ${bk.currentPage} em ${bk.title}`;
+            if (bk.totalPages && bk.currentPage >= bk.totalPages) {
+              bk.status = "concluido";
+              bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+              showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
+            } else {
+              showToast(`Progresso atualizado: pág. ${bk.currentPage}`);
+            }
+          } else {
+            const addN = Math.max(1, raw);
+            bk.currentPage = bk.totalPages ? Math.min(bk.totalPages, (bk.currentPage || 0) + addN) : (bk.currentPage || 0) + addN;
+            habitNote = `+${addN} pág em ${bk.title}`;
+            if (bk.totalPages && bk.currentPage >= bk.totalPages) {
+              bk.status = "concluido";
+              bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+              showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
+            } else {
+              showToast(`+${addN} páginas registradas (pág. ${bk.currentPage})!`);
+            }
+          }
+          addXP(15, 0);
           scheduleSave();
           renderReading();
-          completeHabitAuto("leitura", `${pctVal}% lido em ${bk.title}`);
+          completeHabitAuto("leitura", habitNote);
         });
       });
 
@@ -6169,14 +6230,25 @@
     if (fVolLbl) fVolLbl.textContent = `${fp.volume ?? 45}%`;
   }
 
-  // ==================== TYPING TRAINER (VOCATYPE STYLE) ====================
-  let typingState = { lessonIdx: 0, startTime: null, finished: false };
+  // ==================== TYPING TRAINER (VOCATYPE STYLE + TEXTO DO DIA + HISTÓRICO) ====================
+  let typingState = { lessonIdx: 0, dailyIdx: 0, startTime: null, finished: false };
+
+  function getDailyTypingLessonIndex() {
+    const list = window.REBRAIN_TYPING_LESSONS || [];
+    if (!list.length) return 0;
+    const dNum = Number(todayKey().replace(/-/g, "")) || 1;
+    return dNum % list.length;
+  }
 
   function initTypingTrainer() {
     const sel = document.getElementById("typing-lesson-select");
-    sel.innerHTML = window.REBRAIN_TYPING_LESSONS.map(
-      (l, i) => `<option value="${i}">${escapeHtml(l.title)}</option>`
-    ).join("");
+    const lessons = window.REBRAIN_TYPING_LESSONS || [];
+    typingState.dailyIdx = getDailyTypingLessonIndex();
+    typingState.lessonIdx = typingState.dailyIdx;
+    sel.innerHTML = lessons
+      .map((l, i) => `<option value="${i}">${i === typingState.dailyIdx ? "★ Hoje · " : ""}${escapeHtml(l.title)}</option>`)
+      .join("");
+    sel.value = String(typingState.lessonIdx);
     sel.addEventListener("change", () => {
       typingState.lessonIdx = Number(sel.value);
       resetTyping();
@@ -6192,12 +6264,23 @@
     document.getElementById("typing-input").value = "";
     document.getElementById("typing-wpm").textContent = "0";
     document.getElementById("typing-acc").textContent = "100%";
+    const badge = document.getElementById("typing-daily-badge");
+    if (badge) {
+      const doneToday = (state.typing.sessions || []).some((s) => s.date === todayKey());
+      badge.textContent =
+        typingState.lessonIdx === typingState.dailyIdx
+          ? doneToday
+            ? "Texto do dia · Feito ✓"
+            : "Texto do dia"
+          : "Treino extra";
+    }
     renderTypingDisplay("");
     renderTypingHistory();
   }
 
   function renderTypingDisplay(typed) {
-    const target = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx].text;
+    const lesson = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx] || window.REBRAIN_TYPING_LESSONS[0];
+    const target = lesson.text;
     const html = target
       .split("")
       .map((ch, idx) => {
@@ -6216,7 +6299,8 @@
 
   function onTypingInput(e) {
     const val = e.target.value;
-    const target = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx].text;
+    const lesson = window.REBRAIN_TYPING_LESSONS[typingState.lessonIdx] || window.REBRAIN_TYPING_LESSONS[0];
+    const target = lesson.text;
     if (!typingState.startTime && val.length > 0) {
       typingState.startTime = Date.now();
     }
@@ -6237,29 +6321,71 @@
       typingState.finished = true;
       state.typing.bestWpm = Math.max(state.typing.bestWpm || 0, wpm);
       state.typing.lastAccuracy = acc;
-      state.typing.sessions.unshift({ wpm, acc, date: todayKey() });
-      state.typing.sessions = state.typing.sessions.slice(0, 10);
+      state.typing.sessions.unshift({
+        wpm,
+        acc,
+        date: todayKey(),
+        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        lessonTitle: lesson.title
+      });
+      state.typing.sessions = state.typing.sessions.slice(0, 40);
       addXP(25, 3);
       playSoftChime("done");
       showToast(`Treino concluído! ${wpm} PPM com ${acc}% de precisão.`);
       completeHabitAuto("digitacao", `Treino integrado (${wpm} PPM · ${acc}%)`);
+      const badge = document.getElementById("typing-daily-badge");
+      if (badge && typingState.lessonIdx === typingState.dailyIdx) badge.textContent = "Texto do dia · Feito ✓";
       renderTypingHistory();
     }
   }
 
   function renderTypingHistory() {
     const el = document.getElementById("typing-history");
+    const sumEl = document.getElementById("typing-records-summary");
+    const logEl = document.getElementById("typing-sessions-log");
     const list = state.typing.sessions || [];
-    el.innerHTML = list.length
-      ? `<span>Últimos treinos:</span> ` +
-        list
-          .slice(0, 5)
-          .map(
-            (s) =>
-              `<span class="px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]">${s.wpm} PPM · ${s.acc}%</span>`
-          )
-          .join("")
-      : `<span>Dica: mantenha postura relaxada e priorize a precisão antes da velocidade.</span>`;
+    const today = todayKey();
+
+    if (el) {
+      el.innerHTML = list.length
+        ? `<span>Últimos treinos:</span> ` +
+          list
+            .slice(0, 5)
+            .map(
+              (s) =>
+                `<span class="px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]">${s.wpm} PPM · ${s.acc}%</span>`
+            )
+            .join("")
+        : `<span>Dica: mantenha postura relaxada e priorize a precisão antes da velocidade.</span>`;
+    }
+
+    if (sumEl) {
+      const best = Math.max(Number(state.typing.bestWpm) || 0, ...list.map((s) => Number(s.wpm) || 0), 0);
+      const avgAcc = list.length ? Math.round(list.reduce((a, s) => a + (Number(s.acc) || 0), 0) / list.length) : 0;
+      sumEl.innerHTML = `
+        <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">🏆 Recorde: ${best ? `${best} PPM` : "—"}</span>
+        <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">Precisão média: ${avgAcc ? `${avgAcc}%` : "—"}</span>
+        <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">${list.length} treino(s)</span>`;
+    }
+
+    if (logEl) {
+      logEl.innerHTML = list.length
+        ? list
+            .slice(0, 20)
+            .map((s) => {
+              const dLabel = s.date === today ? "Hoje" : (s.date || "").split("-").reverse().slice(0, 2).join("/");
+              return `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[12px]">
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                  <span class="font-mono font-semibold text-light-primary dark:text-soft-neon-pink">${s.wpm} PPM</span>
+                  <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">${s.acc}%</span>
+                  <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${escapeHtml(s.lessonTitle || "Treino integrado")}</span>
+                </div>
+                <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(dLabel)}${s.time ? ` · ${escapeHtml(s.time)}` : ""}</span>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-1">Complete o texto acima para inaugurar seu registro diário de velocidade e precisão.</p>`;
+    }
   }
 
   // ==================== JOGOS COGNITIVOS (LIMITE DIÁRIO + CRONÔMETRO + RANKING) ====================
@@ -6279,6 +6405,8 @@
 
   const gameTimers = {}; // { [gameId]: { elapsedSec } }
   let gameTickInterval = null;
+  let selectedGameDate = todayKey();
+  let gameSidePanelBound = false;
 
   function ensureGameStats() {
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
@@ -6305,10 +6433,14 @@
     return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  function getTodayGameRecord(gameId) {
+  function getGameRecordForDate(gameId, dateKey) {
     const gs = ensureGameStats();
-    const t = todayKey();
-    return (gs.daily[t] && gs.daily[t][gameId]) || null;
+    const d = dateKey || todayKey();
+    return (gs.daily[d] && gs.daily[d][gameId]) || null;
+  }
+
+  function getTodayGameRecord(gameId) {
+    return getGameRecordForDate(gameId, todayKey());
   }
 
   function getGameAggregateStats(gameId) {
@@ -6325,6 +6457,238 @@
       avgTimeSec,
       todayRec: getTodayGameRecord(gameId)
     };
+  }
+
+  function captureGameSnapshotAndSolution(gameId) {
+    try {
+      if (gameId === "ordeno" && ordenaState && ordenaState.current && ordenaState.current.length) {
+        const sorted = [...ordenaState.current].sort((a, b) => a.value - b.value);
+        const rowsHtml = ordenaState.current
+          .map((item, i) => {
+            const ok = sorted[i] && sorted[i].label === item.label;
+            return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-md border ${
+              ok ? "border-emerald-500/50 bg-emerald-500/10" : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface"
+            }">
+              <span class="font-title text-body-md"><strong class="font-mono text-light-primary dark:text-soft-neon-pink mr-1.5">${i + 1}º</strong>${escapeHtml(item.label)}</span>
+              ${item.hint ? `<span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(item.hint)}</span>` : ""}
+            </div>`;
+          })
+          .join("");
+        const solutionReveal = `${ordenaState.title}: ` + sorted.map((x, i) => `${i + 1}º ${x.label}${x.hint ? ` (${x.hint})` : ""}`).join(" → ");
+        return {
+          snapshotHtml: `<div class="flex flex-col gap-2"><p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(ordenaState.title)}</p>${rowsHtml}</div>`,
+          solutionReveal
+        };
+      }
+      if (gameId === "contexto" && ctxState && ctxState.puzzle) {
+        const sorted = [...(ctxState.guesses || [])].sort((a, b) => a.rank - b.rank).slice(0, 12);
+        const listHtml = sorted.length
+          ? sorted
+              .map(
+                (g) => `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-[12px]">
+                  <span class="font-title">${escapeHtml(g.word)}${g.isHint ? " (dica)" : ""}</span>
+                  <span class="font-mono font-semibold text-light-primary dark:text-soft-neon-pink">#${g.rank}</span>
+                </div>`
+              )
+              .join("")
+          : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum palpite enviado antes de encerrar.</p>`;
+        const topClues = (ctxState.puzzle.close || []).slice(0, 5).join(", ");
+        return {
+          snapshotHtml: `<div class="flex flex-col gap-1.5"><p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Melhores palpites (${(ctxState.guesses || []).length} tentativas):</p>${listHtml}</div>`,
+          solutionReveal: `Palavra secreta: ${ctxState.puzzle.secret}${topClues ? ` · Palavras próximas: ${topClues}` : ""}`
+        };
+      }
+      if (gameId === "letroso" && palavraState && palavraState.answerDisplay) {
+        const rowsHtml = (palavraState.rows || [])
+          .map(
+            (r) => `<div class="flex justify-center gap-1">${(r.letters || [])
+              .map((ch, idx) => {
+                const st = (r.states || [])[idx] || "absent";
+                const cls =
+                  st === "correct"
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : st === "present"
+                    ? "bg-amber-500 text-white border-amber-500"
+                    : "bg-light-surface dark:bg-dark-surface text-light-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant";
+                return `<span class="w-8 h-8 rounded flex items-center justify-center font-mono font-bold text-sm border ${cls}">${escapeHtml(ch)}</span>`;
+              })
+              .join("")}</div>`
+          )
+          .join("");
+        return {
+          snapshotHtml: rowsHtml
+            ? `<div class="flex flex-col gap-1.5 items-center py-1">${rowsHtml}</div>`
+            : `<p class="font-body text-label-sm text-center">Nenhuma tentativa registrada.</p>`,
+          solutionReveal: `Palavra secreta: ${palavraState.answerDisplay}`
+        };
+      }
+      if (gameId === "conexo" && conexoesState && conexoesState.groups && conexoesState.groups.length) {
+        const solvedHtml = (conexoesState.solvedGroups || [])
+          .map(
+            (g) => `<div class="p-2.5 rounded-md bg-light-primary-container/60 dark:bg-dark-primary-container/60 border border-vibrant-rose/30">
+              <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">${escapeHtml(g.theme)}</p>
+              <p class="font-mono text-[12px]">${g.words.map((w) => escapeHtml(w)).join(" · ")}</p>
+            </div>`
+          )
+          .join("");
+        const rem = (conexoesState.cards || []).filter((c) => !c.solved).map((c) => c.word);
+        const remHtml = rem.length
+          ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Restantes: ${escapeHtml(rem.join(", "))}</p>`
+          : "";
+        return {
+          snapshotHtml: `<div class="flex flex-col gap-2">${solvedHtml || `<p class="font-body text-label-sm">Nenhum grupo concluído.</p>`}${remHtml}</div>`,
+          solutionReveal: conexoesState.groups.map((g) => `${g.theme}: ${g.words.join(", ")}`).join(" | ")
+        };
+      }
+      if (gameId === "coquetel" && cwState && cwState.puzzle) {
+        const p = cwState.puzzle;
+        const cells = [];
+        for (let r = 0; r < p.rows; r++) {
+          for (let c = 0; c < p.cols; c++) {
+            const k = `${r},${c}`;
+            const exp = cwState.answers[k];
+            const val = cwState.values[k] || "";
+            if (!exp) {
+              cells.push(`<div class="aspect-square rounded bg-light-surface/40 dark:bg-dark-surface/30"></div>`);
+            } else {
+              const ok = val === exp;
+              cells.push(`<div class="aspect-square rounded border flex items-center justify-center font-mono font-bold text-xs ${
+                ok
+                  ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300"
+                  : "bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant"
+              }">${escapeHtml(val || "·")}</div>`);
+            }
+          }
+        }
+        return {
+          snapshotHtml: `<div class="flex flex-col items-center gap-2"><p class="font-label text-label-sm">${escapeHtml(p.title)}</p><div class="grid gap-1 w-full max-w-[260px]" style="grid-template-columns:repeat(${p.cols},minmax(0,1fr))">${cells.join("")}</div></div>`,
+          solutionReveal: `${p.title} — ` + p.words.map((w) => `${w.num}. ${w.word}`).join(" · ")
+        };
+      }
+      if (gameId === "expresso" && expressoState && expressoState.queue && expressoState.queue.length) {
+        const done = expressoState.queue.slice(0, expressoState.score || 0);
+        const doneHtml = done.length
+          ? done
+              .map(
+                (q) => `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-emerald-500/40 text-[12px]">
+                  <span class="font-mono font-bold text-emerald-700 dark:text-emerald-300">✓ ${escapeHtml(q.word)}</span>
+                  <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(q.hint)}</span>
+                </div>`
+              )
+              .join("")
+          : `<p class="font-body text-label-sm">Nenhuma palavra concluída nesta rodada.</p>`;
+        return {
+          snapshotHtml: `<div class="flex flex-col gap-1.5">${doneHtml}</div>`,
+          solutionReveal: expressoState.queue.map((q) => `${q.word} (${q.hint})`).join(" · ")
+        };
+      }
+      if (gameId === "rachacuca" && wsState && wsState.board) {
+        const placed = wsState.board.placedWords || [];
+        const pills = placed
+          .map((w) => {
+            const ok = wsState.foundWords && wsState.foundWords.has(w);
+            return `<span class="px-2.5 py-0.5 rounded-full font-mono text-[11px] border ${
+              ok
+                ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 line-through"
+                : "bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant opacity-70"
+            }">${escapeHtml(w)}</span>`;
+          })
+          .join("");
+        return {
+          snapshotHtml: `<div class="flex flex-col gap-2"><p class="font-label text-label-sm">Tema: ${escapeHtml(wsState.board.theme || "Caça-Palavras")}</p><div class="flex flex-wrap gap-1.5">${pills}</div></div>`,
+          solutionReveal: `Palavras (${wsState.board.theme || "Caça-Palavras"}): ${placed.join(", ")}`
+        };
+      }
+      if (gameId === "sudoku" && sudokuData && Array.isArray(sudokuValues) && sudokuValues.length === 81) {
+        const cells = sudokuValues
+          .map((v, i) => {
+            const fixed = sudokuData.puzzle && sudokuData.puzzle[i] > 0;
+            const ok = v && sudokuData.solution && v === sudokuData.solution[i];
+            return `<div class="aspect-square flex items-center justify-center font-mono text-[11px] border border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
+              fixed
+                ? "font-bold bg-light-surface-container dark:bg-dark-surface-container"
+                : ok
+                ? "text-light-primary dark:text-soft-neon-pink font-semibold bg-light-surface dark:bg-dark-surface"
+                : "bg-light-surface dark:bg-dark-surface text-light-on-surface-variant"
+            }">${v || ""}</div>`;
+          })
+          .join("");
+        const solRows = [];
+        if (sudokuData.solution) {
+          for (let r = 0; r < 9; r++) solRows.push(sudokuData.solution.slice(r * 9, r * 9 + 9).join(" "));
+        }
+        return {
+          snapshotHtml: `<div class="grid grid-cols-9 max-w-[270px] mx-auto border border-vibrant-rose/50 rounded overflow-hidden">${cells}</div>`,
+          solutionReveal: solRows.length ? `Solução (linhas 1–9): ${solRows.join(" / ")}` : ""
+        };
+      }
+      if (gameId === "razzle" && razzleState && razzleState.puzzle) {
+        const p = razzleState.puzzle;
+        const cells = [];
+        for (let r = 0; r < p.size; r++) {
+          for (let c = 0; c < p.size; c++) {
+            const v = (razzleState.values[r] && razzleState.values[r][c]) || 0;
+            cells.push(`<div class="aspect-square rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-center font-mono font-bold text-sm">${v || "·"}</div>`);
+          }
+          cells.push(`<div class="aspect-square rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-mono text-xs font-bold">${p.rowSums[r]}</div>`);
+        }
+        for (let c = 0; c < p.size; c++) {
+          cells.push(`<div class="aspect-square rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-mono text-xs font-bold">${p.colSums[c]}</div>`);
+        }
+        cells.push(`<div class="aspect-square flex items-center justify-center font-mono text-xs opacity-60">Σ</div>`);
+        return {
+          snapshotHtml: `<div class="grid gap-1 max-w-[240px] mx-auto" style="grid-template-columns:repeat(${p.size + 1},minmax(0,1fr))">${cells.join("")}</div>`,
+          solutionReveal: `Solução: ` + p.solution.map((row) => row.join(" ")).join(" | ")
+        };
+      }
+      if (gameId === "stroop") {
+        return {
+          snapshotHtml: `<p class="font-mono text-body-md text-center py-2">Atenção Seletiva · ${stroopState.score || 0}/${stroopState.round || 12} acertos</p>`,
+          solutionReveal: "Treino de atenção seletiva (cor da tinta vs palavra escrita)."
+        };
+      }
+      if (gameId === "memoria") {
+        return {
+          snapshotHtml: `<p class="font-mono text-body-md text-center py-2">Memória Visual · Chegou ao nível ${memState.level || 1}</p>`,
+          solutionReveal: "Sequência visual de até 5 níveis."
+        };
+      }
+    } catch {
+      // ignore snapshot capture errors
+    }
+    return { snapshotHtml: "", solutionReveal: "" };
+  }
+
+  function getActiveGameDifficulty(tab) {
+    const selMap = {
+      "sudoku-nativo": "sudoku-level-select",
+      "conexoes": "conexoes-diff-select",
+      "palavra": "palavra-diff-select",
+      "cacapalavras": "ws-diff-select",
+      "ordena": "ordena-diff-select",
+      "cruzadinha": "cw-diff-select",
+      "expresso": "expresso-diff-select",
+      "contexto": "ctx-diff-select",
+      "razzle": "razzle-diff-select"
+    };
+    const sel = selMap[tab] ? document.getElementById(selMap[tab]) : null;
+    return (sel && sel.value) || "medium";
+  }
+
+  function giveUpCurrentGame() {
+    const meta = NATIVE_GAME_META[activeGameSubtab];
+    if (!meta || getTodayGameRecord(meta.gameId)) return;
+    if (!confirm("Encerrar o desafio de hoje sem concluir? A resposta secreta será salva e revelada amanhã no calendário deste jogo.")) {
+      return;
+    }
+    finishNativeGame({
+      gameId: meta.gameId,
+      gameName: meta.name,
+      difficulty: getActiveGameDifficulty(activeGameSubtab),
+      won: false,
+      scoreLabel: "Não concluído (desistiu)",
+      xp: 10
+    });
   }
 
   function resetGameTimer(gameId) {
@@ -6344,9 +6708,9 @@
       if (!meta) return;
       const todayRec = getTodayGameRecord(meta.gameId);
       if (todayRec) {
-        const cd = document.getElementById("game-lock-countdown");
+        const cd = document.getElementById("game-side-countdown");
         if (cd) cd.textContent = fmtCountdownToTomorrow();
-      } else {
+      } else if (selectedGameDate === todayKey()) {
         if (!gameTimers[meta.gameId]) gameTimers[meta.gameId] = { elapsedSec: 0 };
         gameTimers[meta.gameId].elapsedSec++;
         const timerEl = document.getElementById("game-live-timer");
@@ -6361,7 +6725,7 @@
     const recEl = document.getElementById("game-live-record");
     if (!bar) return;
     const meta = NATIVE_GAME_META[activeGameSubtab];
-    if (!meta || getTodayGameRecord(meta.gameId)) {
+    if (!meta || getTodayGameRecord(meta.gameId) || selectedGameDate !== todayKey()) {
       bar.hidden = true;
       return;
     }
@@ -6382,6 +6746,8 @@
     const today = todayKey();
     const timeSec = getGameElapsedSec(gameId);
     const diffLabel = difficulty === "easy" ? "Fácil" : difficulty === "hard" ? "Difícil" : difficulty === "medium" ? "Médio" : difficulty;
+    const { snapshotHtml, solutionReveal } = captureGameSnapshotAndSolution(gameId);
+
     const rec = {
       id: "gm_" + uid(),
       date: today,
@@ -6391,12 +6757,26 @@
       difficulty: diffLabel,
       won: !!won,
       scoreLabel,
-      timeSec
+      timeSec,
+      snapshotHtml,
+      solutionReveal
     };
 
     gs.daily[today] = gs.daily[today] || {};
     gs.daily[today][gameId] = rec;
-    gs.history.unshift(rec);
+    // Keep history lightweight (full snapshot lives in gs.daily[date][gameId])
+    const histEntry = {
+      id: rec.id,
+      date: rec.date,
+      time: rec.time,
+      gameId: rec.gameId,
+      gameName: rec.gameName,
+      difficulty: rec.difficulty,
+      won: rec.won,
+      scoreLabel: rec.scoreLabel,
+      timeSec: rec.timeSec
+    };
+    gs.history.unshift(histEntry);
     gs.history = gs.history.slice(0, 200);
 
     // Mark in gamesCompletedByDate + count in Sessions + Time + Habits
@@ -6418,11 +6798,219 @@
     renderRoutine();
     showToast(
       won
-        ? `${gameName} concluído em ${fmtGameSec(timeSec)}! +${earnedXp} XP · Próximo desafio amanhã.`
-        : `${gameName} finalizado (${scoreLabel} · ${fmtGameSec(timeSec)}). Próximo desafio amanhã!`
+        ? `${gameName} concluído em ${fmtGameSec(timeSec)}! +${earnedXp} XP · Seu jogo ficou salvo na tela.`
+        : `${gameName} encerrado. A resposta secreta estará liberada amanhã no calendário!`
     );
-    // Lock game immediately until tomorrow
+    selectedGameDate = today;
     setGameSubtab(activeGameSubtab);
+  }
+
+  function bindGameSidePanelEvents() {
+    if (gameSidePanelBound) return;
+    gameSidePanelBound = true;
+    const giveUpBtn = document.getElementById("game-giveup-btn");
+    const todayBtn = document.getElementById("game-side-today-btn");
+    const snapTodayBtn = document.getElementById("game-snap-back-today-btn");
+    const hubBtn = document.getElementById("game-side-hub-btn");
+    if (giveUpBtn) giveUpBtn.addEventListener("click", giveUpCurrentGame);
+    if (todayBtn) {
+      todayBtn.addEventListener("click", () => {
+        selectedGameDate = todayKey();
+        renderActiveNativeGameView();
+      });
+    }
+    if (snapTodayBtn) {
+      snapTodayBtn.addEventListener("click", () => {
+        selectedGameDate = todayKey();
+        renderActiveNativeGameView();
+      });
+    }
+    if (hubBtn) hubBtn.addEventListener("click", () => setGameSubtab("hub"));
+  }
+
+  function renderGameSidePanel(meta) {
+    const calGrid = document.getElementById("game-side-calendar-grid");
+    const statsTitle = document.getElementById("game-side-stats-title");
+    const statusPill = document.getElementById("game-side-status-pill");
+    const resNote = document.getElementById("game-side-result-note");
+    const timeEl = document.getElementById("game-side-time");
+    const bestEl = document.getElementById("game-side-best");
+    const winsEl = document.getElementById("game-side-wins");
+    const cdWrap = document.getElementById("game-side-countdown-wrap");
+    const cdEl = document.getElementById("game-side-countdown");
+    if (!calGrid || !meta) return;
+
+    const today = todayKey();
+    const gs = ensureGameStats();
+    const agg = getGameAggregateStats(meta.gameId);
+
+    // Build 28-day weekday-aligned calendar ending on this week's Saturday
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    const endSat = new Date(now);
+    endSat.setDate(now.getDate() + (6 - now.getDay()));
+    const cells = [];
+    for (let i = 27; i >= 0; i--) {
+      const d = new Date(endSat);
+      d.setDate(endSat.getDate() - i);
+      const dk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const isFuture = dk > today;
+      const isToday = dk === today;
+      const isSelected = dk === selectedGameDate;
+      const rec = (gs.daily[dk] && gs.daily[dk][meta.gameId]) || null;
+
+      let bgCls = "bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant";
+      if (isFuture) {
+        bgCls = "bg-transparent text-light-on-surface-variant/30 dark:text-dark-on-surface-variant/30 cursor-not-allowed";
+      } else if (rec && rec.won !== false) {
+        bgCls = "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold";
+      } else if (rec && rec.won === false) {
+        bgCls = "bg-amber-400/35 dark:bg-amber-500/35 text-light-on-surface dark:text-dark-on-surface font-semibold";
+      }
+      const ringCls = isSelected
+        ? "ring-2 ring-vibrant-rose dark:ring-soft-neon-pink"
+        : isToday
+        ? "border border-vibrant-rose/60"
+        : "border border-transparent";
+      const titleTip = isFuture
+        ? "Dia futuro"
+        : rec
+        ? `${dk.split("-").reverse().join("/")} · ${rec.won ? "Acerto" : "Não concluído"} (${fmtGameSec(rec.timeSec)})`
+        : `${dk.split("-").reverse().join("/")} · Sem partida`;
+
+      cells.push(`<button type="button" data-gcal-day="${dk}" ${isFuture ? "disabled" : ""} title="${escapeHtml(titleTip)}" class="aspect-square rounded-md text-[11px] font-mono flex flex-col items-center justify-center transition-all ${bgCls} ${ringCls} ${isFuture ? "" : "hover:opacity-90 cursor-pointer"}">
+        <span>${d.getDate()}</span>
+      </button>`);
+    }
+    calGrid.innerHTML = cells.join("");
+
+    calGrid.querySelectorAll("[data-gcal-day]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedGameDate = btn.dataset.gcalDay;
+        renderActiveNativeGameView();
+      });
+    });
+
+    // Update bottom Statistics card for selected date
+    const selRec = getGameRecordForDate(meta.gameId, selectedGameDate);
+    const isTodaySel = selectedGameDate === today;
+    const prettyDate = isTodaySel ? "Hoje" : selectedGameDate.split("-").reverse().join("/");
+
+    if (statsTitle) statsTitle.textContent = isTodaySel ? "Estatísticas de Hoje" : `Estatísticas · ${prettyDate}`;
+    if (statusPill) {
+      statusPill.textContent = selRec
+        ? selRec.won !== false
+          ? "Concluído ✓"
+          : "Não concluído"
+        : isTodaySel
+        ? "Em andamento"
+        : "Sem registro";
+    }
+    if (resNote) {
+      if (selRec) {
+        resNote.textContent = `${selRec.difficulty ? `${selRec.difficulty} · ` : ""}${selRec.scoreLabel || ""}${selRec.time ? ` às ${selRec.time}` : ""}`;
+      } else if (isTodaySel) {
+        resNote.textContent = "Jogue o desafio de hoje — seu tabuleiro e tempo ficarão salvos aqui.";
+      } else {
+        resNote.textContent = `Nenhuma partida de ${meta.name} registrada em ${prettyDate}.`;
+      }
+    }
+    if (timeEl) timeEl.textContent = selRec ? fmtGameSec(selRec.timeSec) : "—";
+    if (bestEl) bestEl.textContent = agg.bestTimeSec ? fmtGameSec(agg.bestTimeSec) : "—";
+    if (winsEl) winsEl.textContent = `${agg.wins}/${agg.plays}`;
+    if (cdWrap) cdWrap.hidden = !agg.todayRec;
+    if (cdEl && agg.todayRec) cdEl.textContent = fmtCountdownToTomorrow();
+  }
+
+  function renderActiveNativeGameView() {
+    const meta = NATIVE_GAME_META[activeGameSubtab];
+    const playLayout = document.getElementById("game-play-layout");
+    const snapViewer = document.getElementById("game-snapshot-viewer");
+    if (!meta || !playLayout) return;
+
+    const today = todayKey();
+    const isTodaySel = selectedGameDate === today;
+    const rec = getGameRecordForDate(meta.gameId, selectedGameDate);
+    const activeEl = document.getElementById(`game-subview-${activeGameSubtab}`);
+
+    // Show live interactive board ONLY when viewing today AND today is not finished yet
+    const showLiveBoard = isTodaySel && !rec;
+    if (activeEl) activeEl.hidden = !showLiveBoard;
+
+    if (snapViewer) {
+      if (showLiveBoard) {
+        snapViewer.hidden = true;
+      } else {
+        snapViewer.hidden = false;
+        const badge = document.getElementById("game-snap-badge");
+        const title = document.getElementById("game-snap-title");
+        const metaEl = document.getElementById("game-snap-meta");
+        const backBtn = document.getElementById("game-snap-back-today-btn");
+        const ansBox = document.getElementById("game-snap-answer-box");
+        const ansIcon = document.getElementById("game-snap-answer-icon");
+        const ansHead = document.getElementById("game-snap-answer-heading");
+        const ansText = document.getElementById("game-snap-answer-text");
+        const boardBox = document.getElementById("game-snap-board");
+
+        const prettyDate = isTodaySel ? "Hoje" : selectedGameDate.split("-").reverse().join("/");
+        if (backBtn) backBtn.hidden = isTodaySel;
+
+        if (!rec) {
+          if (badge) badge.textContent = prettyDate;
+          if (title) title.textContent = `${meta.name} · Sem partida neste dia`;
+          if (metaEl) metaEl.textContent = "Escolha outro dia destacado no calendário ao lado ou volte para Hoje.";
+          if (ansBox) ansBox.hidden = true;
+          if (boardBox) {
+            boardBox.innerHTML = `<p class="font-body text-body-md text-center text-light-on-surface-variant dark:text-dark-on-surface-variant py-6">Nenhum registro salvo para ${escapeHtml(prettyDate)}.</p>`;
+          }
+        } else {
+          if (badge) {
+            badge.textContent =
+              rec.won !== false
+                ? `${prettyDate} · Desafio concluído ✓`
+                : `${prettyDate} · Não concluído`;
+          }
+          if (title) title.textContent = `${meta.name}${rec.difficulty ? ` · ${rec.difficulty}` : ""}`;
+          if (metaEl) metaEl.textContent = `${rec.scoreLabel || ""} · Tempo: ${fmtGameSec(rec.timeSec)}${rec.time ? ` · às ${rec.time}` : ""}`;
+
+          // Answer reveal rule: if didn't win, lock today & automatically reveal starting tomorrow!
+          if (ansBox) {
+            if (rec.won === false) {
+              ansBox.hidden = false;
+              const isPastDay = selectedGameDate < today;
+              if (isPastDay) {
+                if (ansIcon) ansIcon.textContent = "lock_open";
+                if (ansHead) ansHead.textContent = "Resposta secreta revelada";
+                if (ansText) ansText.textContent = rec.solutionReveal || "Sem resposta detalhada salva para esta partida.";
+              } else {
+                if (ansIcon) ansIcon.textContent = "lock";
+                if (ansHead) ansHead.textContent = "Resposta secreta bloqueada hoje";
+                if (ansText) ansText.textContent = "Volte neste dia pelo calendário a partir de amanhã às 00:00 para ver a resposta completa!";
+              }
+            } else if (rec.solutionReveal && !rec.snapshotHtml) {
+              ansBox.hidden = false;
+              if (ansIcon) ansIcon.textContent = "check_circle";
+              if (ansHead) ansHead.textContent = "Resposta da partida";
+              if (ansText) ansText.textContent = rec.solutionReveal;
+            } else {
+              ansBox.hidden = true;
+            }
+          }
+
+          if (boardBox) {
+            boardBox.innerHTML =
+              rec.snapshotHtml ||
+              `<div class="text-center py-4 flex flex-col items-center gap-1">
+                <span class="font-title text-title-md">${rec.won !== false ? "✓ Vitória registrada" : "Partida encerrada"}</span>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(rec.scoreLabel || "")} · ⏱ ${fmtGameSec(rec.timeSec)}</p>
+              </div>`;
+          }
+        }
+      }
+    }
+
+    renderGameSidePanel(meta);
+    updateGameLiveBarUI();
   }
 
   function renderGamesRanking() {
@@ -6465,7 +7053,7 @@
             </span>
             ${
               s.todayRec
-                ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">✓ ${fmtGameSec(s.todayRec.timeSec)}</span>`
+                ? `<button type="button" data-rank-play="${g.subtab}" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary cursor-pointer hover:opacity-90">${s.todayRec.won !== false ? "✓" : "✕"} ${fmtGameSec(s.todayRec.timeSec)}</button>`
                 : `<button type="button" data-rank-play="${g.subtab}" class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Jogar hoje →</button>`
             }
           </div>
@@ -6517,35 +7105,26 @@
 
   function setGameSubtab(tab) {
     activeGameSubtab = tab;
-    const allTabs = ["hub", "conexoes", "palavra", "cacapalavras", "ordena", "cruzadinha", "expresso", "contexto", "razzle", "sudoku-nativo", "murdoku", "stroop", "memoria"];
-    const lockCard = document.getElementById("game-daily-lock-card");
-    const meta = NATIVE_GAME_META[tab];
-    const todayRec = meta ? getTodayGameRecord(meta.gameId) : null;
+    selectedGameDate = todayKey();
+    bindGameSidePanelEvents();
 
-    allTabs.forEach((t) => {
+    const hubEl = document.getElementById("game-subview-hub");
+    const murdokuEl = document.getElementById("game-subview-murdoku");
+    const playLayout = document.getElementById("game-play-layout");
+    const nativeTabs = Object.keys(NATIVE_GAME_META);
+    const meta = NATIVE_GAME_META[tab];
+
+    if (hubEl) hubEl.hidden = tab !== "hub";
+    if (murdokuEl) murdokuEl.hidden = tab !== "murdoku";
+    if (playLayout) playLayout.hidden = !meta;
+
+    nativeTabs.forEach((t) => {
       const el = document.getElementById(`game-subview-${t}`);
-      if (el) el.hidden = t !== tab || !!todayRec;
+      if (el) el.hidden = t !== tab;
     });
 
-    if (lockCard) {
-      if (meta && todayRec) {
-        const agg = getGameAggregateStats(meta.gameId);
-        const tEl = document.getElementById("game-lock-title");
-        const rEl = document.getElementById("game-lock-result");
-        const tmEl = document.getElementById("game-lock-time");
-        const bestEl = document.getElementById("game-lock-best");
-        const winsEl = document.getElementById("game-lock-wins");
-        const cdEl = document.getElementById("game-lock-countdown");
-        if (tEl) tEl.textContent = `${meta.name}${todayRec.difficulty ? ` · ${todayRec.difficulty}` : ""}`;
-        if (rEl) rEl.textContent = `${todayRec.won ? "Vitória" : "Partida concluída"} · ${todayRec.scoreLabel}`;
-        if (tmEl) tmEl.textContent = fmtGameSec(todayRec.timeSec);
-        if (bestEl) bestEl.textContent = agg.bestTimeSec ? fmtGameSec(agg.bestTimeSec) : fmtGameSec(todayRec.timeSec);
-        if (winsEl) winsEl.textContent = `${agg.wins}/${agg.plays}`;
-        if (cdEl) cdEl.textContent = fmtCountdownToTomorrow();
-        lockCard.hidden = false;
-      } else {
-        lockCard.hidden = true;
-      }
+    if (meta) {
+      renderActiveNativeGameView();
     }
 
     document.querySelectorAll(".game-subtab-btn").forEach((btn) => {
@@ -6606,7 +7185,7 @@
     // Sidebar compact pills for external games
     const sidePills = document.getElementById("sidebar-external-game-pills");
     if (sidePills) {
-      sidePills.innerHTML = window.REBRAIN_GAMES.filter((g) => !g.embeddable && !g.hasNative)
+      sidePills.innerHTML = window.REBRAIN_GAMES.filter((g) => !g.embeddable && !g.hasNative && g.url)
         .map(
           (g) =>
             `<button type="button" data-quick-open-url="${escapeHtml(g.url)}" class="px-2 py-0.5 rounded-full text-[11px] font-label bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose hover:text-light-primary cursor-pointer">${escapeHtml(
@@ -6652,8 +7231,12 @@
                      todayRec
                        ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
                        : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
-                   } font-label text-label-sm cursor-pointer">${todayRec ? "Ver resultado" : "Jogar aqui"}</button>
-                   <button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>
+                   } font-label text-label-sm cursor-pointer">${todayRec ? "Ver partida" : "Jogar aqui"}</button>
+                   ${
+                     g.url
+                       ? `<button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>`
+                       : ""
+                   }
                  </div>`
               : `<button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir janela ↗</button>`
           }
@@ -8675,7 +9258,7 @@
     document.getElementById("cfg-whisper-model").value = s.whisperModel || "small";
     document.getElementById("cfg-whisper-lang").value = s.whisperLanguage || "pt";
     document.getElementById("cfg-llm-provider").value = s.llmProvider || "local";
-    document.getElementById("cfg-gemini-model").value = s.geminiModel || "gemini-2.5-flash";
+    document.getElementById("cfg-gemini-model").value = s.geminiModel || "gemini-3.5-flash-lite";
     document.getElementById("cfg-openai-model").value = s.openaiModel || "gpt-4o-mini";
     document.getElementById("cfg-ollama-url").value = s.ollamaUrl || "http://localhost:11434";
     document.getElementById("cfg-ollama-model").value = s.ollamaModel || "llama3.2";
@@ -11515,26 +12098,60 @@
     const sideInstallBtn = document.getElementById("sidebar-pwa-install-btn");
     const cfgInstallBtn = document.getElementById("cfg-pwa-install-btn");
     const cfgDesc = document.getElementById("cfg-pwa-desc");
+    const guideModal = document.getElementById("pwa-install-guide-modal");
+    const closeGuideBtn = document.getElementById("close-pwa-guide-btn");
+    const okGuideBtn = document.getElementById("pwa-guide-ok-btn");
+    const copyUrlBtn = document.getElementById("pwa-copy-url-btn");
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
-    if (isStandalone && cfgDesc) {
-      cfgDesc.textContent = "Re-Brain já está instalado como aplicativo neste dispositivo ✓";
+    const closeGuide = () => {
+      if (guideModal) guideModal.hidden = true;
+    };
+    if (closeGuideBtn) closeGuideBtn.addEventListener("click", closeGuide);
+    if (okGuideBtn) okGuideBtn.addEventListener("click", closeGuide);
+    if (guideModal) {
+      guideModal.addEventListener("click", (e) => {
+        if (e.target === guideModal) closeGuide();
+      });
+    }
+    if (copyUrlBtn) {
+      copyUrlBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.origin);
+          showToast("Link copiado! Cole no Google Chrome para instalar.");
+        } catch {
+          showToast(window.location.origin);
+        }
+      });
+    }
+
+    if (isStandalone) {
+      if (sideInstallBtn) sideInstallBtn.hidden = true;
+      if (cfgInstallBtn) cfgInstallBtn.hidden = true;
+      if (cfgDesc) cfgDesc.textContent = "Re-Brain já está instalado como aplicativo neste dispositivo ✓";
+    } else {
+      if (sideInstallBtn) sideInstallBtn.hidden = false;
+      if (cfgInstallBtn) cfgInstallBtn.hidden = false;
     }
 
     const triggerInstall = async () => {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      try {
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice && choice.outcome === "accepted") {
-          showToast("Re-Brain instalado na sua tela inicial!");
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        try {
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === "accepted") {
+            showToast("Re-Brain instalado na sua tela inicial!");
+            if (sideInstallBtn) sideInstallBtn.hidden = true;
+            if (cfgInstallBtn) cfgInstallBtn.hidden = true;
+          }
+        } catch {
+          // ignore
         }
-      } catch {
-        // ignore
+        deferredInstallPrompt = null;
+      } else if (guideModal) {
+        setMobileSidebar(false);
+        guideModal.hidden = false;
       }
-      deferredInstallPrompt = null;
-      if (sideInstallBtn) sideInstallBtn.hidden = true;
-      if (cfgInstallBtn) cfgInstallBtn.hidden = true;
     };
 
     if (sideInstallBtn) sideInstallBtn.addEventListener("click", triggerInstall);

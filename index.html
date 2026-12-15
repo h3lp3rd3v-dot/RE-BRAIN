@@ -275,7 +275,7 @@
           <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 20 min hoje</p>
         </button>
 
-        <button id="sidebar-pwa-install-btn" type="button" hidden class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-left transition-colors duration-state-change cursor-pointer hover:opacity-90">
+        <button id="sidebar-pwa-install-btn" type="button" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-left transition-colors duration-state-change cursor-pointer hover:opacity-90">
           <span class="material-symbols-outlined text-headline-md" aria-hidden="true">install_mobile</span>
           <span class="font-label text-label-lg">Instalar no celular</span>
         </button>
@@ -1179,7 +1179,10 @@
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
-                <span id="journal-word-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 palavras · salvo automaticamente</span>
+                <div class="flex flex-col gap-0.5">
+                  <span id="journal-word-count" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">0 palavras · salvo automaticamente</span>
+                  <span class="font-body text-[11px] text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80">Fica salvo na data de hoje; amanhã abre automaticamente uma folha em branco.</span>
+                </div>
                 <button id="journal-save-btn" type="button" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar entrada</button>
               </div>
             </article>
@@ -1581,6 +1584,7 @@
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                   <h2 class="font-headline text-headline-md">Treino Integrado</h2>
+                  <span id="typing-daily-badge" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Texto do dia</span>
                   <select id="typing-lesson-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-3 py-1.5"></select>
                 </div>
                 <div class="flex items-center gap-4 font-mono text-mono-sm">
@@ -1595,6 +1599,18 @@
               <input id="typing-input" type="text" autocomplete="off" spellcheck="false" placeholder="Clique aqui e comece a digitar no seu ritmo..." class="w-full rounded-lg border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-lg px-4 py-3 focus:border-vibrant-rose focus:ring-vibrant-rose">
 
               <div id="typing-history" class="flex flex-wrap items-center gap-2 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></div>
+            </article>
+
+            <!-- Histórico & Recordes de Digitação (atualiza automaticamente todo dia) -->
+            <article id="typing-records-panel" class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Registro &amp; Evolução na Digitação</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Todo dia um novo texto entra em destaque automaticamente e seus resultados ficam salvos aqui.</p>
+                </div>
+                <div id="typing-records-summary" class="flex flex-wrap items-center gap-2"></div>
+              </div>
+              <div id="typing-sessions-log" class="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto pr-1"></div>
             </article>
         </section>
 
@@ -1746,38 +1762,14 @@
               </span>
               <span id="game-live-record" class="font-mono text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Recorde: —</span>
             </div>
-            <span class="font-label text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Desafio diário · 1 partida por dia</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-label text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Desafio diário · 1 partida/dia</span>
+              <button id="game-giveup-btn" type="button" title="Encerrar sem concluir (a resposta será revelada amanhã)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-error hover:text-error font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer transition-colors">
+                <span class="material-symbols-outlined text-[14px]">flag</span>
+                <span>Desistir</span>
+              </button>
+            </div>
           </div>
-
-          <!-- Daily Lock Card (shown when today's match of the selected game is already finished!) -->
-          <article id="game-daily-lock-card" hidden class="max-w-lg mx-auto w-full p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-vibrant-rose/40 shadow-sm flex flex-col items-center text-center gap-gutter-md">
-            <span class="w-12 h-12 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center">
-              <span class="material-symbols-outlined text-2xl">emoji_events</span>
-            </span>
-            <div class="flex flex-col gap-1">
-              <span class="font-mono text-[11px] uppercase tracking-wider text-light-primary dark:text-soft-neon-pink">Desafio de hoje concluído ✓</span>
-              <h2 id="game-lock-title" class="font-headline text-headline-lg">Partida Finalizada</h2>
-              <p id="game-lock-result" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
-            </div>
-            <div class="grid grid-cols-3 gap-2 w-full">
-              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-                <span class="block font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Tempo hoje</span>
-                <span id="game-lock-time" class="font-mono text-title-md tabular-nums">00:00</span>
-              </div>
-              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-                <span class="block font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Melhor tempo</span>
-                <span id="game-lock-best" class="font-mono text-title-md text-light-primary dark:text-soft-neon-pink tabular-nums">—</span>
-              </div>
-              <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-                <span class="block font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Acertos totais</span>
-                <span id="game-lock-wins" class="font-mono text-title-md tabular-nums">0</span>
-              </div>
-            </div>
-            <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              Próximo desafio disponível amanhã em <strong id="game-lock-countdown" class="text-light-primary dark:text-soft-neon-pink tabular-nums">--:--:--</strong>
-            </p>
-            <button id="game-lock-back-btn" type="button" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Voltar ao Hub &amp; Ranking</button>
-          </article>
 
           <!-- Sub-view: Hub de Jogos -->
           <div id="game-subview-hub" class="flex flex-col gap-gutter-lg">
@@ -1835,9 +1827,36 @@
             </div>
           </div>
 
+          <!-- Native Games 2-Column Workspace: Left = Active Game or Saved Snapshot · Right = Calendário + Estatísticas -->
+          <div id="game-play-layout" hidden class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <div class="lg:col-span-8 flex flex-col gap-gutter-md min-w-0">
+              <!-- Saved Game Snapshot Viewer (today's completed/abandoned board OR any past day selected from calendar) -->
+              <article id="game-snapshot-viewer" hidden class="p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-vibrant-rose/35 shadow-sm flex flex-col gap-gutter-md">
+                <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                  <div class="flex flex-col gap-0.5">
+                    <span id="game-snap-badge" class="font-mono text-[11px] uppercase tracking-wider text-light-primary dark:text-soft-neon-pink">Partida registrada</span>
+                    <h2 id="game-snap-title" class="font-headline text-headline-md">Registro da Partida</h2>
+                    <p id="game-snap-meta" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+                  </div>
+                  <button id="game-snap-back-today-btn" type="button" hidden class="px-3 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer shrink-0">Voltar para Hoje</button>
+                </div>
+
+                <!-- Answer Reveal Box (locked today if not won; automatically unlocked tomorrow!) -->
+                <div id="game-snap-answer-box" hidden class="p-3.5 rounded-lg bg-light-primary-container/50 dark:bg-dark-primary-container/40 border border-vibrant-rose/30 flex items-start gap-2.5">
+                  <span id="game-snap-answer-icon" class="material-symbols-outlined text-[20px] text-light-primary dark:text-soft-neon-pink shrink-0 mt-0.5">lock</span>
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <span id="game-snap-answer-heading" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Resposta secreta</span>
+                    <p id="game-snap-answer-text" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant break-words"></p>
+                  </div>
+                </div>
+
+                <!-- Read-only Visual Snapshot of the Board / Result -->
+                <div id="game-snap-board" class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-x-auto"></div>
+              </article>
+
           <!-- Sub-view: Sudoku Nativo (com Anotações, Teclado 1–9, Destaque e Gerador Automático) -->
-          <div id="game-subview-sudoku-nativo" hidden class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-            <article class="lg:col-span-8 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-gutter-md">
+          <div id="game-subview-sudoku-nativo" hidden class="flex flex-col gap-gutter-md">
+            <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-gutter-md">
               <div class="w-full flex flex-wrap items-center justify-between gap-2">
                 <h2 class="font-headline text-headline-md">Sudoku Calmo</h2>
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -1871,8 +1890,8 @@
 
               <p id="sudoku-feedback" class="font-body text-label-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
             </article>
-            <article class="lg:col-span-4 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
-              <h3 class="font-headline text-headline-md">Como jogar aqui</h3>
+            <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <h3 class="font-title text-title-md">Como jogar aqui</h3>
               <ul class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col gap-1.5 list-disc pl-4">
                 <li>Clique em uma casa e escolha o número embaixo (ou digite <code>1–9</code> no teclado).</li>
                 <li>Ative <strong>Anotar (Notas)</strong> para rascunhar números possíveis dentro da casa.</li>
@@ -2116,6 +2135,58 @@
               <div id="razzle-grid" class="grid gap-1.5 w-full max-w-[340px]"></div>
               <p id="razzle-status" class="font-mono text-mono-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
             </article>
+          </div>
+            </div>
+
+            <!-- Right Column: Calendário de Partidas (28 dias) + Estatísticas do Jogo -->
+            <aside id="game-side-panel" class="lg:col-span-4 flex flex-col gap-gutter-md">
+              <!-- Card 1: Calendário do Jogo -->
+              <article class="p-gutter-md rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-headline text-title-md">Calendário do Jogo</h3>
+                    <p id="game-side-cal-sub" class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique em um dia para rever a partida ou resposta</p>
+                  </div>
+                  <button id="game-side-today-btn" type="button" class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer shrink-0">Hoje</button>
+                </div>
+                <div class="grid grid-cols-7 gap-1 text-center font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+                </div>
+                <div id="game-side-calendar-grid" class="grid grid-cols-7 gap-1"></div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-light-primary dark:bg-dark-primary inline-block"></span> Acerto</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400/70 inline-block"></span> Não concluído</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm border border-vibrant-rose inline-block"></span> Selecionado</span>
+                </div>
+              </article>
+
+              <!-- Card 2: Estatísticas do Jogo (Hoje / Dia Selecionado) -->
+              <article class="p-gutter-md rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 id="game-side-stats-title" class="font-headline text-title-md">Estatísticas de Hoje</h3>
+                  <span id="game-side-status-pill" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Em aberto</span>
+                </div>
+                <p id="game-side-result-note" class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Inicie o desafio de hoje para registrar seu tempo e resultado.</p>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="block font-label text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Tempo</span>
+                    <span id="game-side-time" class="font-mono text-body-md font-bold tabular-nums">—</span>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="block font-label text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Recorde 🏆</span>
+                    <span id="game-side-best" class="font-mono text-body-md font-bold text-light-primary dark:text-soft-neon-pink tabular-nums">—</span>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="block font-label text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Acertos</span>
+                    <span id="game-side-wins" class="font-mono text-body-md font-bold tabular-nums">0/0</span>
+                  </div>
+                </div>
+                <p id="game-side-countdown-wrap" hidden class="font-mono text-[11px] text-center text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Novo desafio amanhã em <strong id="game-side-countdown" class="text-light-primary dark:text-soft-neon-pink tabular-nums">--:--:--</strong>
+                </p>
+                <button id="game-side-hub-btn" type="button" class="w-full py-2 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Voltar ao Hub &amp; Ranking</button>
+              </article>
+            </aside>
           </div>
         </section>
 
@@ -2631,7 +2702,7 @@
                 </p>
               </div>
             </div>
-            <button id="cfg-pwa-install-btn" type="button" hidden class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+            <button id="cfg-pwa-install-btn" type="button" class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
               <span class="material-symbols-outlined text-[18px]">download</span>
               <span>Instalar App</span>
             </button>
@@ -2696,7 +2767,7 @@
                 </label>
                 <label class="flex flex-col gap-1">
                   <span class="font-label text-label-sm">Modelo Gemini</span>
-                  <input id="cfg-gemini-model" type="text" value="gemini-2.5-flash" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                  <input id="cfg-gemini-model" type="text" value="gemini-3.5-flash-lite" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
                 </label>
               </div>
 
@@ -3195,8 +3266,53 @@
     </div>
   </div>
 
-  <script src="/static/topics.js?v=4"></script>
-  <script src="/static/games.js?v=5"></script>
-  <script src="/static/app.js?v=26"></script>
+  <!-- ====================================================================== -->
+  <!-- MODAL: GUIA RÁPIDO DE INSTALAÇÃO DO APP NO CELULAR (PWA)               -->
+  <!-- ====================================================================== -->
+  <div id="pwa-install-guide-modal" role="dialog" aria-modal="true" aria-label="Como instalar o Re-Brain no celular" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <img src="/static/logo.jpg?v=2" alt="Re-Brain" class="w-10 h-10 rounded-xl object-cover border border-light-outline-variant dark:border-dark-outline-variant shrink-0">
+          <div>
+            <h2 class="font-headline text-headline-md">Instalar Re-Brain no Celular</h2>
+            <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Funciona em tela cheia como aplicativo nativo.</p>
+          </div>
+        </div>
+        <button id="close-pwa-guide-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2.5 text-body-md text-light-on-surface dark:text-dark-on-surface">
+        <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink mb-1">Android · Google Chrome (Recomendado)</p>
+          <p class="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            1. Abra <strong>re-brain-eight.vercel.app</strong> no <strong>Google Chrome</strong> (o navegador nativo da Xiaomi/MIUI não exibe o botão automático de instalação).<br>
+            2. Toque nos <strong>3 pontinhos (⋮)</strong> no topo direito → <strong>Adicionar à tela inicial / Instalar aplicativo</strong>.
+          </p>
+        </div>
+        <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink mb-1">iPhone / iPad · Safari</p>
+          <p class="text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            1. Toque no ícone de <strong>Compartilhar (□↑)</strong> na barra inferior.<br>
+            2. Role e toque em <strong>Adicionar à Tela de Início</strong>.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="pwa-copy-url-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">content_copy</span>
+          <span>Copiar link</span>
+        </button>
+        <button id="pwa-guide-ok-btn" type="button" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Entendi</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/topics.js?v=5"></script>
+  <script src="/static/games.js?v=6"></script>
+  <script src="/static/app.js?v=27"></script>
 </body>
 </html>
