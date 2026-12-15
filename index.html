@@ -1407,8 +1407,23 @@
               </article>
             </div>
 
-            <!-- Active Language Platforms -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md" id="language-platforms-grid"></div>
+            <!-- Active Language Platforms (customizable per language!) -->
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 id="lang-platforms-heading" class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Locais de Prática</h3>
+                <button id="toggle-add-platform-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">add</span>
+                  <span>Adicionar local</span>
+                </button>
+              </div>
+              <form id="add-lang-platform-form" hidden class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="new-platform-name" type="text" required placeholder="Nome (ex.: Cambly, Italki, YouTube...)" class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                <input id="new-platform-note" type="text" placeholder="Descrição curta (ex.: Conversação ao vivo)" class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                <input id="new-platform-url" type="url" placeholder="Link opcional (https://...)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-1.5">
+                <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-1.5 hover:opacity-90 cursor-pointer">Adicionar</button>
+              </form>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md" id="language-platforms-grid"></div>
+            </div>
 
             <!-- Flashcards para Memorização (MemHack & AnkiWeb) -->
             <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
@@ -1694,10 +1709,13 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="inline-flex flex-wrap p-1 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant gap-1">
               <button type="button" data-game-subtab="hub" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Hub (10 jogos)</button>
-              <button type="button" data-game-subtab="murdoku" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Murdoku (ao vivo)</button>
-              <button type="button" data-game-subtab="sudoku-nativo" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Sudoku (nativo)</button>
-              <button type="button" data-game-subtab="stroop" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Atenção Seletiva</button>
-              <button type="button" data-game-subtab="memoria" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Memória Visual</button>
+              <button type="button" data-game-subtab="conexoes" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Conexões</button>
+              <button type="button" data-game-subtab="palavra" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Palavra</button>
+              <button type="button" data-game-subtab="cacapalavras" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Caça-Palavras</button>
+              <button type="button" data-game-subtab="sudoku-nativo" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Sudoku</button>
+              <button type="button" data-game-subtab="murdoku" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Murdoku</button>
+              <button type="button" data-game-subtab="stroop" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Atenção</button>
+              <button type="button" data-game-subtab="memoria" class="game-subtab-btn px-3.5 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Memória</button>
             </div>
             <span id="games-daily-counter" class="font-mono text-mono-sm px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 jogos concluídos hoje</span>
           </div>
@@ -1795,6 +1813,60 @@
               </div>
               <div id="mem-grid" class="grid grid-cols-4 gap-2.5 w-64 h-64"></div>
               <button id="mem-start-btn" type="button" class="px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Iniciar</button>
+            </article>
+          </div>
+
+          <!-- Sub-view: Conexões (Nativo inspirado no Conexo — gerador automático) -->
+          <div id="game-subview-conexoes" hidden>
+            <article class="max-w-xl mx-auto p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Conexões · Grupos Ocultos</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Selecione 4 palavras que pertencem ao mesmo tema secreto. Tabuleiros gerados automaticamente!</p>
+                </div>
+                <button id="conexoes-new-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">Novo jogo</button>
+              </div>
+              <div id="conexoes-solved-list" class="flex flex-col gap-2"></div>
+              <div id="conexoes-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+                <span id="conexoes-status" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Selecione 4 palavras (0/4)</span>
+                <div class="flex items-center gap-2">
+                  <button id="conexoes-clear-btn" type="button" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm cursor-pointer">Limpar</button>
+                  <button id="conexoes-submit-btn" type="button" class="px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Confirmar grupo</button>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Sub-view: Palavra Secreta (Nativo inspirado no Letroso / Termo) -->
+          <div id="game-subview-palavra" hidden>
+            <article class="max-w-md mx-auto p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-gutter-md">
+              <div class="w-full flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Palavra Secreta (5 letras)</h2>
+                  <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Verde = lugar certo · Amarelo = existe na palavra · Cinza = não existe.</p>
+                </div>
+                <button id="palavra-new-btn" type="button" class="px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer shrink-0">Nova palavra</button>
+              </div>
+              <div id="palavra-board" class="grid grid-rows-6 gap-1.5 w-full max-w-[270px]"></div>
+              <p id="palavra-feedback" class="font-label text-label-sm text-center text-light-primary dark:text-soft-neon-pink min-h-[20px]"></p>
+              <div id="palavra-keyboard" class="flex flex-col gap-1.5 w-full"></div>
+            </article>
+          </div>
+
+          <!-- Sub-view: Caça-Palavras Automático (Nativo 10x10) -->
+          <div id="game-subview-cacapalavras" hidden>
+            <article class="max-w-2xl mx-auto p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 id="ws-theme-title" class="font-headline text-headline-md">Caça-Palavras Automático</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Clique na <strong>primeira</strong> letra e depois na <strong>última</strong> letra da palavra (horizontal, vertical ou diagonal).</p>
+                </div>
+                <button id="ws-new-btn" type="button" class="px-3.5 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">Novo tabuleiro</button>
+              </div>
+              <div id="ws-words-list" class="flex flex-wrap gap-1.5"></div>
+              <div id="ws-grid" class="grid grid-cols-10 gap-1 max-w-[420px] w-full mx-auto select-none"></div>
+              <p id="ws-status" class="font-mono text-mono-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
             </article>
           </div>
         </section>
@@ -2876,7 +2948,7 @@
   </div>
 
   <script src="/static/topics.js?v=4"></script>
-  <script src="/static/games.js?v=2"></script>
-  <script src="/static/app.js?v=21"></script>
+  <script src="/static/games.js?v=3"></script>
+  <script src="/static/app.js?v=22"></script>
 </body>
 </html>

@@ -3616,9 +3616,15 @@
     const habits = (state.habits && Array.isArray(state.habits.items)) ? state.habits.items : [];
     const byAutoKey = (k) => habits.find((h) => h.autoKey === k);
 
-    const dynamicLangKeywords = ((state.languages && state.languages.profiles) || [])
-      .map((p) => normalizeAgendaText(p.name))
-      .filter((n) => n.length >= 4);
+    const dynamicLangKeywords = [];
+    ((state.languages && state.languages.profiles) || []).forEach((p) => {
+      const pName = normalizeAgendaText(p.name);
+      if (pName.length >= 4) dynamicLangKeywords.push(pName);
+      (p.platforms || []).forEach((plat) => {
+        const plName = normalizeAgendaText(plat.name);
+        if (plName.length >= 4) dynamicLangKeywords.push(plName);
+      });
+    });
     const dynamicHobbyKeywords = ((state.hobbies && state.hobbies.items) || [])
       .map((h) => normalizeAgendaText(h.name))
       .filter((n) => n.length >= 4);
@@ -5077,9 +5083,74 @@
     showToast(`Sessão de ${item.sourceName} removida.`);
   }
 
+  function updateLanguageSession(sessionId, { mins, sourceType, sourceId, sourceName, note }) {
+    const lang = getActiveLanguage();
+    ensureLanguageTracking(lang);
+    const item = lang.sessionHistory.find((s) => s.id === sessionId);
+    if (!item) return;
+
+    const oldMins = Number(item.minutes) || 0;
+    const newMins = Math.max(1, Number(mins) || 1);
+
+    // Reverse old platform / flashcard counts
+    if (item.sourceType === "platform") {
+      const oldPlat = (lang.platforms || []).find((p) => p.id === item.sourceId);
+      if (oldPlat) {
+        oldPlat.sessionsThisWeek = Math.max(0, (oldPlat.sessionsThisWeek || 0) - 1);
+        oldPlat.minutes = Math.max(0, (oldPlat.minutes || 0) - oldMins);
+      }
+    } else if (item.sourceType === "flashcard") {
+      const oldFc = (state.languages.flashcards || []).find((f) => f.id === item.sourceId);
+      if (oldFc) {
+        oldFc.reviewsThisWeek = Math.max(0, (oldFc.reviewsThisWeek || 0) - 1);
+        oldFc.minutes = Math.max(0, (oldFc.minutes || 0) - oldMins);
+      }
+    }
+
+    // Apply new platform / flashcard counts
+    let resolvedName = sourceName || item.sourceName;
+    if (sourceType === "platform") {
+      const newPlat = (lang.platforms || []).find((p) => p.id === sourceId);
+      if (newPlat) {
+        newPlat.sessionsThisWeek = (newPlat.sessionsThisWeek || 0) + 1;
+        newPlat.minutes = (newPlat.minutes || 0) + newMins;
+        resolvedName = newPlat.name;
+      }
+    } else if (sourceType === "flashcard") {
+      const newFc = (state.languages.flashcards || []).find((f) => f.id === sourceId);
+      if (newFc) {
+        newFc.reviewsThisWeek = (newFc.reviewsThisWeek || 0) + 1;
+        newFc.minutes = (newFc.minutes || 0) + newMins;
+        resolvedName = newFc.name;
+        completeHabitAuto("flashcards", `Flashcards no ${newFc.name} (${lang.name} · ${newMins} min)`);
+      }
+    }
+
+    // Update weekly minutes delta for today's sessions (or restore if today was cleared)
+    if (item.date === todayKey()) {
+      const delta = newMins - oldMins;
+      if (lang.weeklyMinutes[6] === 0 && newMins > 0) {
+        lang.weeklyMinutes[6] = newMins;
+      } else {
+        lang.weeklyMinutes[6] = Math.max(0, (lang.weeklyMinutes[6] || 0) + delta);
+      }
+    }
+
+    item.minutes = newMins;
+    item.sourceType = sourceType;
+    item.sourceId = sourceId;
+    item.sourceName = resolvedName;
+    item.note = String(note || "").trim();
+
+    scheduleSave();
+    renderLanguagesView();
+    renderHeaderAndDashboard();
+    showToast(`Sessão atualizada: ${resolvedName} (${newMins} min)!`);
+  }
+
   let langSessionModalCallback = null;
 
-  function openLangSessionModal(defaultMins = 15, onConfirm = null) {
+  function openLangSessionModal(defaultMins = 15, onConfirm = null, editingSession = null) {
     const modal = document.getElementById("lang-session-modal");
     const titleEl = document.getElementById("lang-session-modal-title");
     const minsInp = document.getElementById("lang-session-mins-input");
@@ -5091,9 +5162,14 @@
     ensureLanguageTracking(lang);
     langSessionModalCallback = onConfirm;
 
-    if (titleEl) titleEl.textContent = `Onde você praticou ${lang.name}?`;
-    if (minsInp) minsInp.value = String(Math.max(1, Number(defaultMins) || 15));
-    if (noteInp) noteInp.value = "";
+    const isEdit = !!(editingSession && editingSession.id);
+    if (titleEl) {
+      titleEl.textContent = isEdit
+        ? `Editar sessão · ${lang.name}`
+        : `Onde você praticou ${lang.name}?`;
+    }
+    if (minsInp) minsInp.value = String(Math.max(1, Number(isEdit ? editingSession.minutes : defaultMins) || 15));
+    if (noteInp) noteInp.value = isEdit ? (editingSession.note || "") : "";
 
     const options = [];
     (lang.platforms || []).forEach((p) => {
@@ -5123,16 +5199,21 @@
     });
 
     grid.innerHTML = options
-      .map(
-        (opt, i) => `
-      <button type="button" data-pick-lang-src="${i}" class="flex items-start gap-2.5 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink text-left transition-colors cursor-pointer">
+      .map((opt, i) => {
+        const isCurrent = isEdit && opt.sourceType === editingSession.sourceType && opt.sourceId === editingSession.sourceId;
+        return `
+      <button type="button" data-pick-lang-src="${i}" class="flex items-start gap-2.5 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border ${
+        isCurrent
+          ? "border-vibrant-rose dark:border-soft-neon-pink ring-1 ring-vibrant-rose/40"
+          : "border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose dark:hover:border-soft-neon-pink"
+      } text-left transition-colors cursor-pointer">
         <span class="material-symbols-outlined text-[20px] text-vibrant-rose dark:text-soft-neon-pink shrink-0 mt-0.5">${escapeHtml(opt.icon)}</span>
         <span class="min-w-0">
-          <span class="block font-label text-label-sm leading-snug">${escapeHtml(opt.sourceName)}</span>
+          <span class="block font-label text-label-sm leading-snug">${escapeHtml(opt.sourceName)}${isCurrent ? " ✓" : ""}</span>
           <span class="block font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${escapeHtml(opt.sub)}</span>
         </span>
-      </button>`
-      )
+      </button>`;
+      })
       .join("");
 
     grid.querySelectorAll("[data-pick-lang-src]").forEach((btn) => {
@@ -5147,13 +5228,23 @@
           langSessionModalCallback = null;
           cb();
         }
-        recordLanguageSession({
-          mins,
-          sourceType: opt.sourceType,
-          sourceId: opt.sourceId,
-          sourceName: opt.sourceName,
-          note
-        });
+        if (isEdit) {
+          updateLanguageSession(editingSession.id, {
+            mins,
+            sourceType: opt.sourceType,
+            sourceId: opt.sourceId,
+            sourceName: opt.sourceName,
+            note
+          });
+        } else {
+          recordLanguageSession({
+            mins,
+            sourceType: opt.sourceType,
+            sourceId: opt.sourceId,
+            sourceName: opt.sourceName,
+            note
+          });
+        }
       });
     });
 
@@ -5260,28 +5351,43 @@
       });
     }
 
-    // Active language platforms
+    // Active language platforms (customizable: add or remove!)
+    const pHeading = document.getElementById("lang-platforms-heading");
+    if (pHeading) pHeading.textContent = `Locais de Prática · ${activeLang.name}`;
+
     const pGrid = document.getElementById("language-platforms-grid");
-    pGrid.innerHTML = (activeLang.platforms || [])
-      .map(
-        (p) => `
+    const platList = activeLang.platforms || [];
+    pGrid.innerHTML = platList.length
+      ? platList
+          .map(
+            (p) => `
       <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
         <div class="flex items-start justify-between gap-2">
-          <div>
-            <h3 class="font-headline text-headline-md">${escapeHtml(p.name)}</h3>
-            <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(p.note)}</p>
+          <div class="min-w-0">
+            <h3 class="font-headline text-headline-md truncate">${escapeHtml(p.name)}</h3>
+            <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(p.note || "Local de prática")}</p>
           </div>
-          <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="p-1.5 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container" title="Abrir ${escapeHtml(p.name)}">
-            <span class="material-symbols-outlined text-[18px]">open_in_new</span>
-          </a>
+          <div class="flex items-center gap-0.5 shrink-0">
+            ${
+              p.url
+                ? `<a href="${escapeHtml(p.url)}" target="_blank" rel="noopener" class="p-1.5 rounded-md text-light-on-surface-variant hover:text-light-primary hover:bg-light-surface-container dark:hover:bg-dark-surface-container" title="Abrir ${escapeHtml(p.name)}">
+                    <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+                  </a>`
+                : ""
+            }
+            <button type="button" data-del-platform="${escapeHtml(p.id)}" title="Remover ${escapeHtml(p.name)}" class="p-1.5 rounded-md text-light-on-surface-variant hover:text-error hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+              <span class="material-symbols-outlined text-[16px]">delete</span>
+            </button>
+          </div>
         </div>
         <div class="flex items-center justify-between pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
-          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${p.sessionsThisWeek} sessões · ${p.minutes} min</span>
-          <button type="button" data-log-platform="${p.id}" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15 min</button>
+          <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">${p.sessionsThisWeek || 0} sessões · ${p.minutes || 0} min</span>
+          <button type="button" data-log-platform="${escapeHtml(p.id)}" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15 min</button>
         </div>
       </article>`
-      )
-      .join("");
+          )
+          .join("")
+      : `<p class="md:col-span-3 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhum local de prática cadastrado para ${escapeHtml(activeLang.name)}. Clique em <strong>+ Adicionar local</strong> acima.</p>`;
 
     pGrid.querySelectorAll("[data-log-platform]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -5294,6 +5400,19 @@
             sourceName: plat.name
           });
         }
+      });
+    });
+
+    pGrid.querySelectorAll("[data-del-platform]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = (activeLang.platforms || []).find((x) => x.id === btn.dataset.delPlatform);
+        if (!target) return;
+        activeLang.platforms = (activeLang.platforms || []).filter((x) => x.id !== btn.dataset.delPlatform);
+        scheduleSave();
+        renderLanguagesView();
+        renderHeaderAndDashboard();
+        if (gcalEventsCache.length) renderGcalEventsList();
+        showToast(`Local "${target.name}" removido de ${activeLang.name}.`);
       });
     });
 
@@ -5377,13 +5496,25 @@
                     ${s.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(s.note)}</p>` : ""}
                   </div>
                 </div>
-                <button type="button" data-del-lang-session="${escapeHtml(s.id)}" title="Remover sessão do histórico" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
-                  <span class="material-symbols-outlined text-[16px]">delete</span>
-                </button>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-edit-lang-session="${escapeHtml(s.id)}" title="Editar sessão" class="p-1 rounded-md text-light-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">edit</span>
+                  </button>
+                  <button type="button" data-del-lang-session="${escapeHtml(s.id)}" title="Remover sessão do histórico" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">delete</span>
+                  </button>
+                </div>
               </div>`;
             })
             .join("")
         : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhuma sessão registrada neste histórico ainda. Ao salvar o cronômetro (ou clicar em +15 min), escolha a plataforma para salvar aqui.</p>`;
+
+      histEl.querySelectorAll("[data-edit-lang-session]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sess = (activeLang.sessionHistory || []).find((x) => x.id === btn.dataset.editLangSession);
+          if (sess) openLangSessionModal(sess.minutes, null, sess);
+        });
+      });
 
       histEl.querySelectorAll("[data-del-lang-session]").forEach((btn) => {
         btn.addEventListener("click", () => deleteLanguageSession(btn.dataset.delLangSession));
@@ -5983,7 +6114,7 @@
   // ==================== JOGOS COGNITIVOS (HUB + MURDOKU + NATIVOS) ====================
   function setGameSubtab(tab) {
     activeGameSubtab = tab;
-    ["hub", "murdoku", "sudoku-nativo", "stroop", "memoria"].forEach((t) => {
+    ["hub", "conexoes", "palavra", "cacapalavras", "sudoku-nativo", "murdoku", "stroop", "memoria"].forEach((t) => {
       const el = document.getElementById(`game-subview-${t}`);
       if (el) el.hidden = t !== tab;
     });
@@ -6070,7 +6201,7 @@
               ? `<button type="button" data-open-embed="murdoku" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>`
               : g.hasNative
               ? `<div class="flex gap-1.5">
-                   <button type="button" data-open-embed="sudoku-nativo" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>
+                   <button type="button" data-open-embed="${escapeHtml(g.nativeTab || "sudoku-nativo")}" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>
                    <button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Site ↗</button>
                  </div>`
               : `<button type="button" data-open-ext="${escapeHtml(g.url)}" data-ext-game-id="${g.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Abrir janela ↗</button>`
@@ -6296,6 +6427,415 @@
       cell.classList.add("bg-error/50");
       document.getElementById("mem-status").textContent = `Você chegou ao Nível ${memState.level}.`;
     }
+  }
+
+  // ==================== NATIVE GAME: CONEXÕES (estilo Conexo, gerador automático) ====================
+  let conexoesState = { groups: [], cards: [], selected: [], solvedGroups: [] };
+
+  function initConexoes() {
+    const newBtn = document.getElementById("conexoes-new-btn");
+    const clearBtn = document.getElementById("conexoes-clear-btn");
+    const submitBtn = document.getElementById("conexoes-submit-btn");
+    if (!document.getElementById("conexoes-grid")) return;
+
+    const loadBoard = () => {
+      if (typeof window.generateConexoesBoard !== "function") return;
+      const b = window.generateConexoesBoard();
+      conexoesState = { groups: b.groups, cards: b.cards, selected: [], solvedGroups: [] };
+      renderConexoes();
+    };
+
+    const renderConexoes = () => {
+      const solvedEl = document.getElementById("conexoes-solved-list");
+      const gridEl = document.getElementById("conexoes-grid");
+      const statusEl = document.getElementById("conexoes-status");
+      if (!solvedEl || !gridEl) return;
+
+      const palette = [
+        "bg-emerald-500/15 border-emerald-500/40 text-emerald-900 dark:text-emerald-200",
+        "bg-sky-500/15 border-sky-500/40 text-sky-900 dark:text-sky-200",
+        "bg-amber-500/15 border-amber-500/40 text-amber-900 dark:text-amber-200",
+        "bg-purple-500/15 border-purple-500/40 text-purple-900 dark:text-purple-200"
+      ];
+
+      solvedEl.innerHTML = conexoesState.solvedGroups
+        .map((gIdx, order) => {
+          const g = conexoesState.groups[gIdx];
+          return `<div class="p-3 rounded-lg border ${palette[order % 4]} text-center">
+            <p class="font-label text-label-sm font-semibold uppercase tracking-wide">${escapeHtml(g.theme)}</p>
+            <p class="font-mono text-[12px] mt-0.5">${g.words.map((w) => escapeHtml(w)).join(" · ")}</p>
+          </div>`;
+        })
+        .join("");
+
+      const remaining = conexoesState.cards.filter((c) => !conexoesState.solvedGroups.includes(c.groupIdx));
+      gridEl.innerHTML = remaining
+        .map((c) => {
+          const sel = conexoesState.selected.includes(c.word);
+          return `<button type="button" data-cx-word="${escapeHtml(c.word)}" class="px-2 py-3.5 rounded-lg border font-label text-label-sm text-center transition-all cursor-pointer select-none ${
+            sel
+              ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent shadow-sm scale-[1.02]"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose"
+          }">${escapeHtml(c.word)}</button>`;
+        })
+        .join("");
+
+      gridEl.querySelectorAll("[data-cx-word]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const w = btn.dataset.cxWord;
+          const idx = conexoesState.selected.indexOf(w);
+          if (idx >= 0) {
+            conexoesState.selected.splice(idx, 1);
+          } else if (conexoesState.selected.length < 4) {
+            conexoesState.selected.push(w);
+          }
+          renderConexoes();
+        });
+      });
+
+      if (statusEl) {
+        statusEl.textContent =
+          conexoesState.solvedGroups.length === 4
+            ? "Todos os 4 grupos encontrados! 🎉"
+            : `Selecione 4 palavras (${conexoesState.selected.length}/4)`;
+      }
+    };
+
+    if (newBtn) newBtn.addEventListener("click", loadBoard);
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        conexoesState.selected = [];
+        renderConexoes();
+      });
+    }
+    if (submitBtn) {
+      submitBtn.addEventListener("click", () => {
+        if (conexoesState.selected.length !== 4) {
+          showToast("Selecione exatamente 4 palavras.");
+          return;
+        }
+        const pickedCards = conexoesState.selected.map((w) => conexoesState.cards.find((c) => c.word === w));
+        const gIdx = pickedCards[0]?.groupIdx;
+        const allSame = pickedCards.every((c) => c && c.groupIdx === gIdx);
+        if (allSame) {
+          conexoesState.solvedGroups.push(gIdx);
+          conexoesState.selected = [];
+          renderConexoes();
+          showToast(`Grupo encontrado: ${conexoesState.groups[gIdx].theme}!`);
+          if (conexoesState.solvedGroups.length === 4) {
+            const done = state.gamesCompletedByDate[todayKey()] || [];
+            if (!done.includes("conexo")) toggleGameDoneToday("conexo", 35);
+            else {
+              addXP(25, 3);
+              completeHabitAuto("jogos", "Conexões nativo concluído");
+            }
+          }
+        } else {
+          // Check if 3 out of 4 match to give helpful hint!
+          const counts = {};
+          pickedCards.forEach((c) => {
+            if (c) counts[c.groupIdx] = (counts[c.groupIdx] || 0) + 1;
+          });
+          const almost = Object.values(counts).some((v) => v === 3);
+          showToast(almost ? "Quase lá! 3 palavras pertencem ao mesmo grupo." : "Essas 4 não formam um grupo. Tente outra combinação!");
+        }
+      });
+    }
+
+    loadBoard();
+  }
+
+  // ==================== NATIVE GAME: PALAVRA SECRETA (estilo Letroso / Termo) ====================
+  let palavraState = { answerDisplay: "", answerNorm: "", rows: [], current: "", over: false, keyColors: {} };
+
+  function initPalavra() {
+    if (!document.getElementById("palavra-board")) return;
+    const norm = (s) => String(s || "").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+    const loadWord = () => {
+      const list = window.REBRAIN_PALAVRA_WORDS || ["MENTE", "CALMA", "RITMO", "LIVRO"];
+      const pick = list[Math.floor(Math.random() * list.length)];
+      palavraState = { answerDisplay: pick, answerNorm: norm(pick), rows: [], current: "", over: false, keyColors: {} };
+      const fb = document.getElementById("palavra-feedback");
+      if (fb) fb.textContent = "";
+      renderPalavra();
+    };
+
+    const scoreGuess = (guess, target) => {
+      const res = Array(5).fill("absent");
+      const targetArr = target.split("");
+      const guessArr = guess.split("");
+      for (let i = 0; i < 5; i++) {
+        if (guessArr[i] === targetArr[i]) {
+          res[i] = "correct";
+          targetArr[i] = null;
+          guessArr[i] = null;
+        }
+      }
+      for (let i = 0; i < 5; i++) {
+        if (!guessArr[i]) continue;
+        const idx = targetArr.indexOf(guessArr[i]);
+        if (idx >= 0) {
+          res[i] = "present";
+          targetArr[idx] = null;
+        }
+      }
+      return res;
+    };
+
+    const handleKey = (key) => {
+      if (palavraState.over) return;
+      const fb = document.getElementById("palavra-feedback");
+      if (key === "BACKSPACE") {
+        palavraState.current = palavraState.current.slice(0, -1);
+        renderPalavra();
+        return;
+      }
+      if (key === "ENTER") {
+        if (palavraState.current.length < 5) {
+          if (fb) fb.textContent = "Digite 5 letras antes de enviar.";
+          return;
+        }
+        const guess = norm(palavraState.current);
+        const statuses = scoreGuess(guess, palavraState.answerNorm);
+        palavraState.rows.push({ guess, statuses });
+        const rank = { absent: 1, present: 2, correct: 3 };
+        guess.split("").forEach((ch, i) => {
+          const prev = palavraState.keyColors[ch];
+          if (!prev || rank[statuses[i]] > rank[prev]) {
+            palavraState.keyColors[ch] = statuses[i];
+          }
+        });
+        palavraState.current = "";
+
+        if (guess === palavraState.answerNorm) {
+          palavraState.over = true;
+          if (fb) fb.textContent = `Acertou! A palavra era ${palavraState.answerDisplay} 🎉`;
+          const done = state.gamesCompletedByDate[todayKey()] || [];
+          if (!done.includes("letroso")) toggleGameDoneToday("letroso", 35);
+          else {
+            addXP(25, 2);
+            completeHabitAuto("jogos", `Palavra Secreta: ${palavraState.answerDisplay}`);
+          }
+        } else if (palavraState.rows.length >= 6) {
+          palavraState.over = true;
+          if (fb) fb.textContent = `Fim das tentativas! A palavra era ${palavraState.answerDisplay}.`;
+        } else if (fb) {
+          fb.textContent = "";
+        }
+        renderPalavra();
+        return;
+      }
+      if (/^[A-Z]$/.test(key) && palavraState.current.length < 5) {
+        palavraState.current += key;
+        renderPalavra();
+      }
+    };
+
+    const renderPalavra = () => {
+      const board = document.getElementById("palavra-board");
+      const kb = document.getElementById("palavra-keyboard");
+      if (!board || !kb) return;
+
+      const cellStyle = {
+        correct: "bg-emerald-600 text-white border-emerald-600",
+        present: "bg-amber-500 text-white border-amber-500",
+        absent: "bg-zinc-500/80 text-white border-zinc-500/80"
+      };
+
+      let rowsHtml = "";
+      for (let r = 0; r < 6; r++) {
+        const submitted = palavraState.rows[r];
+        const isCurrent = r === palavraState.rows.length && !palavraState.over;
+        rowsHtml += `<div class="grid grid-cols-5 gap-1.5">`;
+        for (let c = 0; c < 5; c++) {
+          let ch = "";
+          let cls = "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant";
+          if (submitted) {
+            ch = submitted.guess[c] || "";
+            cls = cellStyle[submitted.statuses[c]] || cls;
+          } else if (isCurrent) {
+            ch = palavraState.current[c] || "";
+            if (ch) cls = "bg-light-surface dark:bg-dark-surface border-vibrant-rose dark:border-soft-neon-pink";
+          }
+          rowsHtml += `<div class="aspect-square rounded-md border-2 flex items-center justify-center font-headline text-lg font-bold select-none ${cls}">${escapeHtml(ch)}</div>`;
+        }
+        rowsHtml += `</div>`;
+      }
+      board.innerHTML = rowsHtml;
+
+      const kbRows = [
+        ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
+        ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
+        ["ENTER", "Z", "X", "C", "V", "B", "N", "M", "BACKSPACE"]
+      ];
+      kb.innerHTML = kbRows
+        .map(
+          (row) => `<div class="flex justify-center gap-1">${row
+            .map((k) => {
+              const st = palavraState.keyColors[k];
+              const cls = st
+                ? cellStyle[st]
+                : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose";
+              const lbl = k === "BACKSPACE" ? "⌫" : k === "ENTER" ? "OK" : k;
+              const wide = k === "ENTER" || k === "BACKSPACE" ? "px-2.5" : "w-8 sm:w-9";
+              return `<button type="button" data-pk="${k}" class="${wide} h-9 rounded-md border font-label text-xs font-semibold cursor-pointer ${cls}">${lbl}</button>`;
+            })
+            .join("")}</div>`
+        )
+        .join("");
+
+      kb.querySelectorAll("[data-pk]").forEach((btn) => {
+        btn.addEventListener("click", () => handleKey(btn.dataset.pk));
+      });
+    };
+
+    const newBtn = document.getElementById("palavra-new-btn");
+    if (newBtn) newBtn.addEventListener("click", loadWord);
+
+    document.addEventListener("keydown", (e) => {
+      if (activeView !== "jogos" || activeGameSubtab !== "palavra") return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        handleKey("BACKSPACE");
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        handleKey("ENTER");
+      } else if (/^[a-zA-Z]$/.test(e.key)) {
+        handleKey(e.key.toUpperCase());
+      }
+    });
+
+    loadWord();
+  }
+
+  // ==================== NATIVE GAME: CAÇA-PALAVRAS AUTOMÁTICO (10x10) ====================
+  let wsState = { board: null, startCell: null, foundWords: new Set(), foundCells: new Set(), themeIdx: 0 };
+
+  function initWordSearch() {
+    if (!document.getElementById("ws-grid")) return;
+
+    const loadBoard = (nextTheme = false) => {
+      if (typeof window.generateWordSearch !== "function") return;
+      if (nextTheme) wsState.themeIdx = (wsState.themeIdx + 1) % (window.REBRAIN_WORDSEARCH_THEMES?.length || 1);
+      else wsState.themeIdx = Math.floor(Math.random() * (window.REBRAIN_WORDSEARCH_THEMES?.length || 1));
+      wsState.board = window.generateWordSearch(wsState.themeIdx);
+      wsState.startCell = null;
+      wsState.foundWords = new Set();
+      wsState.foundCells = new Set();
+      renderWS();
+    };
+
+    const getLineCells = (r1, c1, r2, c2) => {
+      const dr = Math.sign(r2 - r1);
+      const dc = Math.sign(c2 - c1);
+      const distR = Math.abs(r2 - r1);
+      const distC = Math.abs(c2 - c1);
+      if (distR !== 0 && distC !== 0 && distR !== distC) return null;
+      const steps = Math.max(distR, distC);
+      const cells = [];
+      for (let k = 0; k <= steps; k++) {
+        cells.push(`${r1 + dr * k},${c1 + dc * k}`);
+      }
+      return cells;
+    };
+
+    const renderWS = () => {
+      const b = wsState.board;
+      if (!b) return;
+      const titleEl = document.getElementById("ws-theme-title");
+      const wordsEl = document.getElementById("ws-words-list");
+      const gridEl = document.getElementById("ws-grid");
+      const statusEl = document.getElementById("ws-status");
+
+      if (titleEl) titleEl.textContent = `Caça-Palavras · ${b.themeName}`;
+      if (wordsEl) {
+        wordsEl.innerHTML = b.placed
+          .map((p) => {
+            const found = wsState.foundWords.has(p.word);
+            return `<span class="px-2.5 py-1 rounded-full font-mono text-xs border ${
+              found
+                ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent line-through opacity-85"
+                : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+            }">${escapeHtml(p.display)}</span>`;
+          })
+          .join("");
+      }
+
+      if (gridEl) {
+        let html = "";
+        for (let r = 0; r < b.size; r++) {
+          for (let c = 0; c < b.size; c++) {
+            const key = `${r},${c}`;
+            const isStart = wsState.startCell && wsState.startCell.r === r && wsState.startCell.c === c;
+            const isFound = wsState.foundCells.has(key);
+            html += `<button type="button" data-ws-r="${r}" data-ws-c="${c}" class="aspect-square rounded-md border font-mono text-sm font-bold flex items-center justify-center transition-colors cursor-pointer ${
+              isStart
+                ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent scale-105"
+                : isFound
+                ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/50"
+                : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose"
+            }">${b.grid[r][c]}</button>`;
+          }
+        }
+        gridEl.innerHTML = html;
+
+        gridEl.querySelectorAll("[data-ws-r]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const r = Number(btn.dataset.wsR);
+            const c = Number(btn.dataset.wsC);
+            if (!wsState.startCell) {
+              wsState.startCell = { r, c };
+              renderWS();
+              return;
+            }
+            const { r: r1, c: c1 } = wsState.startCell;
+            if (r1 === r && c1 === c) {
+              wsState.startCell = null;
+              renderWS();
+              return;
+            }
+            const line = getLineCells(r1, c1, r, c);
+            wsState.startCell = null;
+            if (line) {
+              const letters = line.map((k) => {
+                const [rr, cc] = k.split(",").map(Number);
+                return b.grid[rr][cc];
+              }).join("");
+              const rev = letters.split("").reverse().join("");
+              const match = b.placed.find((p) => !wsState.foundWords.has(p.word) && (p.word === letters || p.word === rev));
+              if (match) {
+                wsState.foundWords.add(match.word);
+                line.forEach((k) => wsState.foundCells.add(k));
+                showToast(`Palavra encontrada: ${match.display}!`);
+                if (wsState.foundWords.size === b.placed.length) {
+                  const done = state.gamesCompletedByDate[todayKey()] || [];
+                  if (!done.includes("rachacuca")) toggleGameDoneToday("rachacuca", 30);
+                  else {
+                    addXP(20, 3);
+                    completeHabitAuto("jogos", `Caça-Palavras (${b.themeName})`);
+                  }
+                }
+              }
+            }
+            renderWS();
+          });
+        });
+      }
+
+      if (statusEl) {
+        statusEl.textContent =
+          wsState.foundWords.size === b.placed.length
+            ? "Todas as palavras encontradas! 🎉 Clique em Novo tabuleiro para jogar outro tema."
+            : `${wsState.foundWords.size}/${b.placed.length} palavras encontradas${wsState.startCell ? " · Agora clique na última letra da palavra" : ""}`;
+      }
+    };
+
+    const newBtn = document.getElementById("ws-new-btn");
+    if (newBtn) newBtn.addEventListener("click", () => loadBoard(true));
+    loadBoard(false);
   }
 
   // ==================== SETTINGS & GOOGLE DRIVE ====================
@@ -8827,6 +9367,39 @@
     }
 
     // Languages & Typing events
+    const toggleAddPlatformBtn = document.getElementById("toggle-add-platform-btn");
+    const addPlatformForm = document.getElementById("add-lang-platform-form");
+    if (toggleAddPlatformBtn && addPlatformForm) {
+      toggleAddPlatformBtn.addEventListener("click", () => {
+        addPlatformForm.hidden = !addPlatformForm.hidden;
+        if (!addPlatformForm.hidden) document.getElementById("new-platform-name")?.focus();
+      });
+      addPlatformForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = (document.getElementById("new-platform-name")?.value || "").trim();
+        const note = (document.getElementById("new-platform-note")?.value || "").trim() || "Local de prática";
+        const url = (document.getElementById("new-platform-url")?.value || "").trim();
+        if (!name) return;
+        const activeLang = getActiveLanguage();
+        if (!Array.isArray(activeLang.platforms)) activeLang.platforms = [];
+        activeLang.platforms.push({
+          id: "plat_" + uid(),
+          name,
+          url,
+          note,
+          sessionsThisWeek: 0,
+          minutes: 0
+        });
+        addPlatformForm.reset();
+        addPlatformForm.hidden = true;
+        scheduleSave();
+        renderLanguagesView();
+        renderHeaderAndDashboard();
+        if (gcalEventsCache.length) renderGcalEventsList();
+        showToast(`Local "${name}" adicionado em ${activeLang.name}!`);
+      });
+    }
+
     const toggleAddLangBtn = document.getElementById("toggle-add-lang-btn");
     const addLangForm = document.getElementById("add-language-form");
     if (toggleAddLangBtn && addLangForm) {
@@ -9196,5 +9769,8 @@
   initSudoku();
   initStroop();
   initMemoryGame();
+  initConexoes();
+  initPalavra();
+  initWordSearch();
   loadInitialData();
 })();
