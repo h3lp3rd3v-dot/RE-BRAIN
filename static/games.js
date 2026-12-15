@@ -23,10 +23,12 @@ window.REBRAIN_GAMES = [
     id: "contexto",
     name: "Contexto",
     pillar: "Semântica & Vocabulário",
-    description: "Descubra a palavra secreta do dia pela proximidade de significado usando IA.",
+    description: "Descubra a palavra secreta do dia pela proximidade de significado (disponível nativo aqui sem login!).",
     url: "https://contexto.me/br/",
     icon: "hub",
     embeddable: false,
+    hasNative: true,
+    nativeTab: "contexto",
     xp: 35
   },
   {
@@ -117,10 +119,12 @@ window.REBRAIN_GAMES = [
     id: "razzle",
     name: "Razzle Puzzles",
     pillar: "Raciocínio Misto",
-    description: "Coleção variada de quebra-cabeças lógicos e verbais em português.",
+    description: "Quebra-cabeça lógico de Somas Mágicas por linha e coluna (disponível nativo aqui sem login!).",
     url: "https://api.razzlepuzzles.com/?locale=pt",
     icon: "extension",
     embeddable: false,
+    hasNative: true,
+    nativeTab: "razzle",
     xp: 35
   }
 ];
@@ -592,4 +596,93 @@ window.REBRAIN_CROSSWORDS_BY_DIFF = {
       ]
     }
   ]
+};
+
+// ==================== CONTEXTO SEMÂNTICO NATIVO (PT-BR — proximidade por significado) ====================
+window.REBRAIN_CONTEXTO_PUZZLES = [
+  {
+    secret: "CAFÉ",
+    hintCategory: "Bebida & Rotina",
+    close: ["EXPRESSO", "CAFEINA", "XICARA", "GRAO", "CAPPUCCINO", "CANECA", "AROMA", "TORRADO", "COADOR", "LATTE", "PADARIA", "MANHA", "ACUCAR", "LEITE", "CHA", "BEBIDA", "QUENTE", "BULE", "BARISTA", "ENERGIA"],
+    medium: ["COZINHA", "MESA", "PAO", "BOLO", "ACORDAR", "TRABALHO", "PAUSA", "AGUA", "COPO", "CHEIRO", "AMARGOR", "AMARGO", "DOCE", "CHOCOLATE", "MOEDOR", "PO", "GARRAFA", "CAFETERIA", "ALMOCO", "LANCHE"],
+    far: ["CASA", "DIA", "ROTINA", "TEMPO", "CALOR", "PLANTA", "FAZENDA", "BRASIL", "ESTUDO", "LIVRO", "GENTE", "AMIGO", "CONVERSA", "TARDE", "NOITE"]
+  },
+  {
+    secret: "OCEANO",
+    hintCategory: "Natureza & Água",
+    close: ["MAR", "ONDA", "PRAIA", "AGUA", "SALGADO", "PEIXE", "BALEIA", "AREIA", "CORAL", "PROFUNDO", "ATLANTICO", "PACIFICO", "COSTA", "LITORAL", "MARES", "NAVIO", "BARCO", "MERGULHO", "GOLFINHO", "AZUL"],
+    medium: ["RIO", "LAGO", "ILHA", "VENTO", "BRISA", "SOL", "VERAO", "CONCHA", "TUBARAO", "ALGA", "FAROL", "PORTO", "PESCA", "NADAR", "CHUVA", "PLANETA", "TERRA", "HORIZONTE", "ESPUMO", "TARTARUGA"],
+    far: ["CEU", "NUVEM", "NATUREZA", "VIAGEM", "FERIAS", "CALOR", "ANIMAL", "VIDA", "MUNDO", "FRIO", "NOITE", "LUAR", "TEMPO", "COR"]
+  },
+  {
+    secret: "MÚSICA",
+    hintCategory: "Arte & Som",
+    close: ["MELODIA", "CANCAO", "RITMO", "SOM", "CANTO", "VOZ", "VIOLAO", "PIANO", "NOTA", "HARMONIA", "CANTAR", "SHOW", "BANDA", "INSTRUMENTO", "ALBUM", "LETRA", "OUVIR", "RADIO", "ORQUESTRA", "ACORDE"],
+    medium: ["ARTE", "DANCA", "PALCO", "TEATRO", "MICROFONE", "FONE", "SILENCIO", "VIOLINO", "BATERIA", "FLAUTA", "CORAL", "POESIA", "EMOCAO", "OUVIDO", "FESTIVAL", "COMPOSITOR", "CANTOR", "ESTUDIO", "SOMBRIO", "CLIMA"],
+    far: ["CULTURA", "HISTORIA", "TEMPO", "ALEGRIA", "CALMA", "NOITE", "AMIGO", "FESTA", "ESTUDO", "PRATICA", "HOBBY", "MENTE", "VIDA", "SONHO"]
+  },
+  {
+    secret: "BIBLIOTECA",
+    hintCategory: "Leitura & Conhecimento",
+    close: ["LIVRO", "ESTANTE", "LEITURA", "LER", "PAGINA", "AUTOR", "SILENCIO", "ACERvo".toUpperCase(), "ESTUDO", "CADERNO", "ROMANCE", "CAPITULO", "CATALOGO", "EMPRESTIMO", "LEITOR", "TEXTO", "LITERATURA", "PAPEL", "BIBLIOTECARIO", "DICIONARIO"],
+    medium: ["ESCOLA", "FACULDADE", "UNIVERSIDADE", "PESQUISA", "CONHECIMENTO", "SABER", "MESA", "CADEIRA", "CANETA", "HISTORIA", "POEMA", "JORNAL", "REVISTA", "ARQUIVO", "MUSEU", "CULTURA", "ESCRITA", "LETRA", "PALAVRA", "TINTA"],
+    far: ["PREDIO", "SALA", "CIDADE", "TEMPO", "MENTE", "IDEIA", "FOCO", "CALMA", "TRABALHO", "AULA", "PROFESSOR", "ALUNO", "CASA", "MUNDO"]
+  },
+  {
+    secret: "FLORESTA",
+    hintCategory: "Natureza & Vida",
+    close: ["ARVORE", "MATA", "SELVA", "FOLHA", "VERDE", "AMAZONIA", "NATUREZA", "PLANTA", "FLORA", "FAUNA", "TRONCO", "GALHO", "RAIZ", "TRILHA", "BOSQUE", "PASSARO", "ANIMAL", "ECOLOGIA", "CLIMA", "OXIGENIO"],
+    medium: ["CHUVA", "RIO", "TERRA", "SOLO", "FLOR", "FRUTO", "SEMENTE", "SOMBRA", "VENTO", "MONTANHA", "PARQUE", "JARDIM", "CAMPO", "BIOMA", "MACACO", "ONCA", "BORBOLETA", "INSETO", "AR", "AGUA"],
+    far: ["MUNDO", "PLANETA", "VIDA", "PAZ", "CALMA", "SILENCIO", "VIAGEM", "DIA", "NOITE", "LUZ", "COR", "TEMPO", "SOL", "CEU"]
+  },
+  {
+    secret: "ASTRONOMIA",
+    hintCategory: "Espaço & Ciência",
+    close: ["PLANETA", "ESTRELA", "UNIVERSO", "GALAXIA", "TELESCOPIO", "ESPACO", "COSMOS", "LUA", "SOL", "ORBITA", "COMETA", "MARTE", "SATURNO", "CONSTELACAO", "ECLIPSE", "GRAVIDADE", "ASTEROIDE", "NEBULOSA", "FOGUETE", "SATELITE"],
+    medium: ["CEU", "NOITE", "CIENCIA", "FISICA", "TERRA", "LUAR", "LUZ", "ESCURO", "DISTANCIA", "TEMPO", "OBSERVATORIO", "ASTRONAUTA", "VENUS", "JUPITER", "MERCURIO", "INFINITO", "BRILHO", "ENERGIA", "MATEMATICA", "ESTUDO"],
+    far: ["MUNDO", "VIDA", "HISTORIA", "LIVRO", "SONHO", "OLHAR", "ALTO", "AR", "VENTO", "NUVEM", "DIA", "COR", "IDEIA", "MENTE"]
+  },
+  {
+    secret: "JARDIM",
+    hintCategory: "Flores & Casa",
+    close: ["FLOR", "PLANTA", "GRAMA", "FOLHA", "ROSA", "VASO", "TERRA", "REGADOR", "QUINTAL", "PARQUE", "SEMENTE", "RAIZ", "PETALA", "ARBUSTO", "ARVORE", "BORBOLETA", "ABELHA", "ADUBO", "PAISAGEM", "BOTANICA"],
+    medium: ["CASA", "SOL", "AGUA", "VERDE", "PRIMAVERA", "CHEIRO", "AROMA", "COR", "BANCO", "CAMINHO", "PASSARO", "CHUVA", "NATUREZA", "SOMBRA", "CALMA", "CUIDADO", "PODA", "ORQUIDEA", "GIRASSOL", "FLORA"],
+    far: ["VIDA", "DIA", "MANHA", "TARDE", "PAZ", "TEMPO", "AR", "VENTO", "CEU", "MUNDO", "BELEZA", "ARTE", "LIVRO", "DESCANSO"]
+  },
+  {
+    secret: "INVERNO",
+    hintCategory: "Clima & Estações",
+    close: ["FRIO", "NEVE", "GELO", "CASACO", "COBERTOR", "LAREIRA", "GEADA", "CACHECOL", "ESTACAO", "TEMPERATURA", "CHUVA", "VENTO", "NEBLINA", "SOPA", "CHOCOLATE", "MEIA", "LUVA", "BLUSA", "JUNHO", "JULHO"],
+    medium: ["OUTONO", "VERAO", "PRIMAVERA", "CLIMA", "TEMPO", "NOITE", "CASA", "CAMA", "QUENTE", "CAFE", "CHA", "NUVEM", "CEU", "CINZA", "MONTANHA", "AR", "AGUA", "SOL", "ANO", "MES"],
+    far: ["ROUPA", "DIA", "MANHA", "CORPO", "PELE", "SAUDE", "VIAGEM", "CIDADE", "MUNDO", "NATUREZA", "CALMA", "LIVRO", "FILME", "SONO"]
+  }
+];
+
+// ==================== RAZZLE SOMA MÁGICA (Gerador procedural Fácil 3x3, Médio 4x4, Difícil 5x5) ====================
+window.generateRazzleSumPuzzle = function (difficulty = "medium") {
+  const size = difficulty === "easy" ? 3 : difficulty === "hard" ? 5 : 4;
+  const maxVal = difficulty === "easy" ? 6 : 9;
+  const solution = Array.from({ length: size }, () =>
+    Array.from({ length: size }, () => Math.floor(Math.random() * maxVal) + 1)
+  );
+  const rowSums = solution.map((row) => row.reduce((a, b) => a + b, 0));
+  const colSums = Array.from({ length: size }, (_, c) =>
+    solution.reduce((acc, row) => acc + row[c], 0)
+  );
+
+  // Pre-fill enough clues so the puzzle is calm, fair & solvable
+  const total = size * size;
+  const clueCount = difficulty === "easy" ? 4 : difficulty === "hard" ? 10 : 7;
+  const fixed = Array.from({ length: size }, () => Array(size).fill(false));
+  const indices = Array.from({ length: total }, (_, i) => i);
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  for (let k = 0; k < clueCount; k++) {
+    const r = Math.floor(indices[k] / size);
+    const c = indices[k] % size;
+    fixed[r][c] = true;
+  }
+  return { difficulty, size, maxVal, solution, fixed, rowSums, colSums };
 };

@@ -1728,6 +1728,8 @@
               <button type="button" data-game-subtab="ordena" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Ordena</button>
               <button type="button" data-game-subtab="cruzadinha" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Cruzadinha</button>
               <button type="button" data-game-subtab="expresso" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Expresso</button>
+              <button type="button" data-game-subtab="contexto" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Contexto</button>
+              <button type="button" data-game-subtab="razzle" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Razzle Soma</button>
               <button type="button" data-game-subtab="murdoku" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Murdoku</button>
               <button type="button" data-game-subtab="stroop" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Atenção</button>
               <button type="button" data-game-subtab="memoria" class="game-subtab-btn px-3 py-1.5 rounded-md font-label text-label-sm cursor-pointer">Memória</button>
@@ -2065,6 +2067,54 @@
                 <button id="expresso-clear-btn" type="button" class="px-3.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm cursor-pointer">Limpar</button>
                 <span id="expresso-score" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0 / 3 acertos</span>
               </div>
+            </article>
+          </div>
+
+          <!-- Sub-view: Contexto Semântico Nativo -->
+          <div id="game-subview-contexto" hidden>
+            <article class="max-w-xl mx-auto p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Contexto · Proximidade Semântica</h2>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Digite palavras em português e siga a temperatura até acertar a palavra secreta (#1).</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <select id="ctx-diff-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1">
+                    <option value="easy">Fácil (pista + 3 dicas)</option>
+                    <option value="medium" selected>Médio (2 dicas)</option>
+                    <option value="hard">Difícil (1 dica)</option>
+                  </select>
+                  <button id="ctx-hint-btn" type="button" class="px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">Dica</button>
+                </div>
+              </div>
+              <form id="ctx-form" class="flex gap-2">
+                <input id="ctx-input" type="text" autocomplete="off" placeholder="Digite uma palavra e aperte Enter..." class="flex-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3.5 py-2 focus:border-vibrant-rose focus:ring-vibrant-rose">
+                <button type="submit" class="px-4 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Enviar</button>
+              </form>
+              <p id="ctx-status" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+              <div id="ctx-guesses-list" class="flex flex-col gap-1.5 max-h-[340px] overflow-y-auto pr-1"></div>
+            </article>
+          </div>
+
+          <!-- Sub-view: Razzle Soma Mágica Nativo -->
+          <div id="game-subview-razzle" hidden>
+            <article class="max-w-lg mx-auto p-gutter-lg sm:p-gutter-xl rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center gap-gutter-md">
+              <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-headline text-headline-md">Razzle · Soma Mágica</h2>
+                  <p id="razzle-subtitle" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Preencha os números para que cada linha e coluna atinja a soma alvo.</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <select id="razzle-diff-select" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-1">
+                    <option value="easy">Fácil (3×3 · 1–6)</option>
+                    <option value="medium" selected>Médio (4×4 · 1–9)</option>
+                    <option value="hard">Difícil (5×5 · 1–9)</option>
+                  </select>
+                  <button id="razzle-hint-btn" type="button" class="px-3 py-1.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm cursor-pointer">Dica</button>
+                </div>
+              </div>
+              <div id="razzle-grid" class="grid gap-1.5 w-full max-w-[340px]"></div>
+              <p id="razzle-status" class="font-mono text-mono-sm text-center text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
             </article>
           </div>
         </section>
@@ -3146,7 +3196,7 @@
   </div>
 
   <script src="/static/topics.js?v=4"></script>
-  <script src="/static/games.js?v=4"></script>
-  <script src="/static/app.js?v=25"></script>
+  <script src="/static/games.js?v=5"></script>
+  <script src="/static/app.js?v=26"></script>
 </body>
 </html>

@@ -6271,6 +6271,8 @@
     "ordena": { gameId: "ordeno", name: "Ordena", icon: "swap_vert", xp: 30 },
     "cruzadinha": { gameId: "coquetel", name: "Cruzadinha", icon: "border_all", xp: 40 },
     "expresso": { gameId: "expresso", name: "Expresso Verbal", icon: "speed", xp: 30 },
+    "contexto": { gameId: "contexto", name: "Contexto", icon: "hub", xp: 35 },
+    "razzle": { gameId: "razzle", name: "Razzle Soma", icon: "extension", xp: 35 },
     "stroop": { gameId: "stroop", name: "Atenção Seletiva", icon: "palette", xp: 30 },
     "memoria": { gameId: "memoria", name: "Memória Visual", icon: "grid_view", xp: 30 }
   };
@@ -6515,7 +6517,7 @@
 
   function setGameSubtab(tab) {
     activeGameSubtab = tab;
-    const allTabs = ["hub", "conexoes", "palavra", "cacapalavras", "ordena", "cruzadinha", "expresso", "sudoku-nativo", "murdoku", "stroop", "memoria"];
+    const allTabs = ["hub", "conexoes", "palavra", "cacapalavras", "ordena", "cruzadinha", "expresso", "contexto", "razzle", "sudoku-nativo", "murdoku", "stroop", "memoria"];
     const lockCard = document.getElementById("game-daily-lock-card");
     const meta = NATIVE_GAME_META[tab];
     const todayRec = meta ? getTodayGameRecord(meta.gameId) : null;
@@ -7753,8 +7755,74 @@
           answers[`${r},${c}`] = w.answer[i];
         }
       });
-      cwState = { puzzle: puz, idx: cwState.idx, answers, nums, values: {}, solved: false };
+      cwState = { puzzle: puz, idx: cwState.idx, answers, nums, values: {}, solved: false, activeDir: "H", activeCell: `${puz.words[0].r},${puz.words[0].c}` };
+      resetGameTimer("coquetel");
       renderCW();
+    };
+
+    const getWordsAtCell = (k) => {
+      if (!cwState.puzzle || !k) return [];
+      const [r, c] = k.split(",").map(Number);
+      return cwState.puzzle.words.filter((w) => {
+        if (w.dir === "H") return w.r === r && c >= w.c && c < w.c + w.answer.length;
+        return w.c === c && r >= w.r && r < w.r + w.answer.length;
+      });
+    };
+
+    const getActiveWordCells = () => {
+      const words = getWordsAtCell(cwState.activeCell);
+      const chosen = words.find((w) => w.dir === cwState.activeDir) || words[0];
+      if (!chosen) return new Set();
+      const set = new Set();
+      for (let i = 0; i < chosen.answer.length; i++) {
+        const r = chosen.r + (chosen.dir === "V" ? i : 0);
+        const c = chosen.c + (chosen.dir === "H" ? i : 0);
+        set.add(`${r},${c}`);
+      }
+      return set;
+    };
+
+    const focusCwCell = (k) => {
+      if (!k || !cwState.answers[k]) return;
+      cwState.activeCell = k;
+      const words = getWordsAtCell(k);
+      if (words.length === 1) cwState.activeDir = words[0].dir;
+      renderCW();
+      const el = document.querySelector(`[data-cw-cell="${k}"]`);
+      if (el) el.focus();
+    };
+
+    const moveCwStep = (k, delta) => {
+      const [r, c] = k.split(",").map(Number);
+      const dr = cwState.activeDir === "V" ? delta : 0;
+      const dc = cwState.activeDir === "H" ? delta : 0;
+      const nextK = `${r + dr},${c + dc}`;
+      if (cwState.answers[nextK]) {
+        focusCwCell(nextK);
+        return true;
+      }
+      // If reached end of a word going forward, jump to the next empty cell in the puzzle
+      if (delta > 0) {
+        const nextEmpty = Object.keys(cwState.answers).find((kk) => cwState.values[kk] !== cwState.answers[kk]);
+        if (nextEmpty && nextEmpty !== k) {
+          const wList = getWordsAtCell(nextEmpty);
+          if (wList.length) cwState.activeDir = wList[0].dir;
+          focusCwCell(nextEmpty);
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const updateCwStatus = () => {
+      const statusEl = document.getElementById("cw-status");
+      if (!statusEl || !cwState.answers) return;
+      const total = Object.keys(cwState.answers).length;
+      const rightCnt = Object.keys(cwState.answers).filter((k) => cwState.values[k] === cwState.answers[k]).length;
+      const dirTxt = cwState.activeDir === "H" ? "→ Horizontal" : "↓ Vertical";
+      statusEl.textContent = cwState.solved
+        ? "Cruzadinha completa! 🎉"
+        : `${rightCnt}/${total} letras corretas · Digitando: ${dirTxt}`;
     };
 
     const renderCW = () => {
@@ -7763,8 +7831,9 @@
       const titleEl = document.getElementById("cw-title");
       const gridEl = document.getElementById("cw-grid");
       const cluesEl = document.getElementById("cw-clues");
-      const statusEl = document.getElementById("cw-status");
       if (titleEl) titleEl.textContent = `Cruzadinha · ${p.title}`;
+
+      const activeWordSet = getActiveWordCells();
 
       if (gridEl) {
         gridEl.style.gridTemplateColumns = `repeat(${p.cols}, minmax(0, 1fr))`;
@@ -7778,16 +7847,22 @@
               const val = cwState.values[k] || "";
               const wrong = val && val !== cwState.answers[k];
               const right = val && val === cwState.answers[k];
+              const isAct = k === cwState.activeCell;
+              const inWord = activeWordSet.has(k);
               const numBadge = cwState.nums[k]
                 ? `<span class="absolute top-0.5 left-1 font-mono text-[8px] leading-none text-light-on-surface-variant dark:text-dark-on-surface-variant pointer-events-none">${cwState.nums[k]}</span>`
                 : "";
               html += `<div class="relative aspect-square">
                 ${numBadge}
-                <input type="text" maxlength="1" data-cw-cell="${k}" value="${escapeHtml(val)}" class="w-full h-full text-center font-mono text-sm sm:text-base font-bold uppercase rounded-sm border p-0 focus:ring-1 focus:ring-vibrant-rose ${
-                  wrong
+                <input type="text" maxlength="1" autocomplete="off" data-cw-cell="${k}" value="${escapeHtml(val)}" class="w-full h-full text-center font-mono text-sm sm:text-base font-bold uppercase rounded-sm border p-0 focus:outline-none ${
+                  isAct
+                    ? "ring-2 ring-vibrant-rose dark:ring-soft-neon-pink border-vibrant-rose bg-vibrant-rose/15"
+                    : wrong
                     ? "bg-error/10 border-error text-error"
+                    : inWord
+                    ? "bg-light-primary-container/60 dark:bg-dark-primary-container/60 border-vibrant-rose/50"
                     : right
-                    ? "bg-light-primary-container/50 dark:bg-dark-primary-container/50 border-vibrant-rose/60 text-light-primary dark:text-soft-neon-pink"
+                    ? "bg-light-primary-container/35 dark:bg-dark-primary-container/35 border-vibrant-rose/40 text-light-primary dark:text-soft-neon-pink"
                     : "bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant"
                 }">
               </div>`;
@@ -7797,6 +7872,104 @@
         gridEl.innerHTML = html;
 
         gridEl.querySelectorAll("[data-cw-cell]").forEach((inp) => {
+          inp.addEventListener("mousedown", () => {
+            const k = inp.dataset.cwCell;
+            const words = getWordsAtCell(k);
+            if (cwState.activeCell === k && words.length > 1) {
+              cwState.activeDir = cwState.activeDir === "H" ? "V" : "H";
+            } else if (words.length === 1) {
+              cwState.activeDir = words[0].dir;
+            }
+            cwState.activeCell = k;
+            setTimeout(() => {
+              renderCW();
+              const cur = document.querySelector(`[data-cw-cell="${k}"]`);
+              if (cur) cur.focus();
+            }, 0);
+          });
+
+          inp.addEventListener("keydown", (e) => {
+            const k = inp.dataset.cwCell;
+            const [r, c] = k.split(",").map(Number);
+            if (e.key === "Backspace") {
+              e.preventDefault();
+              if (cwState.values[k]) {
+                cwState.values[k] = "";
+                renderCW();
+                const cur = document.querySelector(`[data-cw-cell="${k}"]`);
+                if (cur) cur.focus();
+              } else {
+                const moved = moveCwStep(k, -1);
+                if (moved && cwState.activeCell) {
+                  cwState.values[cwState.activeCell] = "";
+                  renderCW();
+                  const cur = document.querySelector(`[data-cw-cell="${cwState.activeCell}"]`);
+                  if (cur) cur.focus();
+                }
+              }
+              return;
+            }
+            if (e.key === "ArrowRight") {
+              e.preventDefault();
+              cwState.activeDir = "H";
+              if (cwState.answers[`${r},${c + 1}`]) focusCwCell(`${r},${c + 1}`);
+              return;
+            }
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              cwState.activeDir = "H";
+              if (cwState.answers[`${r},${c - 1}`]) focusCwCell(`${r},${c - 1}`);
+              return;
+            }
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              cwState.activeDir = "V";
+              if (cwState.answers[`${r + 1},${c}`]) focusCwCell(`${r + 1},${c}`);
+              return;
+            }
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              cwState.activeDir = "V";
+              if (cwState.answers[`${r - 1},${c}`]) focusCwCell(`${r - 1},${c}`);
+              return;
+            }
+            // Directly handle letter keys so typing over an already filled square also advances smoothly!
+            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+              const clean = e.key
+                .toUpperCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/[^A-Z]/g, "");
+              if (clean) {
+                e.preventDefault();
+                cwState.values[k] = clean;
+                const keys = Object.keys(cwState.answers);
+                const allRight = keys.every((kk) => cwState.values[kk] === cwState.answers[kk]);
+                if (allRight && !cwState.solved) {
+                  cwState.solved = true;
+                  renderCW();
+                  setTimeout(() => {
+                    finishNativeGame({
+                      gameId: "coquetel",
+                      gameName: "Cruzadinha",
+                      difficulty: (diffSel && diffSel.value) || "medium",
+                      won: true,
+                      scoreLabel: `${p.words.length}/${p.words.length} palavras · ${p.title}`,
+                      xp: 40
+                    });
+                  }, 500);
+                  return;
+                }
+                if (!moveCwStep(k, 1)) {
+                  renderCW();
+                  const cur = document.querySelector(`[data-cw-cell="${k}"]`);
+                  if (cur) cur.focus();
+                }
+              }
+            }
+          });
+
+          // Mobile virtual keyboard fallback (uses input event)
           inp.addEventListener("input", () => {
             const k = inp.dataset.cwCell;
             const clean = inp.value
@@ -7804,8 +7977,7 @@
               .normalize("NFD")
               .replace(/[\u0300-\u036f]/g, "")
               .replace(/[^A-Z]/g, "")
-              .slice(0, 1);
-            inp.value = clean;
+              .slice(-1);
             cwState.values[k] = clean;
             const keys = Object.keys(cwState.answers);
             const allRight = keys.every((kk) => cwState.values[kk] === cwState.answers[kk]);
@@ -7824,9 +7996,15 @@
               }, 500);
               return;
             }
-            const wrong = clean && clean !== cwState.answers[k];
-            inp.classList.toggle("text-error", !!wrong);
-            inp.classList.toggle("bg-error/10", !!wrong);
+            if (clean) {
+              if (!moveCwStep(k, 1)) {
+                renderCW();
+                const cur = document.querySelector(`[data-cw-cell="${k}"]`);
+                if (cur) cur.focus();
+              }
+            } else {
+              updateCwStatus();
+            }
           });
         });
       }
@@ -7834,26 +8012,77 @@
       if (cluesEl) {
         const horiz = p.words.filter((w) => w.dir === "H");
         const vert = p.words.filter((w) => w.dir === "V");
+        const renderClueBtn = (w) =>
+          `<li><button type="button" data-cw-clue="${w.num}:${w.dir}" class="text-left w-full px-2 py-1 rounded-md hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/50 transition-colors cursor-pointer"><strong>${w.num}.</strong> ${escapeHtml(w.clue)} <span class="font-mono text-[11px] opacity-60">(${w.answer.length})</span></button></li>`;
         cluesEl.innerHTML = `
           <div>
-            <h3 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase mb-1">Horizontais</h3>
-            <ul class="flex flex-col gap-1 text-[13px]">${horiz.map((w) => `<li><strong>${w.num}.</strong> ${escapeHtml(w.clue)} <span class="font-mono text-[11px] opacity-60">(${w.answer.length})</span></li>`).join("")}</ul>
+            <h3 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase mb-1">Horizontais (clique para digitar)</h3>
+            <ul class="flex flex-col gap-0.5 text-[13px]">${horiz.map(renderClueBtn).join("")}</ul>
           </div>
           <div>
-            <h3 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase mb-1">Verticais</h3>
-            <ul class="flex flex-col gap-1 text-[13px]">${vert.map((w) => `<li><strong>${w.num}.</strong> ${escapeHtml(w.clue)} <span class="font-mono text-[11px] opacity-60">(${w.answer.length})</span></li>`).join("")}</ul>
+            <h3 class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink uppercase mb-1">Verticais (clique para digitar)</h3>
+            <ul class="flex flex-col gap-0.5 text-[13px]">${vert.map(renderClueBtn).join("")}</ul>
           </div>
         `;
+        cluesEl.querySelectorAll("[data-cw-clue]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [numStr, dir] = btn.dataset.cwClue.split(":");
+            const w = p.words.find((x) => String(x.num) === numStr && x.dir === dir);
+            if (!w) return;
+            cwState.activeDir = w.dir;
+            let targetK = `${w.r},${w.c}`;
+            for (let i = 0; i < w.answer.length; i++) {
+              const kk = `${w.r + (w.dir === "V" ? i : 0)},${w.c + (w.dir === "H" ? i : 0)}`;
+              if (!cwState.values[kk]) {
+                targetK = kk;
+                break;
+              }
+            }
+            focusCwCell(targetK);
+          });
+        });
       }
 
-      if (statusEl) {
-        const total = Object.keys(cwState.answers).length;
-        const rightCnt = Object.keys(cwState.answers).filter((k) => cwState.values[k] === cwState.answers[k]).length;
-        statusEl.textContent = cwState.solved
-          ? "Cruzadinha completa! 🎉"
-          : `${rightCnt}/${total} letras corretas`;
-      }
+      updateCwStatus();
     };
+
+    // Global typing shortcut: if user starts typing letters on Cruzadinha without clicking a box first, auto-type into active/first empty cell!
+    document.addEventListener("keydown", (e) => {
+      if (activeView !== "jogos" || activeGameSubtab !== "cruzadinha" || cwState.solved) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const clean = e.key
+          .toUpperCase()
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/[^A-Z]/g, "");
+        if (clean) {
+          e.preventDefault();
+          const target = cwState.activeCell && cwState.answers[cwState.activeCell]
+            ? cwState.activeCell
+            : Object.keys(cwState.answers)[0];
+          if (target) {
+            cwState.values[target] = clean;
+            const keys = Object.keys(cwState.answers);
+            if (keys.every((kk) => cwState.values[kk] === cwState.answers[kk])) {
+              cwState.solved = true;
+              renderCW();
+              finishNativeGame({
+                gameId: "coquetel",
+                gameName: "Cruzadinha",
+                difficulty: (diffSel && diffSel.value) || "medium",
+                won: true,
+                scoreLabel: `${cwState.puzzle.words.length}/${cwState.puzzle.words.length} palavras · ${cwState.puzzle.title}`,
+                xp: 40
+              });
+              return;
+            }
+            if (!moveCwStep(target, 1)) focusCwCell(target);
+          }
+        }
+      }
+    });
 
     if (diffSel) diffSel.addEventListener("change", () => loadCW(false));
     if (newBtn) newBtn.addEventListener("click", () => loadCW(true));
@@ -8006,7 +8235,369 @@
       lockBackBtn.addEventListener("click", () => setGameSubtab("hub"));
     }
 
+    // Physical keyboard support for Expresso Verbal (no need to click each letter!)
+    document.addEventListener("keydown", (e) => {
+      if (activeView !== "jogos" || activeGameSubtab !== "expresso" || expressoState.over) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Backspace") {
+        e.preventDefault();
+        const last = expressoState.picked.pop();
+        if (last) {
+          last.used = false;
+          renderExpresso();
+        }
+        return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const ch = e.key.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Z]/g, "");
+        if (!ch) return;
+        const tile = expressoState.tiles.find((t) => !t.used && t.ch === ch);
+        if (tile) {
+          e.preventDefault();
+          const tileBtn = document.querySelector(`[data-exp-tile="${tile.id}"]`);
+          if (tileBtn) tileBtn.click();
+        }
+      }
+    });
+
     startMatch();
+  }
+
+  // ==================== NATIVE GAME: CONTEXTO SEMÂNTICO (3 dificuldades) ====================
+  let ctxState = { puzzle: null, guesses: [], hintsLeft: 2, solved: false };
+
+  function initContexto() {
+    if (!document.getElementById("ctx-form")) return;
+    const diffSel = document.getElementById("ctx-diff-select");
+    const form = document.getElementById("ctx-form");
+    const inp = document.getElementById("ctx-input");
+    const hintBtn = document.getElementById("ctx-hint-btn");
+
+    const norm = (s) =>
+      String(s || "")
+        .toUpperCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Z]/g, "");
+
+    const scoreWord = (wordNorm, puz) => {
+      const secNorm = norm(puz.secret);
+      if (wordNorm === secNorm) return 1;
+      const closeIdx = puz.close.findIndex((w) => norm(w) === wordNorm);
+      if (closeIdx >= 0) return 2 + closeIdx * 4; // 2..78 (muito quente)
+      const medIdx = puz.medium.findIndex((w) => norm(w) === wordNorm);
+      if (medIdx >= 0) return 95 + medIdx * 12; // 95..323 (quente)
+      const farIdx = puz.far.findIndex((w) => norm(w) === wordNorm);
+      if (farIdx >= 0) return 420 + farIdx * 35; // 420..910 (morno)
+
+      // Smart stem/prefix proximity check against secret & close words
+      if (wordNorm.length >= 4 && (secNorm.startsWith(wordNorm.slice(0, 4)) || wordNorm.startsWith(secNorm.slice(0, 4)))) {
+        return 14;
+      }
+      for (let i = 0; i < puz.close.length; i++) {
+        const cw = norm(puz.close[i]);
+        if (wordNorm.length >= 4 && cw.length >= 4 && wordNorm.slice(0, 4) === cw.slice(0, 4)) {
+          return 25 + i * 5;
+        }
+      }
+      // Deterministic calm fallback rank (1200..4800) based on shared letters & hash
+      let hash = 0;
+      for (let i = 0; i < wordNorm.length; i++) hash = (hash * 31 + wordNorm.charCodeAt(i)) % 3600;
+      return 1200 + hash;
+    };
+
+    const loadContexto = () => {
+      const bank = window.REBRAIN_CONTEXTO_PUZZLES || [];
+      if (!bank.length) return;
+      const diff = (diffSel && diffSel.value) || "medium";
+      // Pick puzzle seeded by today + diff so it's consistent today
+      const dStr = todayKey().replace(/-/g, "");
+      const seed = (Number(dStr) + (diff === "easy" ? 0 : diff === "hard" ? 2 : 1)) % bank.length;
+      const puz = bank[seed];
+      const hintsLeft = diff === "easy" ? 3 : diff === "hard" ? 1 : 2;
+      const guesses = [];
+      if (diff === "easy" && puz.close && puz.close.length) {
+        const starter = puz.close[Math.min(5, puz.close.length - 1)];
+        guesses.push({ word: starter, rank: scoreWord(norm(starter), puz), isHint: true });
+      }
+      ctxState = { puzzle: puz, guesses, hintsLeft, solved: false, diff };
+      resetGameTimer("contexto");
+      renderContexto();
+    };
+
+    const renderContexto = () => {
+      const statusEl = document.getElementById("ctx-status");
+      const listEl = document.getElementById("ctx-guesses-list");
+      if (!ctxState.puzzle || !listEl) return;
+
+      if (hintBtn) {
+        hintBtn.textContent = `Dica (${ctxState.hintsLeft})`;
+        hintBtn.disabled = ctxState.hintsLeft <= 0 || ctxState.solved;
+      }
+      if (statusEl) {
+        statusEl.textContent = ctxState.solved
+          ? `Acertou "${ctxState.puzzle.secret}" em ${ctxState.guesses.length} palpite(s)! 🎉`
+          : `Tentativas: ${ctxState.guesses.length} · Quanto menor o número (#), mais perto do significado!`;
+      }
+
+      const sorted = [...ctxState.guesses].sort((a, b) => a.rank - b.rank);
+      listEl.innerHTML = sorted.length
+        ? sorted
+            .map((g) => {
+              const barPct = g.rank === 1 ? 100 : g.rank <= 80 ? 85 : g.rank <= 350 ? 60 : g.rank <= 1000 ? 35 : 14;
+              const badgeCls =
+                g.rank === 1
+                  ? "bg-emerald-600 text-white"
+                  : g.rank <= 80
+                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                  : g.rank <= 350
+                  ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                  : "bg-sky-500/15 text-sky-700 dark:text-sky-300";
+              const tempLbl = g.rank === 1 ? "🎯 Exato!" : g.rank <= 80 ? "🔥 Muito quente" : g.rank <= 350 ? "🟠 Quente" : g.rank <= 1000 ? "🟡 Morno" : "🔵 Frio";
+              return `<div class="relative overflow-hidden px-3 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container flex items-center justify-between gap-2">
+                <div class="absolute inset-y-0 left-0 opacity-15 ${g.rank <= 80 ? "bg-emerald-500" : g.rank <= 350 ? "bg-amber-500" : "bg-sky-500"}" style="width:${barPct}%"></div>
+                <div class="relative flex items-center gap-2 min-w-0">
+                  <span class="font-title text-title-md">${escapeHtml(g.word)}</span>
+                  ${g.isHint ? `<span class="font-mono text-[10px] opacity-65">(dica)</span>` : ""}
+                </div>
+                <div class="relative flex items-center gap-2 shrink-0">
+                  <span class="font-label text-[11px] opacity-80">${tempLbl}</span>
+                  <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full ${badgeCls}">#${g.rank}</span>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center py-4">Comece digitando qualquer palavra (ex.: casa, natureza, arte, tempo, água...) e aperte Enter.</p>`;
+    };
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (ctxState.solved || !ctxState.puzzle || !inp) return;
+      const raw = inp.value.trim();
+      const wNorm = norm(raw);
+      inp.value = "";
+      if (wNorm.length < 2) return;
+      if (ctxState.guesses.some((g) => norm(g.word) === wNorm)) {
+        showToast("Você já tentou essa palavra!");
+        return;
+      }
+      const rank = scoreWord(wNorm, ctxState.puzzle);
+      ctxState.guesses.push({ word: raw.toUpperCase(), rank, isHint: false });
+      if (rank === 1) {
+        ctxState.solved = true;
+        renderContexto();
+        setTimeout(() => {
+          finishNativeGame({
+            gameId: "contexto",
+            gameName: "Contexto",
+            difficulty: ctxState.diff || "medium",
+            won: true,
+            scoreLabel: `${ctxState.puzzle.secret} (${ctxState.guesses.length} palpites)`,
+            xp: 35
+          });
+        }, 650);
+        return;
+      }
+      renderContexto();
+    });
+
+    if (hintBtn) {
+      hintBtn.addEventListener("click", () => {
+        if (ctxState.solved || ctxState.hintsLeft <= 0 || !ctxState.puzzle) return;
+        const used = new Set(ctxState.guesses.map((g) => norm(g.word)));
+        const nextHint = ctxState.puzzle.close.find((w) => !used.has(norm(w)));
+        if (nextHint) {
+          ctxState.hintsLeft--;
+          ctxState.guesses.push({ word: nextHint, rank: scoreWord(norm(nextHint), ctxState.puzzle), isHint: true });
+          renderContexto();
+        }
+      });
+    }
+
+    if (diffSel) diffSel.addEventListener("change", loadContexto);
+    loadContexto();
+  }
+
+  // ==================== NATIVE GAME: RAZZLE SOMA MÁGICA (Fácil 3x3, Médio 4x4, Difícil 5x5) ====================
+  let razzleState = { puzzle: null, values: [], solved: false };
+
+  function initRazzle() {
+    if (!document.getElementById("razzle-grid")) return;
+    const diffSel = document.getElementById("razzle-diff-select");
+    const hintBtn = document.getElementById("razzle-hint-btn");
+
+    const loadRazzle = () => {
+      if (typeof window.generateRazzleSumPuzzle !== "function") return;
+      const diff = (diffSel && diffSel.value) || "medium";
+      const puz = window.generateRazzleSumPuzzle(diff);
+      const values = puz.solution.map((row, r) => row.map((v, c) => (puz.fixed[r][c] ? v : 0)));
+      razzleState = { puzzle: puz, values, solved: false };
+      resetGameTimer("razzle");
+      renderRazzle();
+    };
+
+    const checkSolvedRazzle = () => {
+      const p = razzleState.puzzle;
+      if (!p) return false;
+      for (let r = 0; r < p.size; r++) {
+        let sum = 0;
+        for (let c = 0; c < p.size; c++) {
+          const v = razzleState.values[r][c];
+          if (!v) return false;
+          sum += v;
+        }
+        if (sum !== p.rowSums[r]) return false;
+      }
+      for (let c = 0; c < p.size; c++) {
+        let sum = 0;
+        for (let r = 0; r < p.size; r++) sum += razzleState.values[r][c];
+        if (sum !== p.colSums[c]) return false;
+      }
+      return true;
+    };
+
+    const focusNextEmptyRazzle = (curR, curC) => {
+      const p = razzleState.puzzle;
+      if (!p) return;
+      const total = p.size * p.size;
+      const start = curR * p.size + curC + 1;
+      for (let step = 0; step < total; step++) {
+        const idx = (start + step) % total;
+        const r = Math.floor(idx / p.size);
+        const c = idx % p.size;
+        if (!p.fixed[r][c] && !razzleState.values[r][c]) {
+          const el = document.querySelector(`[data-rz-r="${r}"][data-rz-c="${c}"]`);
+          if (el) el.focus();
+          return;
+        }
+      }
+    };
+
+    const renderRazzle = () => {
+      const p = razzleState.puzzle;
+      const gridEl = document.getElementById("razzle-grid");
+      const subEl = document.getElementById("razzle-subtitle");
+      const statusEl = document.getElementById("razzle-status");
+      if (!p || !gridEl) return;
+
+      if (subEl) subEl.textContent = `Use números de 1 a ${p.maxVal} para bater a soma de cada linha e coluna.`;
+      gridEl.style.gridTemplateColumns = `repeat(${p.size + 1}, minmax(0, 1fr))`;
+
+      let html = "";
+      let rowsOk = 0;
+      let colsOk = 0;
+
+      for (let r = 0; r < p.size; r++) {
+        const curRowSum = razzleState.values[r].reduce((a, b) => a + (b || 0), 0);
+        const rowFull = razzleState.values[r].every((v) => v > 0);
+        const rowMatch = rowFull && curRowSum === p.rowSums[r];
+        if (rowMatch) rowsOk++;
+
+        for (let c = 0; c < p.size; c++) {
+          const fixed = p.fixed[r][c];
+          const val = razzleState.values[r][c];
+          if (fixed) {
+            html += `<div class="aspect-square rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-primary-container/50 dark:bg-dark-primary-container/50 flex items-center justify-center font-mono text-base font-bold">${val}</div>`;
+          } else {
+            html += `<input type="text" inputmode="numeric" maxlength="1" data-rz-r="${r}" data-rz-c="${c}" value="${val || ""}" class="aspect-square w-full text-center rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-base font-bold text-light-primary dark:text-soft-neon-pink p-0 focus:ring-2 focus:ring-vibrant-rose">`;
+          }
+        }
+        // Row target sum badge
+        html += `<div class="aspect-square rounded-md flex flex-col items-center justify-center font-mono text-xs font-bold border ${
+          rowMatch
+            ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-300"
+            : curRowSum > p.rowSums[r]
+            ? "bg-error/10 border-error/40 text-error"
+            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+        }"><span>${p.rowSums[r]}</span><span class="text-[9px] opacity-70">${rowMatch ? "✓" : `(${curRowSum})`}</span></div>`;
+      }
+
+      // Bottom column target sums row
+      for (let c = 0; c < p.size; c++) {
+        let curColSum = 0;
+        let colFull = true;
+        for (let r = 0; r < p.size; r++) {
+          const v = razzleState.values[r][c];
+          if (!v) colFull = false;
+          curColSum += v || 0;
+        }
+        const colMatch = colFull && curColSum === p.colSums[c];
+        if (colMatch) colsOk++;
+        html += `<div class="aspect-square rounded-md flex flex-col items-center justify-center font-mono text-xs font-bold border ${
+          colMatch
+            ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-700 dark:text-emerald-300"
+            : curColSum > p.colSums[c]
+            ? "bg-error/10 border-error/40 text-error"
+            : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant"
+        }"><span>${p.colSums[c]}</span><span class="text-[9px] opacity-70">${colMatch ? "✓" : `(${curColSum})`}</span></div>`;
+      }
+      html += `<div class="aspect-square flex items-center justify-center font-mono text-xs opacity-50">Σ</div>`;
+
+      gridEl.innerHTML = html;
+
+      gridEl.querySelectorAll("[data-rz-r]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const r = Number(inp.dataset.rzR);
+          const c = Number(inp.dataset.rzC);
+          const digit = inp.value.replace(/[^1-9]/g, "").slice(-1);
+          const num = digit ? Math.min(p.maxVal, Number(digit)) : 0;
+          razzleState.values[r][c] = num;
+          renderRazzle();
+          if (checkSolvedRazzle() && !razzleState.solved) {
+            razzleState.solved = true;
+            setTimeout(() => {
+              finishNativeGame({
+                gameId: "razzle",
+                gameName: "Razzle Soma",
+                difficulty: p.difficulty,
+                won: true,
+                scoreLabel: `Grade ${p.size}×${p.size} resolvida`,
+                xp: 35
+              });
+            }, 450);
+            return;
+          }
+          if (num > 0) focusNextEmptyRazzle(r, c);
+        });
+      });
+
+      if (statusEl) {
+        statusEl.textContent = razzleState.solved
+          ? "Todas as somas perfeitas! 🎉"
+          : `${rowsOk}/${p.size} linhas · ${colsOk}/${p.size} colunas completas`;
+      }
+    };
+
+    if (diffSel) diffSel.addEventListener("change", loadRazzle);
+    if (hintBtn) {
+      hintBtn.addEventListener("click", () => {
+        const p = razzleState.puzzle;
+        if (!p || razzleState.solved) return;
+        for (let r = 0; r < p.size; r++) {
+          for (let c = 0; c < p.size; c++) {
+            if (!p.fixed[r][c] && razzleState.values[r][c] !== p.solution[r][c]) {
+              razzleState.values[r][c] = p.solution[r][c];
+              renderRazzle();
+              if (checkSolvedRazzle()) {
+                razzleState.solved = true;
+                finishNativeGame({
+                  gameId: "razzle",
+                  gameName: "Razzle Soma",
+                  difficulty: p.difficulty,
+                  won: true,
+                  scoreLabel: `Grade ${p.size}×${p.size} resolvida`,
+                  xp: 35
+                });
+              }
+              return;
+            }
+          }
+        }
+      });
+    }
+
+    loadRazzle();
   }
 
   // ==================== SETTINGS & GOOGLE DRIVE ====================
@@ -10978,5 +11569,7 @@
   initOrdena();
   initCruzadinha();
   initExpresso();
+  initContexto();
+  initRazzle();
   loadInitialData();
 })();
