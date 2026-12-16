@@ -26,7 +26,7 @@
     { id: "princesas", name: "👑 Princesas", swatch: "linear-gradient(135deg, #db2777 15%, #c084fc 60%, #fde68a 100%)" },
     { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f9a8d4 15%, #fef08a 52%, #93c5fd 90%)" },
     { id: "bruxa", name: "🔮 Bruxa", swatch: "linear-gradient(135deg, #1b0e2d 20%, #7c3aed 58%, #10b981 95%)", preferDark: true },
-    { id: "glass", name: "🧊 Glass Minimal", swatch: "linear-gradient(135deg, #0f172a 20%, #0ea5e9 65%, #e2e8f0 100%)", preferDark: true }
+    { id: "glass", name: "🧊 Liquid Glass", swatch: "linear-gradient(135deg, #090b0f 15%, #64748b 55%, #f1f5f9 95%)", preferDark: true }
   ];
 
   const ALL_CATEGORIES = [];
@@ -6273,10 +6273,12 @@
     if (badge) badge.textContent = `${entries.length} ${entries.length === 1 ? "registro" : "registros"}`;
 
     const query = (document.getElementById("bible-search-input")?.value || "").toLowerCase().trim();
+    const filterDate = (document.getElementById("bible-filter-date")?.value || "").trim();
     const filtered = entries
       .slice()
       .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.createdAt || "").localeCompare(a.createdAt || ""))
       .filter((e) => {
+        if (filterDate && e.date !== filterDate) return false;
         if (!query) return true;
         return (
           (e.book || "").toLowerCase().includes(query) ||
@@ -6322,7 +6324,11 @@
             </article>`;
           })
           .join("")
-      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhuma leitura bíblica registrada ainda. Use o formulário ao lado para anotar seu devocional.</p>`;
+      : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">${
+          query || filterDate
+            ? "Nenhuma leitura encontrada para o filtro ou data selecionada."
+            : "Nenhuma leitura bíblica registrada ainda. Use o formulário ao lado para anotar seu devocional."
+        }</p>`;
 
     listEl.querySelectorAll("[data-del-bible]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -14684,6 +14690,11 @@
     }
     const bibleSearch = document.getElementById("bible-search-input");
     if (bibleSearch) bibleSearch.addEventListener("input", renderBible);
+    const bibleFilterDate = document.getElementById("bible-filter-date");
+    if (bibleFilterDate) {
+      bibleFilterDate.addEventListener("change", renderBible);
+      bibleFilterDate.addEventListener("input", renderBible);
+    }
 
     // Exercícios events
     const workoutForm = document.getElementById("workout-form");
@@ -14785,6 +14796,10 @@
     document.querySelectorAll(".skin-status-tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeSkinStatusTab = btn.dataset.skinStatusTab || "em_uso";
+        const stSel = document.getElementById("skin-status-select");
+        if (stSel && activeSkinStatusTab !== "all") {
+          stSel.value = activeSkinStatusTab;
+        }
         renderSkincare();
       });
     });
