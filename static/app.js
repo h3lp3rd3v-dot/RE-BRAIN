@@ -24,7 +24,8 @@
     { id: "vampiresco", name: "🧛 Vampiresco", swatch: "linear-gradient(135deg, #16080b 35%, #991b1b 70%, #dc2626 100%)", preferDark: true },
     { id: "floresta", name: "🌿 Floresta Encantada", swatch: "linear-gradient(135deg, #065f46 20%, #10b981 65%, #f59e0b 100%)" },
     { id: "princesas", name: "👑 Princesas", swatch: "linear-gradient(135deg, #db2777 15%, #c084fc 60%, #fde68a 100%)" },
-    { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f9a8d4 15%, #fef08a 52%, #93c5fd 90%)" }
+    { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f9a8d4 15%, #fef08a 52%, #93c5fd 90%)" },
+    { id: "bruxa", name: "🔮 Bruxa", swatch: "linear-gradient(135deg, #1b0e2d 20%, #7c3aed 58%, #10b981 95%)", preferDark: true }
   ];
 
   const ALL_CATEGORIES = [];
@@ -35,6 +36,25 @@
   function todayKey() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function formatMinutesExact(minsFloat, alwaysShowSeconds = false) {
+    const totalSec = Math.max(0, Math.round((Number(minsFloat) || 0) * 60));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) {
+      return alwaysShowSeconds || s > 0
+        ? `${h}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`
+        : `${h}h ${String(m).padStart(2, "0")}m`;
+    }
+    if (alwaysShowSeconds) {
+      return `${m}m ${String(s).padStart(2, "0")}s`;
+    }
+    if (m > 0 && s > 0) return `${m}m ${String(s).padStart(2, "0")}s`;
+    if (m > 0) return `${m} min`;
+    if (s > 0) return `${s}s`;
+    return "0m 00s";
   }
 
   function formatDateBR(iso) {
@@ -533,6 +553,18 @@
     if (typeof state.customThemeCursor !== "boolean") state.customThemeCursor = true;
     if (typeof state.themeAmbientAnimations !== "boolean") state.themeAmbientAnimations = true;
     if (!Array.isArray(state.bugReports)) state.bugReports = [];
+    if (!Array.isArray(state.xpRewards)) {
+      state.xpRewards = [
+        { id: "rew_doce", emoji: "🍫", title: "Comprar um doce especial", cost: 150, note: "Sobremesa ou chocolate" },
+        { id: "rew_filme", emoji: "🎬", title: "Noite de filme ou série sem culpa", cost: 200, note: "Descanso merecido" },
+        { id: "rew_cafe", emoji: "☕", title: "Café especial ou bubble tea", cost: 250, note: "Mimo da tarde" },
+        { id: "rew_50", emoji: "🛍️", title: "Liberar compra de até R$ 50", cost: 500, note: "Até R$ 50" },
+        { id: "rew_livro", emoji: "📚", title: "Comprar um livro novo", cost: 600, note: "Para a estante" },
+        { id: "rew_100", emoji: "✨", title: "Mimo ou produto de até R$ 100", cost: 1000, note: "Até R$ 100" }
+      ];
+    }
+    if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
+    if (!Array.isArray(state.xpLog)) state.xpLog = [];
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
     if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
     if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
@@ -1104,7 +1136,8 @@
     vampiresco: "#16070B",
     floresta: "#065F46",
     princesas: "#BE185D",
-    fofinho: "#EC4899"
+    fofinho: "#EC4899",
+    bruxa: "#160B28"
   };
 
   function applyThemeColor(colorId, persist = true) {
@@ -1152,14 +1185,36 @@
     }
   }
 
-  function addXP(points, minutes) {
-    state.xp = (state.xp || 0) + points;
-    if (minutes) {
-      state.todayMinutes = (state.todayMinutes || 0) + minutes;
-      state.weeklyMinutes[6] = (state.weeklyMinutes[6] || 0) + minutes;
+  function getXpSpent() {
+    return (state.xpRedemptions || []).reduce((acc, r) => acc + (Number(r.cost) || 0), 0);
+  }
+
+  function getXpAvailable() {
+    return Math.max(0, (state.xp || 0) - getXpSpent());
+  }
+
+  function addXP(points, minutes, reason = "") {
+    const pts = Math.max(0, Math.round(Number(points) || 0));
+    const mins = Number(minutes) || 0;
+    if (pts > 0) {
+      state.xp = (state.xp || 0) + pts;
+      if (!Array.isArray(state.xpLog)) state.xpLog = [];
+      state.xpLog.unshift({
+        id: "xpl_" + uid(),
+        points: pts,
+        reason: reason || (mins > 0 ? `Foco (${formatMinutesExact(mins)})` : "Atividade concluída"),
+        date: todayKey(),
+        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+      });
+      state.xpLog = state.xpLog.slice(0, 60);
+    }
+    if (mins > 0) {
+      state.todayMinutes = +(Number(state.todayMinutes || 0) + mins).toFixed(4);
+      state.weeklyMinutes[6] = +(Number(state.weeklyMinutes[6] || 0) + mins).toFixed(4);
     }
     scheduleSave();
     renderHeaderAndDashboard();
+    if (activeView === "xp" && typeof renderXPView === "function") renderXPView();
   }
 
   let activeShelfTab = "lendo"; // lendo | biblioteca | fila
@@ -1203,6 +1258,7 @@
     "exercicios": { title: () => "Exercícios", subtitle: () => "Acompanhe seus treinos, duração e constância integrada aos hábitos." },
     "skincare": { title: () => "Skincare", subtitle: () => "Rotina da manhã e da noite com produtos, fotos e composição." },
     "hobbies": { title: () => "Hobbies & Criatividade", subtitle: () => "Canto, Tarot e seus projetos pessoais — com cadernos, áudios, fotos e links." },
+    "xp": { title: () => "XP, Níveis & Recompensas", subtitle: () => "Acompanhe sua evolução, entenda cada nível e troque seu XP por mimos pessoais." },
     "financeiro": { title: () => "Registro Financeiro", subtitle: () => "Espaço reservado para seu futuro controle financeiro." },
     "configuracoes": { title: () => "Configurações", subtitle: () => "Perfil, metas diárias e semanais, tema, voz, IA e armazenamento." }
   };
@@ -1271,6 +1327,9 @@
     if (view === "agenda") {
       renderAgendaView();
     }
+    if (view === "xp" && typeof renderXPView === "function") {
+      renderXPView();
+    }
     if (view === "configuracoes") {
       renderProfileGoalsForm();
     }
@@ -1310,9 +1369,12 @@
 
   // ==================== DASHBOARD (VISÃO GERAL) ====================
   function renderHeaderAndDashboard() {
-    const xpFmt = (state.xp || 0).toLocaleString("pt-BR") + " XP";
-    const level = Math.max(1, Math.floor((state.xp || 0) / 200) + 1);
-    const totalWeekMins = (state.weeklyMinutes || []).reduce((a, b) => a + b, 0);
+    const xpTotal = state.xp || 0;
+    const xpAvail = getXpAvailable();
+    const xpFmt = xpTotal.toLocaleString("pt-BR") + " XP";
+    const xpAvailFmt = xpAvail.toLocaleString("pt-BR") + " XP";
+    const level = Math.max(1, Math.floor(xpTotal / 200) + 1);
+    const totalWeekMins = (state.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0);
     const todayGames = (state.gamesCompletedByDate[todayKey()] || []).length;
     const realStreak = computeHabitStreak();
 
@@ -1322,11 +1384,11 @@
     document.getElementById("kpi-streak").textContent = `${realStreak} ${realStreak === 1 ? "dia" : "dias"}`;
     document.getElementById("kpi-sessions").textContent = String(state.sessionsCompleted || 0);
     document.getElementById("kpi-notebooks-sub").textContent = `${state.notebooks.length} cadernos`;
-    document.getElementById("kpi-study-time").textContent = `${totalWeekMins} min`;
+    document.getElementById("kpi-study-time").textContent = formatMinutesExact(totalWeekMins, true);
     const studyGoalEl = document.getElementById("kpi-study-goal-label");
     const wkStudyGoal = state.weeklyStudyGoalMinutes || 210;
     if (studyGoalEl) studyGoalEl.textContent = `Meta: ${wkStudyGoal} min`;
-    document.getElementById("weekly-minutes-label").textContent = `${totalWeekMins} / ${wkStudyGoal} min registrados esta semana`;
+    document.getElementById("weekly-minutes-label").textContent = `${formatMinutesExact(totalWeekMins, true)} / ${wkStudyGoal} min registrados esta semana`;
     const homeStudyBar = document.getElementById("home-study-goal-bar");
     if (homeStudyBar) homeStudyBar.style.width = `${Math.min(100, Math.round((totalWeekMins / wkStudyGoal) * 100))}%`;
     if (activeView === "visao-geral") {
@@ -1340,11 +1402,13 @@
 
     const goalPct = Math.min(100, Math.round(((state.todayMinutes || 0) / (state.dailyGoalMinutes || 20)) * 100));
     document.getElementById("sidebar-goal-pct").textContent = `${goalPct}%`;
-    document.getElementById("sidebar-goal-text").textContent = `${state.todayMinutes || 0} / ${state.dailyGoalMinutes || 20} min hoje`;
+    document.getElementById("sidebar-goal-text").textContent = `${formatMinutesExact(state.todayMinutes || 0, true)} / ${state.dailyGoalMinutes || 20} min hoje`;
     const sideXp = document.getElementById("sidebar-xp-text");
     const sideLvl = document.getElementById("sidebar-level-badge");
+    const sideAvailPill = document.getElementById("sidebar-xp-avail-pill");
     if (sideXp) sideXp.textContent = xpFmt;
     if (sideLvl) sideLvl.textContent = `Nível ${level}`;
+    if (sideAvailPill) sideAvailPill.textContent = xpAvailFmt;
 
     // Weekly SVG chart (driven by real 7-day habit completion %)
     const last7 = lastNDaysKeys(7);
@@ -2334,30 +2398,33 @@
 
   // ==================== LEITURA DE LIVROS ====================
   function addReadingMinutes(mins) {
+    const val = +(Number(mins) || 0).toFixed(4);
+    if (val <= 0) return;
     if (!state.reading) state.reading = createDefaultState().reading;
-    state.reading.weeklyMinutes[6] = (state.reading.weeklyMinutes[6] || 0) + mins;
-    state.xp = (state.xp || 0) + Math.max(10, mins * 2);
-    state.todayMinutes = (state.todayMinutes || 0) + mins;
-    scheduleSave();
-    renderHeaderAndDashboard();
-    completeHabitAuto("leitura", `+${mins} min de leitura`);
+    state.reading.weeklyMinutes[6] = +(Number(state.reading.weeklyMinutes[6] || 0) + val).toFixed(4);
+    const xpGain = val >= 0.25 ? Math.max(1, Math.round(val * 2)) : 0;
+    const prettyDur = formatMinutesExact(val);
+    addXP(xpGain, val, `Leitura (${prettyDur})`);
+    renderReading();
+    if (val >= 0.5) completeHabitAuto("leitura", `+${prettyDur} de leitura`);
   }
 
   function renderReading() {
     if (!state.reading) state.reading = createDefaultState().reading;
     const reading = state.reading;
     const weekArr = reading.weeklyMinutes || [0, 0, 0, 0, 0, 0, 0];
-    const totalRead = weekArr.reduce((a, b) => a + b, 0);
+    const totalRead = weekArr.reduce((a, b) => a + (Number(b) || 0), 0);
     const goal = Math.max(15, Number(reading.weeklyGoalMinutes) || 150);
     const pct = Math.min(100, Math.round((totalRead / goal) * 100));
+    const totalReadFmt = formatMinutesExact(totalRead, true);
 
     // Visão Geral card elements
     const homeGoalBadge = document.getElementById("home-reading-goal-badge");
     const homeGoalBar = document.getElementById("home-reading-goal-bar");
     const homeWeeklyLabel = document.getElementById("reading-weekly-label");
-    if (homeGoalBadge) homeGoalBadge.textContent = `${totalRead} / ${goal} min`;
+    if (homeGoalBadge) homeGoalBadge.textContent = `${totalReadFmt} / ${goal} min`;
     if (homeGoalBar) homeGoalBar.style.width = `${pct}%`;
-    if (homeWeeklyLabel) homeWeeklyLabel.textContent = `${totalRead} min lidos esta semana`;
+    if (homeWeeklyLabel) homeWeeklyLabel.textContent = `${totalReadFmt} lidos esta semana`;
 
     // Active book summary on Visão Geral
     const books = reading.books || [];
@@ -2401,7 +2468,7 @@
       .map((m, i) => {
         const h = Math.max(10, Math.round((m / maxR) * 100));
         const isToday = i === 6;
-        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${m} min">
+        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${formatMinutesExact(m, true)}">
           <div class="w-full max-w-[28px] rounded-t-sm ${
             isToday ? "bg-vibrant-rose dark:bg-soft-neon-pink" : "bg-rose-soft dark:bg-dark-primary-container"
           }" style="height:${h}%"></div>
@@ -2422,10 +2489,10 @@
     const viewBar = document.getElementById("reading-view-bar");
     const viewSub = document.getElementById("reading-view-week-sub");
     if (goalInp && document.activeElement !== goalInp) goalInp.value = String(goal);
-    if (viewTotal) viewTotal.textContent = `${totalRead} min`;
+    if (viewTotal) viewTotal.textContent = totalReadFmt;
     if (viewPct) viewPct.textContent = `${pct}% da meta`;
     if (viewBar) viewBar.style.width = `${pct}%`;
-    if (viewSub) viewSub.textContent = `${totalRead} min de leitura registrados nesta semana (Meta: ${goal} min).`;
+    if (viewSub) viewSub.textContent = `${totalReadFmt} de leitura registrados nesta semana (Meta: ${goal} min).`;
 
     // Update shelf tab highlight & counts
     const lendoCount = books.filter((b) => (b.status || "lendo") === "lendo").length;
@@ -6320,34 +6387,39 @@
   }
 
   function addLanguageMinutes(mins, detail = null) {
+    const val = +(Number(mins) || 0).toFixed(4);
+    if (val <= 0) return;
     const lang = getActiveLanguage();
     ensureLanguageTracking(lang);
-    lang.weeklyMinutes[6] = (lang.weeklyMinutes[6] || 0) + mins;
-    addXP(Math.max(10, mins * 2), mins);
+    lang.weeklyMinutes[6] = +(Number(lang.weeklyMinutes[6] || 0) + val).toFixed(4);
+    const xpGain = val >= 0.25 ? Math.max(1, Math.round(val * 2)) : 0;
+    const prettyDur = formatMinutesExact(val);
+    addXP(xpGain, val, detail || `${lang.name} (${prettyDur})`);
     renderLanguagesView();
-    completeHabitAuto("idiomas", detail || `${lang.name} · +${mins} min`);
+    if (val >= 0.5) completeHabitAuto("idiomas", detail || `${lang.name} · +${prettyDur}`);
   }
 
   function recordLanguageSession({ mins, sourceType = "free", sourceId = "free", sourceName = "Estudo Livre", note = "" }) {
     const lang = getActiveLanguage();
     ensureLanguageTracking(lang);
-    const safeMins = Math.max(1, Number(mins) || 1);
+    const safeMins = +(Math.max(1 / 60, Number(mins) || 1)).toFixed(4);
+    const prettyDur = formatMinutesExact(safeMins);
     const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
     if (sourceType === "platform") {
       const plat = (lang.platforms || []).find((p) => p.id === sourceId);
       if (plat) {
         plat.sessionsThisWeek = (plat.sessionsThisWeek || 0) + 1;
-        plat.minutes = (plat.minutes || 0) + safeMins;
+        plat.minutes = +(Number(plat.minutes || 0) + safeMins).toFixed(4);
         sourceName = plat.name;
       }
     } else if (sourceType === "flashcard") {
       const fc = (state.languages.flashcards || []).find((f) => f.id === sourceId);
       if (fc) {
         fc.reviewsThisWeek = (fc.reviewsThisWeek || 0) + 1;
-        fc.minutes = (fc.minutes || 0) + safeMins;
+        fc.minutes = +(Number(fc.minutes || 0) + safeMins).toFixed(4);
         sourceName = fc.name;
-        completeHabitAuto("flashcards", `Flashcards no ${fc.name} (${lang.name} · ${safeMins} min)`);
+        if (safeMins >= 0.5) completeHabitAuto("flashcards", `Flashcards no ${fc.name} (${lang.name} · ${prettyDur})`);
       }
     }
 
@@ -6363,8 +6435,8 @@
     });
     lang.sessionHistory = lang.sessionHistory.slice(0, 60);
 
-    addLanguageMinutes(safeMins, `${lang.name} · ${sourceName} (${safeMins} min)`);
-    showToast(`${safeMins} min salvos em ${sourceName} (${lang.name})!`);
+    addLanguageMinutes(safeMins, `${lang.name} · ${sourceName} (${prettyDur})`);
+    showToast(`${prettyDur} salvos em ${sourceName} (${lang.name})!`);
   }
 
   function deleteLanguageSession(sessionId) {
@@ -6478,12 +6550,18 @@
     langSessionModalCallback = onConfirm;
 
     const isEdit = !!(editingSession && editingSession.id);
+    const exactDefaultMins = Number(isEdit ? editingSession.minutes : defaultMins) || 15;
+    const initialDisplayVal = exactDefaultMins < 1 ? exactDefaultMins.toFixed(2) : String(Math.round(exactDefaultMins * 100) / 100);
     if (titleEl) {
       titleEl.textContent = isEdit
         ? `Editar sessão · ${lang.name}`
-        : `Onde você praticou ${lang.name}?`;
+        : `Onde você praticou ${lang.name}? (${formatMinutesExact(exactDefaultMins, true)})`;
     }
-    if (minsInp) minsInp.value = String(Math.max(1, Number(isEdit ? editingSession.minutes : defaultMins) || 15));
+    if (minsInp) {
+      minsInp.step = "any";
+      minsInp.min = "0.01";
+      minsInp.value = initialDisplayVal;
+    }
     if (noteInp) noteInp.value = isEdit ? (editingSession.note || "") : "";
 
     const options = [];
@@ -6535,7 +6613,8 @@
       btn.addEventListener("click", () => {
         const opt = options[Number(btn.dataset.pickLangSrc)];
         if (!opt) return;
-        const mins = Math.max(1, parseInt(minsInp?.value || "1", 10) || 1);
+        const typedVal = (minsInp?.value || "").trim();
+        const mins = typedVal === initialDisplayVal ? exactDefaultMins : Math.max(1 / 60, parseFloat(typedVal) || exactDefaultMins);
         const note = (noteInp?.value || "").trim();
         modal.hidden = true;
         if (typeof langSessionModalCallback === "function") {
@@ -6579,15 +6658,16 @@
     // Meta Semanal de Idiomas + 7-day bars
     const langGoal = activeLang.weeklyGoalMinutes || 120;
     const langMinsArr = activeLang.weeklyMinutes || [0, 0, 0, 0, 0, 0, 0];
-    const langWeekTotal = langMinsArr.reduce((a, b) => a + b, 0);
+    const langWeekTotal = langMinsArr.reduce((a, b) => a + (Number(b) || 0), 0);
     const langPct = Math.min(100, Math.round((langWeekTotal / langGoal) * 100));
+    const langWeekFmt = formatMinutesExact(langWeekTotal, true);
 
     const langGoalHeading = document.getElementById("lang-goal-heading");
     if (langGoalHeading) langGoalHeading.textContent = `Meta Semanal · ${activeLang.name}`;
     const langGoalInp = document.getElementById("lang-goal-input");
     if (langGoalInp && document.activeElement !== langGoalInp) langGoalInp.value = String(langGoal);
     const langWeekEl = document.getElementById("lang-view-week-mins");
-    if (langWeekEl) langWeekEl.textContent = `${langWeekTotal} min`;
+    if (langWeekEl) langWeekEl.textContent = langWeekFmt;
     const langPctEl = document.getElementById("lang-view-goal-pct");
     if (langPctEl) langPctEl.textContent = `${langPct}% da meta`;
     const langBarEl = document.getElementById("lang-view-bar");
@@ -6595,7 +6675,7 @@
     const langSwTitle = document.getElementById("lang-sw-title");
     if (langSwTitle) langSwTitle.textContent = `Cronômetro de ${activeLang.name}`;
     const langWeekSub = document.getElementById("lang-view-week-sub");
-    if (langWeekSub) langWeekSub.textContent = `${langWeekTotal} / ${langGoal} min praticados em ${activeLang.name} esta semana.`;
+    if (langWeekSub) langWeekSub.textContent = `${langWeekFmt} / ${langGoal} min praticados em ${activeLang.name} esta semana.`;
 
     const langBarsEl = document.getElementById("lang-view-bars");
     if (langBarsEl) {
@@ -6606,8 +6686,8 @@
         .map((m, i) => {
           const h = m > 0 ? Math.max(12, Math.round((m / maxM) * 100)) : 6;
           const isToday = i === 6;
-          return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${m} min">
-            <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${m > 0 ? m + "m" : ""}</span>
+          return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${formatMinutesExact(m, true)}">
+            <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${m > 0 ? formatMinutesExact(m) : ""}</span>
             <div class="w-full max-w-[28px] rounded-t-sm ${
               m === 0
                 ? "bg-light-outline-variant dark:bg-dark-outline-variant"
@@ -12181,7 +12261,8 @@
     if (swSaveBtn) {
       swSaveBtn.addEventListener("click", () => {
         if (swSec === 0) return;
-        const mins = Math.max(1, Math.round(swSec / 60));
+        const exactMins = +(swSec / 60).toFixed(4);
+        const prettyDur = formatMinutesExact(exactMins, true);
         clearInterval(swInt);
         swInt = null;
         swSec = 0;
@@ -12192,9 +12273,10 @@
         if (d) d.textContent = "00:00:00";
         if (ico) ico.textContent = "play_arrow";
         if (lbl) lbl.textContent = "Iniciar";
-        addXP(mins * 2, mins);
-        completeHabitAuto("temas", `Sessão de foco (${mins} min)`);
-        showToast(`Sessão de ${mins} min salva!`);
+        const xpGain = exactMins >= 0.25 ? Math.max(1, Math.round(exactMins * 2)) : 0;
+        addXP(xpGain, exactMins, `Foco & Estudos (${prettyDur})`);
+        if (exactMins >= 0.5) completeHabitAuto("temas", `Sessão de foco (${prettyDur})`);
+        showToast(`Sessão de ${prettyDur} salva!`);
       });
     }
     const swResetBtn = document.getElementById("stopwatch-reset");
@@ -12234,14 +12316,15 @@
 
     const saveReadSw = () => {
       if (readSwSec === 0) return;
-      const mins = Math.max(1, Math.round(readSwSec / 60));
+      const exactMins = +(readSwSec / 60).toFixed(4);
+      const prettyDur = formatMinutesExact(exactMins, true);
       clearInterval(readSwInt);
       readSwInt = null;
       readSwSec = 0;
       closeStopwatchFocusOnly();
       syncReadSwUI();
-      addReadingMinutes(mins);
-      showToast(`Leitura de ${mins} min registrada!`);
+      addReadingMinutes(exactMins);
+      showToast(`Leitura de ${prettyDur} registrada!`);
     };
 
     ["read-sw-toggle", "read-view-sw-toggle"].forEach((id) => {
@@ -12306,10 +12389,10 @@
           openLangSessionModal(15);
           return;
         }
-        const mins = Math.max(1, Math.round(langSwSec / 60));
+        const exactMins = +(langSwSec / 60).toFixed(4);
         if (langSwInt) pauseLangSw();
         closeStopwatchFocusOnly();
-        openLangSessionModal(mins, () => {
+        openLangSessionModal(exactMins, () => {
           clearInterval(langSwInt);
           langSwInt = null;
           langSwSec = 0;
@@ -12385,12 +12468,19 @@
 
     const destModal = document.getElementById("save-timer-dest-modal");
     const destMinsInp = document.getElementById("dest-minutes-input");
+    let pendingUniExactMins = 0;
+    let pendingUniDisplayVal = "";
     const openDestModal = () => {
       if (!destModal) return;
       if (uniSwInt) pauseUniSw();
       closeStopwatchFocusOnly();
-      const mins = Math.max(1, Math.round(uniSwSec / 60));
-      if (destMinsInp) destMinsInp.value = String(mins);
+      pendingUniExactMins = +(uniSwSec / 60).toFixed(4);
+      pendingUniDisplayVal = pendingUniExactMins < 1 ? pendingUniExactMins.toFixed(2) : String(Math.round(pendingUniExactMins * 100) / 100);
+      if (destMinsInp) {
+        destMinsInp.step = "any";
+        destMinsInp.min = "0.01";
+        destMinsInp.value = pendingUniDisplayVal;
+      }
       const langLbl = document.getElementById("dest-lang-label");
       const hobbyLbl = document.getElementById("dest-hobby-label");
       if (langLbl) langLbl.textContent = `Idiomas (${getActiveLanguage().name})`;
@@ -12425,7 +12515,12 @@
     document.querySelectorAll("[data-save-dest]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const dest = btn.dataset.saveDest;
-        const mins = Math.max(1, parseInt(destMinsInp?.value || "1", 10) || 1);
+        const typedVal = (destMinsInp?.value || "").trim();
+        const mins = typedVal === pendingUniDisplayVal && pendingUniExactMins > 0
+          ? pendingUniExactMins
+          : +(Math.max(1 / 60, parseFloat(typedVal) || 1)).toFixed(4);
+        const prettyDur = formatMinutesExact(mins, true);
+        const xpGain = mins >= 0.25 ? Math.max(1, Math.round(mins * 2)) : 0;
         uniSwSec = 0;
         clearInterval(uniSwInt);
         uniSwInt = null;
@@ -12433,43 +12528,43 @@
         if (destModal) destModal.hidden = true;
 
         if (dest === "temas") {
-          addXP(mins * 2, mins);
-          completeHabitAuto("temas", `Sessão de foco (${mins} min)`);
-          showToast(`${mins} min salvos em Temas & Estudos!`);
+          addXP(xpGain, mins, `Foco · Temas (${prettyDur})`);
+          if (mins >= 0.5) completeHabitAuto("temas", `Sessão de foco (${prettyDur})`);
+          showToast(`${prettyDur} salvos em Temas & Estudos!`);
         } else if (dest === "idiomas") {
           openLangSessionModal(mins);
         } else if (dest === "leitura") {
           addReadingMinutes(mins);
-          showToast(`${mins} min salvos em Leitura de Livros!`);
+          showToast(`${prettyDur} salvos em Leitura de Livros!`);
         } else if (dest === "hobbies") {
           const hobby = getActiveHobby();
           hobby.sessionsThisWeek = (hobby.sessionsThisWeek || 0) + 1;
-          hobby.minutes = (hobby.minutes || 0) + mins;
-          addXP(mins * 2, mins);
+          hobby.minutes = +(Number(hobby.minutes || 0) + mins).toFixed(4);
+          addXP(xpGain, mins, `Hobby · ${hobby.name} (${prettyDur})`);
           scheduleSave();
           renderHobbies();
-          completeHabitAuto("hobby", `${hobby.name} (${mins} min)`);
-          showToast(`${mins} min salvos em ${hobby.name}!`);
+          if (mins >= 0.5) completeHabitAuto("hobby", `${hobby.name} (${prettyDur})`);
+          showToast(`${prettyDur} salvos em ${hobby.name}!`);
         } else if (dest === "digitacao") {
-          addXP(mins * 2, mins);
-          completeHabitAuto("digitacao", `Treino de digitação (${mins} min)`);
-          showToast(`${mins} min salvos em Digitação!`);
+          addXP(xpGain, mins, `Digitação (${prettyDur})`);
+          if (mins >= 0.5) completeHabitAuto("digitacao", `Treino de digitação (${prettyDur})`);
+          showToast(`${prettyDur} salvos em Digitação!`);
         } else if (dest === "exercicios") {
           if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
           state.workouts.entries.unshift({
             id: "wk_" + uid(),
             type: "Treino cronometrado",
             date: todayKey(),
-            duration: mins,
+            duration: +(mins.toFixed(2)),
             intensity: "Moderada",
             notes: "",
             createdAt: new Date().toISOString()
           });
-          addXP(mins * 2, mins);
+          addXP(xpGain, mins, `Exercício (${prettyDur})`);
           scheduleSave();
           renderWorkouts();
-          completeHabitAuto("exercicio", `Treino (${mins} min)`);
-          showToast(`${mins} min salvos em Exercícios!`);
+          if (mins >= 0.5) completeHabitAuto("exercicio", `Treino (${prettyDur})`);
+          showToast(`${prettyDur} salvos em Exercícios!`);
         }
       });
     });
@@ -12661,8 +12756,8 @@
           ? `Idiomas (${getActiveLanguage().name})`
           : "Estudos";
       if (adjustTitle) adjustTitle.textContent = `Ajustar Tempo · ${label}`;
-      if (adjustSummary) adjustSummary.textContent = `Hoje: ${todayM} min · Semana: ${weekM} min`;
-      if (adjustRemoveInp) adjustRemoveInp.value = String(Math.min(15, Math.max(1, todayM || weekM || 15)));
+      if (adjustSummary) adjustSummary.textContent = `Hoje: ${formatMinutesExact(todayM, true)} · Semana: ${formatMinutesExact(weekM, true)}`;
+      if (adjustRemoveInp) adjustRemoveInp.value = String(Math.min(15, Math.max(1, Math.round(todayM || weekM || 15))));
       adjustModal.hidden = false;
     };
 
@@ -15327,7 +15422,7 @@
   }
 
   // ==================== ATMOSPHERIC THEME ANIMATIONS & MOUSE TRAIL ENGINE ====================
-  const SPECIAL_AMBIENT_THEMES = new Set(["vampiresco", "floresta", "princesas", "fofinho"]);
+  const SPECIAL_AMBIENT_THEMES = new Set(["vampiresco", "floresta", "princesas", "fofinho", "bruxa"]);
 
   function buildAmbientLayerForTheme(themeId) {
     const layer = document.getElementById("theme-ambient-layer");
@@ -15429,6 +15524,25 @@
         else if (kind === 1) el.innerHTML = candySvg("#F9A8D4", "#FEF08A");
         else if (kind === 2) el.innerHTML = cupcakeSvg;
         else el.innerHTML = heartSvg(i % 3 === 0 ? "#93C5FD" : i % 3 === 1 ? "#F9A8D4" : "#FDE047");
+        frag.appendChild(el);
+      }
+    } else if (themeId === "bruxa") {
+      // Chapéus de bruxa, poções brilhantes, luas crescentes e estrelas místicas
+      const hatSvg = `<svg viewBox="0 0 36 28" width="100%" height="100%"><path d="M9 22 L18 3 L27 22 Z" fill="#4C1D95" stroke="#C084FC" stroke-width="1.2"/><ellipse cx="18" cy="22" rx="16" ry="3.6" fill="#2E1065" stroke="#C084FC" stroke-width="1.1"/><rect x="13" y="16" width="10" height="3" rx="1" fill="#FBBF24"/></svg>`;
+      const potionSvg = `<svg viewBox="0 0 26 30" width="100%" height="100%"><rect x="10" y="3" width="6" height="5" rx="1" fill="#C084FC"/><circle cx="13" cy="18" r="9" fill="#1E1B4B" stroke="#C084FC" stroke-width="1.3"/><path d="M5.5 19 A8 8 0 0 0 20.5 19 Z" fill="#10B981"/><circle cx="11" cy="15" r="1.4" fill="#6EE7B7"/><circle cx="15" cy="13" r="1.1" fill="#A7F3D0"/></svg>`;
+      const moonSvg = `<svg viewBox="0 0 26 26" width="100%" height="100%"><path d="M16 3 A10 10 0 1 0 23 19 A8 8 0 1 1 16 3 Z" fill="#FDE047"/></svg>`;
+      for (let i = 0; i < 11; i++) {
+        const el = document.createElement("div");
+        el.className = "ambient-floater ambient-princess";
+        const kind = i % 3;
+        const size = kind === 2 ? Math.round(rand(18, 26)) : Math.round(rand(24, 34));
+        el.style.width = `${size}px`;
+        el.style.height = `${Math.round(size * 0.9)}px`;
+        el.style.left = `${Math.round(rand(4, 94))}vw`;
+        el.style.animationDuration = `${rand(14, 26).toFixed(1)}s`;
+        el.style.animationDelay = `${(-rand(0, 22)).toFixed(1)}s`;
+        el.style.setProperty("--amb-op", rand(0.26, 0.44).toFixed(2));
+        el.innerHTML = kind === 0 ? hatSvg : kind === 1 ? potionSvg : moonSvg;
         frag.appendChild(el);
       }
     }
@@ -15550,6 +15664,27 @@
           p.style.setProperty("--tr-dy", `${-12 - Math.random() * 22}px`);
           p.style.setProperty("--tr-rot", `${(Math.random() - 0.5) * 80}deg`);
           p.style.setProperty("--tr-dur", `${620 + Math.random() * 300}ms`);
+        } else if (themeId === "bruxa") {
+          // Bolhinhas borbulhantes de poção verde/roxa + faíscas místicas subindo do caldeirãozinho
+          if (Math.random() < 0.65) {
+            const sz = 6 + Math.random() * 6;
+            const isGreen = Math.random() < 0.62;
+            p.style.width = `${sz}px`;
+            p.style.height = `${sz}px`;
+            p.style.borderRadius = "9999px";
+            p.style.border = `1.5px solid ${isGreen ? "#34D399" : "#C084FC"}`;
+            p.style.background = isGreen ? "rgba(16, 185, 129, 0.35)" : "rgba(192, 132, 252, 0.35)";
+            p.style.boxShadow = isGreen ? "0 0 8px rgba(52, 211, 153, 0.7)" : "0 0 8px rgba(192, 132, 252, 0.7)";
+          } else {
+            p.textContent = Math.random() < 0.5 ? "✦" : "☾";
+            p.style.color = Math.random() < 0.5 ? "#34D399" : "#FDE047";
+            p.style.fontSize = `${10 + Math.random() * 6}px`;
+            p.style.textShadow = "0 0 8px rgba(168, 85, 247, 0.8)";
+          }
+          p.style.setProperty("--tr-dx", `${(Math.random() - 0.5) * 26}px`);
+          p.style.setProperty("--tr-dy", `${-18 - Math.random() * 26}px`);
+          p.style.setProperty("--tr-rot", `${(Math.random() - 0.5) * 90}deg`);
+          p.style.setProperty("--tr-dur", `${640 + Math.random() * 340}ms`);
         }
 
         document.body.appendChild(p);
@@ -15564,6 +15699,268 @@
     );
   }
 
+  // ==================== XP, NÍVEIS & LOJA DE RECOMPENSAS PESSOAIS ====================
+  const XP_LEVEL_TITLES = [
+    "Despertar", "Curiosa", "Focada", "Constante", "Estrategista",
+    "Mente Ágil", "Luminosa", "Mestra Cognitiva", "Alquimista Mental",
+    "Visionária", "Sábia", "Lendária"
+  ];
+
+  const XP_EARN_RULES = [
+    { icon: "timer", label: "Cronômetro de Foco (Estudos, Leitura, Idiomas, Hobbies)", value: "+2 XP / min" },
+    { icon: "checklist", label: "Concluir uma tarefa na Agenda", value: "+10 XP" },
+    { icon: "task_alt", label: "Marcar um hábito concluído", value: "+15 XP" },
+    { icon: "edit_calendar", label: "Registrar entrada no Diário", value: "+20 XP" },
+    { icon: "volunteer_activism", label: "Registrar Bíblia / Devocional", value: "+20 XP" },
+    { icon: "keyboard", label: "Finalizar sessão de Digitação", value: "+20 XP" },
+    { icon: "fitness_center", label: "Registrar Exercício Físico", value: "+25 XP" },
+    { icon: "menu_book", label: "Criar Caderno, Gravar Áudio ou Melhorar com IA", value: "+25 a +35 XP" },
+    { icon: "extension", label: "Vencer um Jogo Cognitivo do dia", value: "+30 a +50 XP" }
+  ];
+
+  function getLevelTitle(lvl) {
+    return XP_LEVEL_TITLES[Math.min(XP_LEVEL_TITLES.length - 1, Math.max(0, lvl - 1))];
+  }
+
+  function renderXPView() {
+    const xpTotal = state.xp || 0;
+    const xpSpent = getXpSpent();
+    const xpAvail = getXpAvailable();
+    const level = Math.max(1, Math.floor(xpTotal / 200) + 1);
+    const curLevelBase = (level - 1) * 200;
+    const nextLevelTarget = level * 200;
+    const xpInLevel = xpTotal - curLevelBase;
+    const pctNext = Math.min(100, Math.round((xpInLevel / 200) * 100));
+    const missingNext = Math.max(0, nextLevelTarget - xpTotal);
+
+    const availEl = document.getElementById("xp-view-available");
+    const spentSub = document.getElementById("xp-view-spent-sub");
+    const totalEl = document.getElementById("xp-view-total");
+    const lvlTitleEl = document.getElementById("xp-view-level-title");
+    const nextPctEl = document.getElementById("xp-view-next-pct");
+    const lvlBarEl = document.getElementById("xp-view-level-bar");
+    const nextLblEl = document.getElementById("xp-view-next-label");
+
+    if (availEl) availEl.textContent = `${xpAvail.toLocaleString("pt-BR")} XP`;
+    if (spentSub) spentSub.textContent = `${xpSpent.toLocaleString("pt-BR")} XP resgatados em recompensas`;
+    if (totalEl) totalEl.textContent = `${xpTotal.toLocaleString("pt-BR")} XP`;
+    if (lvlTitleEl) lvlTitleEl.textContent = `Nível ${level} · ${getLevelTitle(level)}`;
+    if (nextPctEl) nextPctEl.textContent = `${pctNext}%`;
+    if (lvlBarEl) lvlBarEl.style.width = `${pctNext}%`;
+    if (nextLblEl) nextLblEl.textContent = `Faltam ${missingNext.toLocaleString("pt-BR")} XP para o Nível ${level + 1} (${nextLevelTarget.toLocaleString("pt-BR")} XP)`;
+
+    // 1. Rewards Grid
+    const gridEl = document.getElementById("xp-rewards-grid");
+    if (gridEl) {
+      const rewards = (state.xpRewards || []).slice().sort((a, b) => (Number(a.cost) || 0) - (Number(b.cost) || 0));
+      gridEl.innerHTML = rewards.length
+        ? rewards
+            .map((r) => {
+              const cost = Math.max(1, Number(r.cost) || 100);
+              const canAfford = xpAvail >= cost;
+              const pct = Math.min(100, Math.round((xpAvail / cost) * 100));
+              const missing = Math.max(0, cost - xpAvail);
+              return `<div class="p-4 rounded-xl border flex flex-col justify-between gap-3 transition-colors ${
+                canAfford
+                  ? "bg-light-primary-container/25 dark:bg-dark-primary-container/25 border-vibrant-rose/45"
+                  : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+              }">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex items-start gap-2.5 min-w-0">
+                    <span class="text-2xl leading-none shrink-0 mt-0.5">${escapeHtml(r.emoji || "🎁")}</span>
+                    <div class="min-w-0">
+                      <h3 class="font-title text-title-md leading-snug">${escapeHtml(r.title)}</h3>
+                      ${r.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(r.note)}</p>` : ""}
+                    </div>
+                  </div>
+                  <button type="button" data-del-reward="${escapeHtml(r.id)}" title="Remover recompensa" class="text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                    <span class="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between text-[11px] font-mono">
+                    <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${cost.toLocaleString("pt-BR")} XP</span>
+                    <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${canAfford ? "Liberado! ✨" : `Faltam ${missing.toLocaleString("pt-BR")} XP`}</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
+                    <div class="h-full rounded-full ${canAfford ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${pct}%"></div>
+                  </div>
+                  <button type="button" data-redeem-reward="${escapeHtml(r.id)}" ${canAfford ? "" : "disabled"} class="mt-1 w-full py-2 px-3 rounded-md font-label text-label-sm transition-opacity ${
+                canAfford
+                  ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 cursor-pointer"
+                  : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant opacity-55 cursor-not-allowed"
+              }">${canAfford ? "Resgatar recompensa ✨" : `Bloqueado (${pct}%)`}</button>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="col-span-full font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Adicione acima suas recompensas pessoais (doce, compra de R$ 50, livro novo...).</p>`;
+
+      gridEl.querySelectorAll("[data-redeem-reward]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const r = (state.xpRewards || []).find((x) => x.id === btn.dataset.redeemReward);
+          if (!r) return;
+          const cost = Math.max(1, Number(r.cost) || 100);
+          if (getXpAvailable() < cost) {
+            showToast("XP disponível insuficiente para esta recompensa.");
+            return;
+          }
+          if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
+          state.xpRedemptions.unshift({
+            id: "red_" + uid(),
+            rewardId: r.id,
+            emoji: r.emoji || "🎁",
+            title: r.title,
+            note: r.note || "",
+            cost,
+            date: todayKey(),
+            time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+          });
+          scheduleSave();
+          renderHeaderAndDashboard();
+          renderXPView();
+          showToast(`🎉 Recompensa "${r.title}" liberada! Aproveite sem culpa!`);
+        });
+      });
+
+      gridEl.querySelectorAll("[data-del-reward]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.xpRewards = (state.xpRewards || []).filter((x) => x.id !== btn.dataset.delReward);
+          scheduleSave();
+          renderXPView();
+          showToast("Recompensa removida.");
+        });
+      });
+    }
+
+    // 2. Levels Track (1 .. max(12, level + 3))
+    const trackEl = document.getElementById("xp-levels-track");
+    if (trackEl) {
+      const maxLvl = Math.max(12, level + 3);
+      let html = "";
+      for (let l = 1; l <= maxLvl; l++) {
+        const req = (l - 1) * 200;
+        const reached = xpTotal >= req;
+        const isCurrent = l === level;
+        html += `<div class="p-3 rounded-lg border flex flex-col gap-1 ${
+          isCurrent
+            ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose text-light-on-primary-container dark:text-dark-on-primary-container"
+            : reached
+            ? "bg-light-surface-container dark:bg-dark-surface-container border-success/40"
+            : "bg-light-surface-container/50 dark:bg-dark-surface-container/50 border-light-outline-variant dark:border-dark-outline-variant opacity-70"
+        }">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-label text-label-sm font-bold">Nível ${l}</span>
+            <span class="font-mono text-[10px]">${isCurrent ? "★ Atual" : reached ? "✓" : "🔒"}</span>
+          </div>
+          <span class="font-body text-[12px] font-medium truncate">${escapeHtml(getLevelTitle(l))}</span>
+          <span class="font-mono text-[11px] opacity-80">${req.toLocaleString("pt-BR")} XP</span>
+        </div>`;
+      }
+      trackEl.innerHTML = html;
+    }
+
+    // 3. Earn Guide
+    const earnEl = document.getElementById("xp-earn-guide");
+    if (earnEl && !earnEl.dataset.ready) {
+      earnEl.dataset.ready = "1";
+      earnEl.innerHTML = XP_EARN_RULES.map(
+        (rule) => `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink shrink-0">${rule.icon}</span>
+            <span class="font-body text-[13px] leading-snug">${escapeHtml(rule.label)}</span>
+          </div>
+          <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">${escapeHtml(rule.value)}</span>
+        </div>`
+      ).join("");
+    }
+
+    // 4. Redemptions History
+    const redEl = document.getElementById("xp-redemptions-list");
+    if (redEl) {
+      const reds = state.xpRedemptions || [];
+      redEl.innerHTML = reds.length
+        ? reds
+            .map((r) => {
+              const dt = r.date ? r.date.split("-").reverse().slice(0, 2).join("/") : "";
+              return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-lg shrink-0">${escapeHtml(r.emoji || "🎁")}</span>
+                  <div class="min-w-0">
+                    <p class="font-body text-body-md font-medium truncate">${escapeHtml(r.title)}</p>
+                    <p class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${dt}${r.time ? ` · ${r.time}` : ""} · -${Number(r.cost || 0).toLocaleString("pt-BR")} XP</p>
+                  </div>
+                </div>
+                <button type="button" data-refund-red="${escapeHtml(r.id)}" title="Estornar XP e cancelar resgate" class="px-2 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[11px] cursor-pointer shrink-0">Estornar</button>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Nenhum resgate feito ainda. Quando liberar uma recompensa acima, ela fica registrada aqui!</p>`;
+
+      redEl.querySelectorAll("[data-refund-red]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.xpRedemptions = (state.xpRedemptions || []).filter((x) => x.id !== btn.dataset.refundRed);
+          scheduleSave();
+          renderHeaderAndDashboard();
+          renderXPView();
+          showToast("Resgate estornado — XP devolvido ao seu saldo!");
+        });
+      });
+    }
+
+    // 5. Recent XP Log
+    const logEl = document.getElementById("xp-history-log");
+    if (logEl) {
+      const logs = state.xpLog || [];
+      logEl.innerHTML = logs.length
+        ? logs
+            .slice(0, 30)
+            .map((l) => {
+              const dt = l.date ? l.date.split("-").reverse().slice(0, 2).join("/") : "";
+              return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="min-w-0">
+                  <p class="font-body text-[13px] truncate">${escapeHtml(l.reason || "Atividade")}</p>
+                  <p class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${dt}${l.time ? ` · ${l.time}` : ""}</p>
+                </div>
+                <span class="font-mono text-[12px] font-semibold text-success shrink-0">+${Number(l.points || 0)} XP</span>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-4 text-center">Seus próximos ganhos de XP aparecerão detalhados aqui automaticamente.</p>`;
+    }
+  }
+
+  function initXPRewardsView() {
+    const toggleBtn = document.getElementById("xp-toggle-new-reward-btn");
+    const form = document.getElementById("xp-new-reward-form");
+    if (toggleBtn && form) {
+      toggleBtn.addEventListener("click", () => {
+        form.hidden = !form.hidden;
+        if (!form.hidden) document.getElementById("xp-reward-title")?.focus();
+      });
+    }
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const emoji = (document.getElementById("xp-reward-emoji")?.value || "").trim() || "🎁";
+        const title = (document.getElementById("xp-reward-title")?.value || "").trim();
+        const cost = Math.max(10, parseInt(document.getElementById("xp-reward-cost")?.value || "100", 10) || 100);
+        const note = (document.getElementById("xp-reward-note")?.value || "").trim();
+        if (!title) return;
+        if (!Array.isArray(state.xpRewards)) state.xpRewards = [];
+        state.xpRewards.push({ id: "rew_" + uid(), emoji, title, cost, note });
+        scheduleSave();
+        renderXPView();
+        form.reset();
+        const emojiEl = document.getElementById("xp-reward-emoji");
+        if (emojiEl) emojiEl.value = "🎁";
+        form.hidden = true;
+        showToast(`Recompensa "${emoji} ${title}" (${cost} XP) criada!`);
+      });
+    }
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
@@ -15571,6 +15968,7 @@
   initBugReportDrawer();
   initGlobalThemedPickers();
   initThemeEffectsEngine();
+  initXPRewardsView();
   initTypingTrainer();
   initSudoku();
   initStroop();

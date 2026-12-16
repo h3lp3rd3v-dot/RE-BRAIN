@@ -354,6 +354,42 @@
   background-attachment: fixed;
 }
 
+/* 5. Bruxa (Místico · Ametista + Poção Esmeralda + Lua & Caldeirãozinho) */
+[data-theme-color="bruxa"] {
+  --c-accent: 147 51 234;           /* #9333EA Ametista Mística */
+  --c-accent-dark: 192 132 252;     /* #C084FC Lavanda Lunar */
+  --c-tint: 243 232 255;
+  --c-soft: 216 180 254;
+  --c-light-bg: 249 245 255;
+  --c-light-container: 243 236 254;
+  --c-light-outline-v: 229 212 250;
+  --c-light-primary: 126 34 206;
+  --c-light-on-primary: 255 255 255;
+  --c-light-on-primary-c: 76 29 149;
+  --c-dark-bg: 15 9 26;             /* #0F091A Noite Mística */
+  --c-dark-surface: 26 16 43;       /* #1A102B */
+  --c-dark-container: 37 24 61;
+  --c-dark-outline-v: 68 46 105;
+  --c-dark-on-primary: 28 11 52;
+  --c-dark-primary-c: 65 34 108;
+  --c-dark-on-primary-c: 243 232 255;
+}
+
+[data-theme-color="bruxa"] body {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%239333EA' stroke-opacity='0.14' stroke-width='1.1'%3E%3Cpath d='M165 44 A16 16 0 1 0 183 62 A12 12 0 1 1 165 44 Z' fill='%23FDE047' fill-opacity='0.16' stroke='none'/%3E%3Cpath d='M52 162 L66 122 L80 162 Z M40 164 Q66 156 92 164' fill='%237E22CE' fill-opacity='0.09'/%3E%3Ccircle cx='186' cy='176' r='3.5' fill='%2310B981' fill-opacity='0.22' stroke='none'/%3E%3Ccircle cx='194' cy='166' r='2' fill='%23A855F7' fill-opacity='0.22' stroke='none'/%3E%3Cpath d='M48 56 L50 61 L55 63 L50 65 L48 70 L46 65 L41 63 L46 61 Z' fill='%23F59E0B' fill-opacity='0.18' stroke='none'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(145deg, #F5EEFF 0%, #EFFDF7 52%, #FAF5FF 100%);
+  background-attachment: fixed;
+}
+
+.dark[data-theme-color="bruxa"] body {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23C084FC' stroke-opacity='0.15' stroke-width='1.1'%3E%3Cpath d='M165 44 A16 16 0 1 0 183 62 A12 12 0 1 1 165 44 Z' fill='%23FDE047' fill-opacity='0.14' stroke='none'/%3E%3Cpath d='M52 162 L66 122 L80 162 Z M40 164 Q66 156 92 164' fill='%23A855F7' fill-opacity='0.10'/%3E%3Ccircle cx='186' cy='176' r='3.5' fill='%2334D399' fill-opacity='0.24' stroke='none'/%3E%3Ccircle cx='194' cy='166' r='2' fill='%23C084FC' fill-opacity='0.26' stroke='none'/%3E%3Cpath d='M48 56 L50 61 L55 63 L50 65 L48 70 L46 65 L41 63 L46 61 Z' fill='%23FDE68A' fill-opacity='0.20' stroke='none'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(ellipse at top right, rgba(16, 185, 129, 0.11), transparent 52%),
+    radial-gradient(ellipse at bottom left, rgba(147, 51, 234, 0.16), transparent 58%);
+  background-attachment: fixed;
+}
+
 .material-symbols-outlined {
   display: inline-block;
   width: 1em;
@@ -676,6 +712,7 @@ html {
 [data-theme-color="floresta"] .focus-brain-art { filter: hue-rotate(138deg) saturate(2.6) contrast(1.06) brightness(0.9); }
 [data-theme-color="princesas"] .focus-brain-art { filter: hue-rotate(285deg) saturate(2.1) contrast(1.04) brightness(1.0); }
 [data-theme-color="fofinho"] .focus-brain-art { filter: hue-rotate(322deg) saturate(1.9) contrast(1.02) brightness(1.04); }
+[data-theme-color="bruxa"] .focus-brain-art { filter: hue-rotate(266deg) saturate(2.5) contrast(1.08) brightness(0.95); }
 [data-theme-color="rainbow"] .focus-brain-art { animation: focusRainbowHue 14s linear infinite; }
 
 .dark[data-theme-color="verde"] .focus-brain-art { filter: invert(1) hue-rotate(320deg) saturate(2.6) brightness(1.06); }
@@ -687,6 +724,7 @@ html {
 .dark[data-theme-color="floresta"] .focus-brain-art { filter: invert(1) hue-rotate(318deg) saturate(2.6) brightness(1.04); }
 .dark[data-theme-color="princesas"] .focus-brain-art { filter: invert(1) hue-rotate(105deg) saturate(2.2) brightness(1.08); }
 .dark[data-theme-color="fofinho"] .focus-brain-art { filter: invert(1) hue-rotate(142deg) saturate(2.0) brightness(1.1); }
+.dark[data-theme-color="bruxa"] .focus-brain-art { filter: invert(1) hue-rotate(86deg) saturate(2.8) brightness(1.08); }
 .dark[data-theme-color="rainbow"] .focus-brain-art { animation: focusRainbowHueDark 14s linear infinite; }
 
 @keyframes focusRainbowHue {
@@ -936,6 +974,18 @@ html[data-theme-cursor="on"][data-theme-color="fofinho"] button,
 html[data-theme-cursor="on"][data-theme-color="fofinho"] select,
 html[data-theme-cursor="on"][data-theme-color="fofinho"] label.cursor-pointer {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 23 C14 23 4 16.5 4 10.5 C4 7.2 6.6 5 9.5 5 C11.4 5 13 6 14 7.5 C15 6 16.6 5 18.5 5 C21.4 5 24 7.2 24 10.5 C24 16.5 14 23 14 23 Z' fill='%23F472B6' stroke='%23FFFFFF' stroke-width='1.5'/%3E%3Ccircle cx='10' cy='9.5' r='1.4' fill='%23FEF08A'/%3E%3C/svg%3E") 14 12, pointer;
+}
+
+/* Bruxa: caldeirãozinho borbulhando poção mágica verde e roxa! */
+html[data-theme-cursor="on"][data-theme-color="bruxa"],
+html[data-theme-cursor="on"][data-theme-color="bruxa"] body {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Ccircle cx='11' cy='6' r='2.1' fill='%2334D399'/%3E%3Ccircle cx='17.5' cy='4' r='1.6' fill='%23C084FC'/%3E%3Ccircle cx='20' cy='8' r='1.5' fill='%236EE7B7'/%3E%3Cellipse cx='15' cy='11.5' rx='8.5' ry='2.4' fill='%2310B981' stroke='%23A855F7' stroke-width='1.1'/%3E%3Cpath d='M7 12 C5 17 7 24 15 24 C23 24 25 17 23 12 Z' fill='%231E132F' stroke='%23C084FC' stroke-width='1.4'/%3E%3Crect x='6' y='10.2' width='18' height='2.6' rx='1.3' fill='%232E1A47' stroke='%23C084FC' stroke-width='1'/%3E%3Cline x1='10' y1='23.5' x2='8.5' y2='27' stroke='%23C084FC' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='20' y1='23.5' x2='21.5' y2='27' stroke='%23C084FC' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 15 11, auto;
+}
+html[data-theme-cursor="on"][data-theme-color="bruxa"] a,
+html[data-theme-cursor="on"][data-theme-color="bruxa"] button,
+html[data-theme-cursor="on"][data-theme-color="bruxa"] select,
+html[data-theme-cursor="on"][data-theme-color="bruxa"] label.cursor-pointer {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M15 1 L16.5 4.8 L20.2 6 L16.5 7.2 L15 11 L13.5 7.2 L9.8 6 L13.5 4.8 Z' fill='%23FDE047'/%3E%3Ccircle cx='9.5' cy='8.5' r='1.8' fill='%2334D399'/%3E%3Ccircle cx='21' cy='8.5' r='1.7' fill='%2334D399'/%3E%3Cellipse cx='15' cy='12.5' rx='8.5' ry='2.4' fill='%2334D399' stroke='%23FDE047' stroke-width='1.1'/%3E%3Cpath d='M7 13 C5 18 7 24.5 15 24.5 C23 24.5 25 18 23 13 Z' fill='%233B1764' stroke='%23FDE047' stroke-width='1.4'/%3E%3Crect x='6' y='11.2' width='18' height='2.6' rx='1.3' fill='%234C1D95' stroke='%23FDE047' stroke-width='1'/%3E%3Cline x1='10' y1='24' x2='8.5' y2='27.5' stroke='%23FDE047' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='20' y1='24' x2='21.5' y2='27.5' stroke='%23FDE047' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 15 10, pointer;
 }
 
 /* ==================== FLOATING AMBIENT THEME ANIMATIONS ==================== */

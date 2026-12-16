@@ -98,7 +98,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=11">
+  <link rel="stylesheet" href="/static/styles.css?v=12">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -233,6 +233,15 @@
                 </button>
               </li>
               <li>
+                <button type="button" data-nav="xp" class="nav-item w-full flex items-center justify-between gap-2 px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
+                  <span class="flex items-center gap-gutter-md">
+                    <span class="material-symbols-outlined text-headline-md" aria-hidden="true">emoji_events</span>
+                    <span class="font-label text-label-lg">XP &amp; Recompensas</span>
+                  </span>
+                  <span id="sidebar-xp-avail-pill" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0 XP</span>
+                </button>
+              </li>
+              <li>
                 <button type="button" data-nav="financeiro" class="nav-item w-full flex items-center justify-between gap-2 px-gutter-md py-gutter-sm rounded-md text-left transition-colors duration-state-change cursor-pointer">
                   <span class="flex items-center gap-gutter-md">
                     <span class="material-symbols-outlined text-headline-md" aria-hidden="true">account_balance_wallet</span>
@@ -249,22 +258,22 @@
 
       <!-- Bottom Daily Focus + XP + Settings Gear -->
       <div class="flex flex-col gap-gutter-sm pt-gutter-md">
-        <button type="button" data-nav="configuracoes" title="Clique para ajustar suas metas diárias e semanais" class="w-full text-left px-gutter-md py-gutter-sm rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 transition-colors cursor-pointer flex flex-col gap-1.5">
-          <div>
+        <div class="w-full rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant overflow-hidden flex flex-col">
+          <button type="button" data-nav="configuracoes" title="Clique para ajustar suas metas diárias e semanais" class="w-full text-left px-gutter-md py-gutter-sm hover:bg-light-primary-container/30 dark:hover:bg-dark-primary-container/30 transition-colors cursor-pointer">
             <div class="flex items-center justify-between">
               <p class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Meta diária</p>
               <span id="sidebar-goal-pct" class="font-mono text-mono-sm text-light-primary dark:text-soft-neon-pink">0%</span>
             </div>
-            <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0 / 115 min hoje</p>
-          </div>
-          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-light-outline-variant/70 dark:border-dark-outline-variant/70">
+            <p id="sidebar-goal-text" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface tabular-nums">0m 00s / 115 min hoje</p>
+          </button>
+          <button type="button" data-nav="xp" title="Abrir XP, níveis e recompensas" class="w-full flex items-center justify-between gap-2 px-gutter-md py-2 border-t border-light-outline-variant/70 dark:border-dark-outline-variant/70 hover:bg-light-primary-container/40 dark:hover:bg-dark-primary-container/40 transition-colors cursor-pointer">
             <span class="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-light-primary dark:text-soft-neon-pink">
               <span class="material-symbols-outlined text-[15px]">stars</span>
               <span id="sidebar-xp-text">0 XP</span>
             </span>
             <span id="sidebar-level-badge" class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Nível 1</span>
-          </div>
-        </button>
+          </button>
+        </div>
 
         <button id="sidebar-pwa-install-btn" type="button" class="w-full flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-left transition-colors duration-state-change cursor-pointer hover:opacity-90">
           <span class="material-symbols-outlined text-headline-md" aria-hidden="true">install_mobile</span>
@@ -315,11 +324,11 @@
               <span id="save-status-text">Salvo localmente</span>
             </span>
 
-            <!-- Cognitive XP Badge -->
-            <span role="status" class="inline-flex items-center gap-gutter-xs px-3.5 py-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none tabular-nums">
+            <!-- Cognitive XP Badge (opens XP & Recompensas) -->
+            <button type="button" data-nav="xp" title="Abrir XP, níveis e loja de recompensas" class="inline-flex items-center gap-gutter-xs px-3.5 py-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose/60 shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none tabular-nums cursor-pointer transition-colors">
               <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">local_fire_department</span>
               <span id="header-xp" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">0 XP</span>
-            </span>
+            </button>
 
             <!-- Bug Report & Suggestion Drawer Button -->
             <button id="open-bug-drawer-btn" type="button" title="Relatar problema ou sugestão de melhoria" aria-label="Relatar problema ou sugestão" class="relative inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-vibrant-rose dark:hover:text-soft-neon-pink hover:border-vibrant-rose/50 hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/50 transition-colors duration-state-change cursor-pointer">
@@ -2818,6 +2827,109 @@
         </section>
 
         <!-- ================================================================ -->
+        <!-- VIEW 5.9: XP, NÍVEIS & LOJA DE RECOMPENSAS PESSOAIS              -->
+        <!-- ================================================================ -->
+        <section id="view-xp" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Hero: Nível Atual, XP Total & Saldo Disponível para Resgatar -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+            <article class="p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Saldo Disponível</span>
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink text-[22px]">redeem</span>
+              </div>
+              <div>
+                <p id="xp-view-available" class="font-display text-display-md-mobile text-light-primary dark:text-soft-neon-pink tabular-nums">0 XP</p>
+                <p id="xp-view-spent-sub" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">0 XP resgatados em recompensas</p>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-title text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant">XP Total Acumulado</span>
+                <span class="material-symbols-outlined text-vibrant-rose dark:text-soft-neon-pink text-[22px]" style="font-variation-settings:'FILL' 1;">local_fire_department</span>
+              </div>
+              <div>
+                <p id="xp-view-total" class="font-display text-display-md-mobile text-light-on-surface dark:text-dark-on-surface tabular-nums">0 XP</p>
+                <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">Gastar saldo nunca diminui seu nível!</p>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span id="xp-view-level-title" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Nível 1 · Despertar</span>
+                <span id="xp-view-next-pct" class="font-mono text-mono-sm px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">0%</span>
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <div class="w-full h-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden">
+                  <div id="xp-view-level-bar" class="h-full rounded-full bg-light-primary dark:bg-dark-primary transition-all duration-300" style="width:0%"></div>
+                </div>
+                <p id="xp-view-next-label" class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Faltam 200 XP para o Nível 2</p>
+              </div>
+            </article>
+          </div>
+
+          <!-- Loja de Recompensas Pessoais -->
+          <article class="p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="font-headline text-headline-md">Minha Loja de Recompensas</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Troque seu XP disponível por mimos reais (um doce, café especial, liberação de compra de R$ 50, um livro novo...) — personalize como quiser!
+                </p>
+              </div>
+              <button id="xp-toggle-new-reward-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[16px]">add</span>
+                <span>Nova recompensa</span>
+              </button>
+            </div>
+
+            <form id="xp-new-reward-form" hidden class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-vibrant-rose/30">
+              <input id="xp-reward-emoji" type="text" maxlength="4" value="🎁" title="Emoji" class="sm:col-span-1 text-center rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2 py-2">
+              <input id="xp-reward-title" type="text" required placeholder="Ex.: Comprar um doce, Liberar compra de R$ 50..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+              <input id="xp-reward-cost" type="number" min="10" max="100000" step="10" required value="250" placeholder="XP" title="Custo em XP" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-2">
+              <input id="xp-reward-note" type="text" placeholder="Valor / detalhe (ex.: R$ 50)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
+              <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">Adicionar</button>
+            </form>
+
+            <div id="xp-rewards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md"></div>
+          </article>
+
+          <!-- Trilha de Níveis + Tabela de Quanto cada Atividade dá de XP -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+            <article class="lg:col-span-7 p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div>
+                <h2 class="font-headline text-headline-md">Trilha de Níveis</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Cada nível pede <strong>+200 XP</strong> acumulados. Seu nível só sobe — mesmo quando você resgata recompensas!
+                </p>
+              </div>
+              <div id="xp-levels-track" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+            </article>
+
+            <article class="lg:col-span-5 p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+              <div>
+                <h2 class="font-headline text-headline-md">Como Ganhar XP</h2>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Cada ação consciente no Re-Brain soma XP automaticamente:</p>
+              </div>
+              <div id="xp-earn-guide" class="flex flex-col gap-2"></div>
+            </article>
+          </div>
+
+          <!-- Histórico de Resgates & Extrato Recente de XP -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start">
+            <article class="p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <h2 class="font-headline text-headline-md">Histórico de Recompensas Resgatadas</h2>
+              <div id="xp-redemptions-list" class="flex flex-col gap-2 max-h-[320px] overflow-y-auto pr-1"></div>
+            </article>
+
+            <article class="p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+              <h2 class="font-headline text-headline-md">Extrato Recente de XP</h2>
+              <div id="xp-history-log" class="flex flex-col gap-2 max-h-[320px] overflow-y-auto pr-1"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================================================================ -->
         <!-- VIEW 6: CONFIGURAÇÕES, VOZ, IA & GOOGLE DRIVE                    -->
         <!-- ================================================================ -->
         <section id="view-configuracoes" class="app-view hidden grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
@@ -3943,6 +4055,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=32"></script>
+  <script src="/static/app.js?v=33"></script>
 </body>
 </html>
