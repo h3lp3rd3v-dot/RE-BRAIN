@@ -4,6 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Re-Brain — Espaço Cognitivo & Cadernos</title>
+  <script>
+    (function () {
+      try {
+        var boot = JSON.parse(localStorage.getItem("rebrain_theme_boot") || "null");
+        if (!boot) {
+          var st = JSON.parse(localStorage.getItem("rebrain_state_v2") || "null");
+          if (st) boot = { themeColor: st.themeColor, darkMode: !!st.darkMode, customThemeCursor: st.customThemeCursor !== false };
+        }
+        if (boot) {
+          if (boot.themeColor) document.documentElement.setAttribute("data-theme-color", boot.themeColor);
+          if (boot.darkMode) document.documentElement.classList.add("dark");
+          if (boot.customThemeCursor !== false) document.documentElement.setAttribute("data-theme-cursor", "on");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="icon" type="image/png" href="/static/favicon.png?v=1">
   <link rel="manifest" href="/manifest.json">
   <meta id="meta-theme-color" name="theme-color" content="#DB2777">
@@ -98,7 +114,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=13">
+  <link rel="stylesheet" href="/static/styles.css?v=14">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -2447,6 +2463,34 @@
         <!-- VIEW 5.2: BÍBLIA & DEVOCIONAL                                    -->
         <!-- ================================================================ -->
         <section id="view-biblia" class="app-view hidden flex flex-col gap-gutter-lg">
+          <!-- Cronômetro de Leitura Bíblica & Devocional -->
+          <article class="p-gutter-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+            <div class="flex items-center gap-3">
+              <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined">timer</span>
+              </span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Tempo de Devocional &amp; Leitura</span>
+                  <span id="bible-week-total" class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">Semana: 0m 00s</span>
+                </div>
+                <span id="bible-sw-display" class="font-mono text-headline-md tabular-nums">00:00:00</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="bible-sw-toggle" type="button" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+                <span id="bible-sw-icon" class="material-symbols-outlined text-[18px]">play_arrow</span>
+                <span id="bible-sw-label">Iniciar</span>
+              </button>
+              <button id="bible-sw-save" type="button" class="px-3 py-1.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Salvar</button>
+              <button id="bible-sw-reset" type="button" title="Reiniciar cronômetro da Bíblia" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface-variant hover:text-light-primary cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">restart_alt</span>
+                <span>Reiniciar</span>
+              </button>
+              <button id="bible-sw-add15" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm hover:opacity-90 cursor-pointer">+15m</button>
+            </div>
+          </article>
+
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
             <!-- Form: Registrar leitura bíblica / devocional -->
             <article class="lg:col-span-5 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
@@ -2477,19 +2521,39 @@
                   </label>
                   <label class="flex flex-col gap-1">
                     <span class="font-label text-label-sm">Versículo(s)</span>
-                    <input id="bible-verse-input" type="text" placeholder="Ex.: 1-6 (opcional)" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+                    <input id="bible-verse-input" type="text" placeholder="Ex.: 1 ou 1-6" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
                   </label>
                 </div>
 
-                <label class="flex flex-col gap-1">
-                  <span class="font-label text-label-sm">Versículo em destaque (opcional)</span>
-                  <input id="bible-highlight-input" type="text" placeholder="Trecho que mais falou com você hoje..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-                </label>
+                <!-- Busca automática de versículo em português (Bíblia online) -->
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-label text-label-sm">Versículo em destaque</span>
+                    <div class="flex items-center gap-1.5">
+                      <select id="bible-translation-select" aria-label="Tradução da Bíblia" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[11px] py-1 pl-2 pr-6">
+                        <option value="por_onbv">NBV (Moderna)</option>
+                        <option value="por_blj">Bíblia Livre</option>
+                      </select>
+                      <button id="bible-fetch-verse-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">
+                        <span class="material-symbols-outlined text-[14px]">auto_awesome</span>
+                        <span id="bible-fetch-verse-label">Buscar texto</span>
+                      </button>
+                    </div>
+                  </div>
+                  <textarea id="bible-highlight-input" rows="2" placeholder="Clique em 'Buscar texto' acima para preencher automaticamente ou digite seu versículo favorito..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-2.5 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
+                </div>
 
-                <label class="flex flex-col gap-1">
-                  <span class="font-label text-label-sm">Anotações / Devocional / Oração</span>
-                  <textarea id="bible-notes-input" rows="5" placeholder="Escreva suas reflexões, aplicações para o dia ou pedidos de oração..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-3 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
-                </label>
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-label text-label-sm">Anotações / Devocional / Oração</span>
+                    <button id="bible-record-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose font-label text-[11px] cursor-pointer transition-colors">
+                      <span id="bible-record-icon" class="material-symbols-outlined text-[15px] text-vibrant-rose dark:text-soft-neon-pink">mic</span>
+                      <span id="bible-record-label">Falar anotações</span>
+                    </button>
+                  </div>
+                  <p id="bible-voice-status" hidden class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink"></p>
+                  <textarea id="bible-notes-input" rows="4" placeholder="Escreva ou fale suas reflexões, aplicações para o dia ou pedidos de oração..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-3 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
+                </div>
 
                 <button type="submit" class="w-full py-2.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">Salvar Devocional</button>
               </form>
@@ -2613,10 +2677,25 @@
               </div>
             </div>
 
+            <!-- Filtros de Status do Produto (Em uso, A repor, A tirar do uso, Lista de Desejos) -->
+            <div id="skin-status-tabs" class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-skin-status-tab="em_uso" class="skin-status-tab-btn px-3 py-1.5 rounded-full border font-label text-[12px] cursor-pointer transition-colors">🧴 Em uso <span data-skin-count="em_uso" class="font-mono text-[10px] opacity-80">0</span></button>
+              <button type="button" data-skin-status-tab="a_repor" class="skin-status-tab-btn px-3 py-1.5 rounded-full border font-label text-[12px] cursor-pointer transition-colors">⚠️ A repor <span data-skin-count="a_repor" class="font-mono text-[10px] opacity-80">0</span></button>
+              <button type="button" data-skin-status-tab="a_tirar" class="skin-status-tab-btn px-3 py-1.5 rounded-full border font-label text-[12px] cursor-pointer transition-colors">🚫 A tirar do uso <span data-skin-count="a_tirar" class="font-mono text-[10px] opacity-80">0</span></button>
+              <button type="button" data-skin-status-tab="desejos" class="skin-status-tab-btn px-3 py-1.5 rounded-full border font-label text-[12px] cursor-pointer transition-colors">✨ Lista de Desejos <span data-skin-count="desejos" class="font-mono text-[10px] opacity-80">0</span></button>
+              <button type="button" data-skin-status-tab="all" class="skin-status-tab-btn px-3 py-1.5 rounded-full border font-label text-[12px] cursor-pointer transition-colors">Todos <span data-skin-count="all" class="font-mono text-[10px] opacity-80">0</span></button>
+            </div>
+
             <form id="skincare-form" class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <input id="skin-name-input" type="text" required placeholder="Nome do produto (ex.: Sérum Niacinamida 10%)..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <input id="skin-brand-input" type="text" placeholder="Marca" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="skin-name-input" type="text" required placeholder="Nome do produto (ex.: Sérum Niacinamida 10%)..." class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="skin-brand-input" type="text" placeholder="Marca" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
+                <select id="skin-status-select" aria-label="Status do produto" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
+                  <option value="em_uso">🧴 Em uso</option>
+                  <option value="a_repor">⚠️ A repor</option>
+                  <option value="a_tirar">🚫 A tirar do uso</option>
+                  <option value="desejos">✨ Lista de Desejos</option>
+                </select>
                 <select id="skin-step-select" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
                   <option value="Limpeza">1. Limpeza</option>
                   <option value="Tônico / Essência">2. Tônico</option>
@@ -2634,7 +2713,8 @@
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <input id="skin-composition-input" type="text" placeholder="Composição / ativos principais (ex.: Niacinamida 10%, Zinco PCA, Ácido Hialurônico...)" class="sm:col-span-6 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="skin-composition-input" type="text" placeholder="Composição / ativos principais (ex.: Niacinamida 10%, Ácido Hialurônico...)" class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="skin-price-input" type="text" placeholder="Preço ou link (opcional)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
                 <input id="skin-img-url" type="url" placeholder="URL da foto (opcional)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
                 <label class="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-label-sm px-2.5 py-2 cursor-pointer">
                   <span class="material-symbols-outlined text-[16px]">add_photo_alternate</span>
@@ -2644,7 +2724,7 @@
                 <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">+ Adicionar</button>
               </div>
 
-              <input id="skin-notes-input" type="text" placeholder="Observações (opcional: frequência, reação da pele, ordem de aplicação...)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+              <input id="skin-notes-input" type="text" placeholder="Observações ou motivo (ex.: frequência, reação da pele, por que tirar do uso ou onde comprar...)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
             </form>
 
             <div id="skincare-products-grid" class="grid grid-cols-1 md:grid-cols-2 gap-gutter-md"></div>
@@ -4105,6 +4185,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=34"></script>
+  <script src="/static/app.js?v=35"></script>
 </body>
 </html>

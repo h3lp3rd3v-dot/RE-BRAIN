@@ -25,7 +25,8 @@
     { id: "floresta", name: "🌿 Floresta Encantada", swatch: "linear-gradient(135deg, #065f46 20%, #10b981 65%, #f59e0b 100%)" },
     { id: "princesas", name: "👑 Princesas", swatch: "linear-gradient(135deg, #db2777 15%, #c084fc 60%, #fde68a 100%)" },
     { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f9a8d4 15%, #fef08a 52%, #93c5fd 90%)" },
-    { id: "bruxa", name: "🔮 Bruxa", swatch: "linear-gradient(135deg, #1b0e2d 20%, #7c3aed 58%, #10b981 95%)", preferDark: true }
+    { id: "bruxa", name: "🔮 Bruxa", swatch: "linear-gradient(135deg, #1b0e2d 20%, #7c3aed 58%, #10b981 95%)", preferDark: true },
+    { id: "glass", name: "🧊 Glass Minimal", swatch: "linear-gradient(135deg, #0f172a 20%, #0ea5e9 65%, #e2e8f0 100%)", preferDark: true }
   ];
 
   const ALL_CATEGORIES = [];
@@ -522,7 +523,22 @@
     }
     if (!state.journal || !state.journal.entries) state.journal = { entries: {}, customMoods: [] };
     if (!Array.isArray(state.journal.customMoods)) state.journal.customMoods = [];
-    if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
+    if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [], weeklyMinutes: [0, 0, 0, 0, 0, 0, 0], sessions: [] };
+    if (!Array.isArray(state.bible.weeklyMinutes) || state.bible.weeklyMinutes.length !== 7) {
+      state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+    }
+    if (!Array.isArray(state.bible.sessions)) state.bible.sessions = [];
+    // Deduplicate daily activityLog (keep at most 1 entry per date + habitName)
+    if (state.habits && Array.isArray(state.habits.activityLog) && state.habits.activityLog.length > 1) {
+      const seenLog = new Set();
+      state.habits.activityLog = state.habits.activityLog.filter((item) => {
+        if (!item || !item.date || !item.habitName) return false;
+        const k = `${item.date}::${item.habitName}`;
+        if (seenLog.has(k)) return false;
+        seenLog.add(k);
+        return true;
+      });
+    }
     if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
     if (!state.skincare || !Array.isArray(state.skincare.products)) state.skincare = { products: [], logsByDate: {} };
     if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
@@ -921,17 +937,32 @@
       } else if (data && data.state && Object.keys(data.state).length > 0) {
         const localTs = Date.parse(state._lastModified || 0) || 0;
         const remoteTs = Date.parse(data.state._lastModified || data.updated_at || 0) || 0;
+        let bootTheme = null;
+        try {
+          bootTheme = JSON.parse(localStorage.getItem("rebrain_theme_boot") || "null");
+        } catch {}
         if (localTs > remoteTs) {
           // Local browser has newer unsynced changes — keep them and push to cloud!
           await pushStateToSupabase();
         } else {
           state = { ...createDefaultState(), ...data.state };
+          let themeOverridden = false;
+          if (bootTheme && bootTheme.updatedAt && bootTheme.updatedAt > remoteTs) {
+            if (bootTheme.themeColor) state.themeColor = bootTheme.themeColor;
+            if (typeof bootTheme.darkMode === "boolean") state.darkMode = bootTheme.darkMode;
+            state._lastModified = new Date(bootTheme.updatedAt).toISOString();
+            themeOverridden = true;
+          }
           try {
             localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
           } catch {
             // ignore
           }
-          updateSaveStatus("Nuvem (Supabase)");
+          if (themeOverridden) {
+            await pushStateToSupabase();
+          } else {
+            updateSaveStatus("Nuvem (Supabase)");
+          }
         }
       } else {
         // First time creating row in Supabase — preserve any existing local state instead of wiping!
@@ -1139,8 +1170,26 @@
     floresta: "#065F46",
     princesas: "#BE185D",
     fofinho: "#EC4899",
-    bruxa: "#160B28"
+    bruxa: "#160B28",
+    glass: "#0B0F17"
   };
+
+  function persistThemeBootPrefs(markUpdated = false) {
+    try {
+      const prev = JSON.parse(localStorage.getItem("rebrain_theme_boot") || "null") || {};
+      localStorage.setItem(
+        "rebrain_theme_boot",
+        JSON.stringify({
+          themeColor: state.themeColor || "rosa",
+          darkMode: !!state.darkMode,
+          customThemeCursor: state.customThemeCursor !== false,
+          updatedAt: markUpdated ? Date.now() : prev.updatedAt || Date.now()
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
 
   function applyThemeColor(colorId, persist = true) {
     const valid = THEME_PALETTES.some((p) => p.id === colorId) ? colorId : "rosa";
@@ -1158,8 +1207,12 @@
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) metaTheme.setAttribute("content", THEME_META_HEX[valid] || "#DB2777");
     if (typeof applyThemeEffects === "function") applyThemeEffects();
+    persistThemeBootPrefs(persist);
     renderThemeSwatches();
-    if (persist) scheduleSave();
+    if (persist) {
+      scheduleSave();
+      flushSaveNow();
+    }
   }
 
   function renderThemeSwatches() {
@@ -1796,14 +1849,19 @@
     }
 
     state.habits.activityLog = state.habits.activityLog || [];
-    const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    state.habits.activityLog.unshift({
-      date: today,
-      time: nowTime,
-      habitName: habit.name,
-      detail: detail || "Atividade concluída no rebrain"
-    });
-    state.habits.activityLog = state.habits.activityLog.slice(0, 30);
+    const alreadyLoggedToday = state.habits.activityLog.some(
+      (item) => item && item.date === today && item.habitName === habit.name
+    );
+    if (!alreadyLoggedToday) {
+      const nowTime = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      state.habits.activityLog.unshift({
+        date: today,
+        time: nowTime,
+        habitName: habit.name,
+        detail: detail || "Atividade concluída no rebrain"
+      });
+      state.habits.activityLog = state.habits.activityLog.slice(0, 80);
+    }
 
     scheduleSave();
     renderHabits();
@@ -3875,6 +3933,18 @@
         st.textContent = statusText || "";
         st.hidden = !statusText;
       }
+    } else if (target === "bible") {
+      const btn = document.getElementById("bible-record-btn");
+      const icon = document.getElementById("bible-record-icon");
+      const lbl = document.getElementById("bible-record-label");
+      const st = document.getElementById("bible-voice-status");
+      if (icon) icon.textContent = isRecording ? "stop" : "mic";
+      if (lbl) lbl.textContent = isRecording ? "Parar e transcrever" : "Falar anotações";
+      if (btn) btn.classList.toggle("mic-recording", isRecording);
+      if (st) {
+        st.textContent = statusText || "";
+        st.hidden = !statusText;
+      }
     } else if (target === "hobby") {
       const btn = document.getElementById("hobby-record-btn");
       const icon = document.getElementById("hobby-record-icon");
@@ -3892,14 +3962,16 @@
 
   async function uploadAndTranscribe(blob, target, durationSec) {
     const isJournal = target === "journal";
+    const isBible = target === "bible";
     const isHobby = target === "hobby";
+    const isTextOnlyTarget = isJournal || isBible;
     const nbId = target === "modal" ? modalState.notebookId : isHobby ? activeHobbyNotebookId : activeNotebookId;
-    const nb = isJournal ? null : state.notebooks.find((n) => n.id === nbId);
-    if (!isJournal && !nb) return;
+    const nb = isTextOnlyTarget ? null : state.notebooks.find((n) => n.id === nbId);
+    if (!isTextOnlyTarget && !nb) return;
 
     const shouldTranscribe = !isHobby || !!document.getElementById("hobby-transcribe-toggle")?.checked;
     const lang =
-      isJournal || isHobby
+      isTextOnlyTarget || isHobby
         ? "pt"
         : target === "modal"
         ? document.getElementById("modal-voice-lang").value
@@ -3913,8 +3985,8 @@
       let cloudSignedUrl = null;
 
       if (runtimeMode === "vercel") {
-        // Upload audio to Supabase Storage (if signed in)
-        if (supabaseClient && currentUser) {
+        // Upload audio to Supabase Storage ONLY for notebook/hobby targets (avoid orphan audio blobs for Diary/Bible)
+        if (!isTextOnlyTarget && supabaseClient && currentUser) {
           try {
             const ext = audioExtensionForMime(blob.type);
             const prefix = isHobby ? "hobby" : "voz";
@@ -3993,9 +4065,21 @@
             ta.value = `${prefix}${data.transcript}`;
           }
           saveJournalEntry(false);
-          addXP(20, Math.max(1, Math.round(durationSec / 60)));
+          addXP(20, Math.max(1, Math.round(durationSec / 60)), "Diário por voz");
           setRecordingUI("journal", false, `Transcrito em ${data.processingSeconds}s (${data.model}).`);
           showToast("Fala transcrita e adicionada ao seu diário!");
+          return;
+        }
+
+        if (isBible) {
+          const ta = document.getElementById("bible-notes-input");
+          if (ta && data.transcript) {
+            const prefix = ta.value.trim() ? ta.value.trim() + "\n\n" : "";
+            ta.value = `${prefix}${data.transcript}`;
+            ta.focus();
+          }
+          setRecordingUI("bible", false, `Transcrito em ${data.processingSeconds}s (${data.model}).`);
+          showToast("Fala transcrita e adicionada às anotações do devocional!");
           return;
         }
 
@@ -6100,8 +6184,79 @@
   }
 
   // ==================== BÍBLIA & DEVOCIONAL ====================
+  function addBibleMinutes(mins, refNote = "") {
+    const val = +(Number(mins) || 0).toFixed(4);
+    if (val <= 0) return;
+    if (!state.bible) state.bible = { entries: [], weeklyMinutes: [0, 0, 0, 0, 0, 0, 0], sessions: [] };
+    if (!Array.isArray(state.bible.weeklyMinutes) || state.bible.weeklyMinutes.length !== 7) {
+      state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+    }
+    if (!Array.isArray(state.bible.sessions)) state.bible.sessions = [];
+    state.bible.weeklyMinutes[6] = +(Number(state.bible.weeklyMinutes[6] || 0) + val).toFixed(4);
+    state.bible.sessions.unshift({
+      id: "bs_" + uid(),
+      date: todayKey(),
+      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+      minutes: val,
+      ref: refNote || "Leitura & Devocional"
+    });
+    state.bible.sessions = state.bible.sessions.slice(0, 60);
+    const prettyDur = formatMinutesExact(val, true);
+    const xpGain = val >= 0.25 ? Math.max(1, Math.round(val * 2)) : 0;
+    addXP(xpGain, val, `Bíblia & Devocional (${prettyDur})`);
+    if (val >= 0.5) completeHabitAuto("biblia", `Devocional (${prettyDur})`);
+    renderBible();
+  }
+
+  async function fetchBibleVerseAuto() {
+    const book = document.getElementById("bible-book-select")?.value || "Salmos";
+    const chapter = (document.getElementById("bible-chapter-input")?.value || "").trim();
+    const verse = (document.getElementById("bible-verse-input")?.value || "").trim();
+    const translation = document.getElementById("bible-translation-select")?.value || "por_onbv";
+    const highlightEl = document.getElementById("bible-highlight-input");
+    const btn = document.getElementById("bible-fetch-verse-btn");
+    const lbl = document.getElementById("bible-fetch-verse-label");
+
+    if (!chapter || !/^\d+$/.test(chapter)) {
+      showToast("Informe o número do capítulo (ex.: 23) antes de buscar o texto.");
+      document.getElementById("bible-chapter-input")?.focus();
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = "Buscando...";
+    try {
+      const qs = new URLSearchParams({ book, chapter, verse, translation });
+      const res = await fetch(`/api/bible-verse?${qs.toString()}`);
+      const data = await res.json();
+      if (data && data.ok && data.text) {
+        if (highlightEl) {
+          highlightEl.value = data.text;
+          highlightEl.focus();
+        }
+        showToast(`✨ ${data.reference} (${data.translationName}) preenchido!`);
+      } else {
+        showToast((data && data.error) || "Não foi possível encontrar esse capítulo/versículo.");
+      }
+    } catch {
+      showToast("Erro de conexão ao consultar a Bíblia online.");
+    } finally {
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = "Buscar texto";
+    }
+  }
+
   function renderBible() {
-    if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
+    if (!state.bible || !Array.isArray(state.bible.entries)) {
+      state.bible = { entries: [], weeklyMinutes: [0, 0, 0, 0, 0, 0, 0], sessions: [] };
+    }
+    if (!Array.isArray(state.bible.weeklyMinutes) || state.bible.weeklyMinutes.length !== 7) {
+      state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+    }
+
+    const weekBibleMins = state.bible.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0);
+    const weekTotalEl = document.getElementById("bible-week-total");
+    if (weekTotalEl) weekTotalEl.textContent = `Semana: ${formatMinutesExact(weekBibleMins, true)}`;
 
     const bookSel = document.getElementById("bible-book-select");
     if (bookSel && bookSel.options.length === 0) {
@@ -6140,10 +6295,14 @@
           .map((e) => {
             const ref = `${e.book} ${e.chapter}${e.verse ? `:${e.verse}` : ""}`;
             const dateFmt = (e.date || "").split("-").reverse().join("/");
+            const durBadge = e.durationMinutes
+              ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">⏱ ${escapeHtml(formatMinutesExact(e.durationMinutes, true))}</span>`
+              : "";
             return `<article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">${escapeHtml(ref)}</span>
+                  ${durBadge}
                   <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(dateFmt)}</span>
                 </div>
                 <button type="button" data-del-bible="${e.id}" title="Remover registro" class="p-1 rounded-md text-light-on-surface-variant hover:text-error cursor-pointer">
@@ -6282,6 +6441,14 @@
     "Máscara / Esfoliante"
   ];
 
+  const SKINCARE_STATUS_META = {
+    em_uso: { label: "Em uso", emoji: "🧴", pillClass: "bg-success/12 text-success border-success/30" },
+    a_repor: { label: "A repor", emoji: "⚠️", pillClass: "bg-warning/15 text-warning border-warning/40" },
+    a_tirar: { label: "A tirar do uso", emoji: "🚫", pillClass: "bg-error/12 text-error border-error/35" },
+    desejos: { label: "Lista de Desejos", emoji: "✨", pillClass: "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/35" }
+  };
+  let activeSkinStatusTab = "em_uso";
+
   function renderSkincare() {
     if (!state.skincare || typeof state.skincare !== "object") {
       state.skincare = { products: [], logsByDate: {} };
@@ -6320,8 +6487,30 @@
       }`;
     });
 
-    const filtered = state.skincare.products
+    const products = state.skincare.products;
+    const statusOf = (p) => (p && SKINCARE_STATUS_META[p.status] ? p.status : "em_uso");
+
+    // Update status tab counts & active styling
+    const counts = { all: products.length, em_uso: 0, a_repor: 0, a_tirar: 0, desejos: 0 };
+    products.forEach((p) => {
+      counts[statusOf(p)]++;
+    });
+    document.querySelectorAll("[data-skin-count]").forEach((el) => {
+      const k = el.dataset.skinCount;
+      el.textContent = String(counts[k] ?? 0);
+    });
+    document.querySelectorAll(".skin-status-tab-btn").forEach((btn) => {
+      const active = btn.dataset.skinStatusTab === activeSkinStatusTab;
+      btn.className = `skin-status-tab-btn px-3 py-1.5 rounded-full border font-label text-[12px] cursor-pointer transition-colors ${
+        active
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-transparent"
+          : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-vibrant-rose"
+      }`;
+    });
+
+    const filtered = products
       .filter((p) => {
+        if (activeSkinStatusTab !== "all" && statusOf(p) !== activeSkinStatusTab) return false;
         if (activeSkinTab === "manha") return p.timing === "manha" || p.timing === "ambos";
         if (activeSkinTab === "noite") return p.timing === "noite" || p.timing === "ambos";
         return true;
@@ -6341,12 +6530,34 @@
     grid.innerHTML = filtered.length
       ? filtered
           .map((p) => {
+            const st = statusOf(p);
+            const stMeta = SKINCARE_STATUS_META[st];
             const imgBlock = p.imageUrl
               ? `<img src="${escapeHtml(p.imageUrl)}" alt="${escapeHtml(p.name)}" class="w-20 h-20 rounded-lg object-cover border border-light-outline-variant dark:border-dark-outline-variant shrink-0 bg-light-surface dark:bg-dark-surface">`
               : `<div class="w-20 h-20 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
                   <span class="material-symbols-outlined text-2xl">spa</span>
                 </div>`;
-            return `<article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex gap-3 items-start">
+            const priceVal = (p.price || "").trim();
+            const priceHtml = priceVal
+              ? /^https?:\/\//i.test(priceVal)
+                ? `<a href="${escapeHtml(priceVal)}" target="_blank" rel="noopener" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[11px] text-light-primary dark:text-soft-neon-pink">Link ↗</a>`
+                : `<span class="px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]">${escapeHtml(priceVal)}</span>`
+              : "";
+            const cardBorder =
+              st === "a_repor"
+                ? "border-warning/50"
+                : st === "a_tirar"
+                ? "border-dashed border-error/40 opacity-85"
+                : st === "desejos"
+                ? "border-vibrant-rose/40"
+                : "border-light-outline-variant dark:border-dark-outline-variant";
+            const quickMoveBtn =
+              st === "desejos" || st === "a_repor"
+                ? `<button type="button" data-skin-move-use="${escapeHtml(p.id)}" class="px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] hover:opacity-90 cursor-pointer">${
+                    st === "desejos" ? "Comprei · Mover p/ Em uso ✓" : "Reposto · Em uso ✓"
+                  }</button>`
+                : "";
+            return `<article class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border ${cardBorder} flex gap-3 items-start">
               ${imgBlock}
               <div class="flex-1 min-w-0 flex flex-col gap-1.5">
                 <div class="flex items-start justify-between gap-2">
@@ -6359,8 +6570,10 @@
                   </button>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full border font-label text-[11px] ${stMeta.pillClass}">${stMeta.emoji} ${stMeta.label}</span>
                   <span class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px]">${escapeHtml(p.step || "Rotina")}</span>
                   <span class="px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-[11px]">${timingLabel(p.timing)}</span>
+                  ${priceHtml}
                 </div>
                 ${
                   p.composition
@@ -6375,11 +6588,43 @@
                     ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(p.notes)}</p>`
                     : ""
                 }
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <select data-skin-status-change="${escapeHtml(p.id)}" aria-label="Alterar status" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[11px] py-1 pl-2 pr-6 cursor-pointer">
+                    <option value="em_uso" ${st === "em_uso" ? "selected" : ""}>🧴 Em uso</option>
+                    <option value="a_repor" ${st === "a_repor" ? "selected" : ""}>⚠️ A repor</option>
+                    <option value="a_tirar" ${st === "a_tirar" ? "selected" : ""}>🚫 A tirar do uso</option>
+                    <option value="desejos" ${st === "desejos" ? "selected" : ""}>✨ Lista de Desejos</option>
+                  </select>
+                  ${quickMoveBtn}
+                </div>
               </div>
             </article>`;
           })
           .join("")
-      : `<p class="md:col-span-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhum produto cadastrado neste período. Adicione acima com nome, horário, foto e composição.</p>`;
+      : `<p class="md:col-span-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhum produto nesta lista ainda. Use o formulário acima para adicionar.</p>`;
+
+    grid.querySelectorAll("[data-skin-status-change]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const prod = state.skincare.products.find((x) => x.id === sel.dataset.skinStatusChange);
+        if (!prod) return;
+        prod.status = sel.value;
+        scheduleSave();
+        renderSkincare();
+        const m = SKINCARE_STATUS_META[prod.status] || SKINCARE_STATUS_META.em_uso;
+        showToast(`"${prod.name}" movido para ${m.emoji} ${m.label}!`);
+      });
+    });
+
+    grid.querySelectorAll("[data-skin-move-use]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const prod = state.skincare.products.find((x) => x.id === btn.dataset.skinMoveUse);
+        if (!prod) return;
+        prod.status = "em_uso";
+        scheduleSave();
+        renderSkincare();
+        showToast(`"${prod.name}" movido para 🧴 Em uso!`);
+      });
+    });
 
     grid.querySelectorAll("[data-del-skin]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -11691,7 +11936,9 @@
       state.darkMode = isDark;
       document.getElementById("theme-icon").textContent = isDark ? "light_mode" : "dark_mode";
       document.getElementById("theme-toggle").setAttribute("aria-pressed", String(isDark));
+      persistThemeBootPrefs(true);
       scheduleSave();
+      flushSaveNow();
     });
 
     // Color theme popover toggle
@@ -12459,6 +12706,8 @@
         focusBaseModeTitle = `Idiomas · ${lang.name}`;
       } else if (kind === "universal") {
         focusBaseModeTitle = "Foco · Sessão Livre";
+      } else if (kind === "bible") {
+        focusBaseModeTitle = "Bíblia & Devocional";
       } else {
         focusBaseModeTitle = "Foco · Temas & Estudos";
       }
@@ -12494,6 +12743,8 @@
     let langSwInt = null;
     let uniSwSec = 0;
     let uniSwInt = null;
+    let bibleSwSec = 0;
+    let bibleSwInt = null;
 
     const pauseStudySw = () => {
       if (swInt) {
@@ -12569,11 +12820,87 @@
       syncUniSwUI();
     };
 
+    const syncBibleSwUI = () => {
+      const el = document.getElementById("bible-sw-display");
+      const lbl = document.getElementById("bible-sw-label");
+      const ico = document.getElementById("bible-sw-icon");
+      if (el) el.textContent = fmtSw(bibleSwSec);
+      if (lbl) lbl.textContent = bibleSwInt ? "Pausar" : bibleSwSec > 0 ? "Retomar" : "Iniciar";
+      if (ico) ico.textContent = bibleSwInt ? "pause" : "play_arrow";
+    };
+
+    const pauseBibleSw = () => {
+      if (bibleSwInt) {
+        clearInterval(bibleSwInt);
+        bibleSwInt = null;
+      }
+      syncBibleSwUI();
+    };
+
+    const resetBibleSw = (keepRunningInFocus = false) => {
+      bibleSwSec = 0;
+      if (keepRunningInFocus) {
+        syncBibleSwUI();
+        updateFocusFlipClock(0, true);
+        showToast("Cronômetro da Bíblia reiniciado (00:00:00).");
+      } else {
+        clearInterval(bibleSwInt);
+        bibleSwInt = null;
+        closeStopwatchFocusOnly();
+        syncBibleSwUI();
+        showToast("Cronômetro da Bíblia zerado.");
+      }
+    };
+
+    const bibleSwToggle = document.getElementById("bible-sw-toggle");
+    if (bibleSwToggle) {
+      bibleSwToggle.addEventListener("click", () => {
+        if (bibleSwInt) {
+          pauseBibleSw();
+          closeStopwatchFocusOnly();
+        } else {
+          pauseOtherStopwatches("bible");
+          bibleSwInt = setInterval(() => {
+            bibleSwSec++;
+            syncBibleSwUI();
+            if (focusOverlayKind === "bible") updateFocusFlipClock(bibleSwSec, true);
+          }, 1000);
+          syncBibleSwUI();
+          openStopwatchFocus("bible", bibleSwSec);
+        }
+      });
+    }
+    const bibleSwSave = document.getElementById("bible-sw-save");
+    if (bibleSwSave) {
+      bibleSwSave.addEventListener("click", () => {
+        if (bibleSwSec === 0) return;
+        const exactMins = +(bibleSwSec / 60).toFixed(4);
+        const prettyDur = formatMinutesExact(exactMins, true);
+        clearInterval(bibleSwInt);
+        bibleSwInt = null;
+        bibleSwSec = 0;
+        closeStopwatchFocusOnly();
+        syncBibleSwUI();
+        addBibleMinutes(exactMins);
+        showToast(`Tempo de devocional (${prettyDur}) registrado!`);
+      });
+    }
+    const bibleSwReset = document.getElementById("bible-sw-reset");
+    if (bibleSwReset) bibleSwReset.addEventListener("click", () => resetBibleSw(false));
+    const bibleSwAdd15 = document.getElementById("bible-sw-add15");
+    if (bibleSwAdd15) {
+      bibleSwAdd15.addEventListener("click", () => {
+        addBibleMinutes(15);
+        showToast("+15 min de devocional registrados!");
+      });
+    }
+
     const pauseOtherStopwatches = (except) => {
       if (except !== "study" && swInt) pauseStudySw();
       if (except !== "reading" && readSwInt) pauseReadSw();
       if (except !== "language" && langSwInt) pauseLangSw();
       if (except !== "universal" && uniSwInt) pauseUniSw();
+      if (except !== "bible" && bibleSwInt) pauseBibleSw();
     };
 
     // 1) Study Stopwatch (Temas & Oratória)
@@ -12951,6 +13278,7 @@
       else if (focusOverlayKind === "reading") pauseReadSw();
       else if (focusOverlayKind === "language") pauseLangSw();
       else if (focusOverlayKind === "universal") pauseUniSw();
+      else if (focusOverlayKind === "bible") pauseBibleSw();
       closeStopwatchFocusOnly();
       if (document.fullscreenElement || document.webkitFullscreenElement) {
         try {
@@ -13022,6 +13350,19 @@
           syncUniSwUI();
           syncFocusPauseUI(false);
         }
+      } else if (focusOverlayKind === "bible") {
+        if (bibleSwInt) {
+          pauseBibleSw();
+          syncFocusPauseUI(true);
+        } else {
+          bibleSwInt = setInterval(() => {
+            bibleSwSec++;
+            syncBibleSwUI();
+            if (focusOverlayKind === "bible") updateFocusFlipClock(bibleSwSec, true);
+          }, 1000);
+          syncBibleSwUI();
+          syncFocusPauseUI(false);
+        }
       }
     };
 
@@ -13040,6 +13381,7 @@
         else if (focusOverlayKind === "reading") resetReadSw(true);
         else if (focusOverlayKind === "language") resetLangSw(true);
         else if (focusOverlayKind === "universal") resetUniSw(true);
+        else if (focusOverlayKind === "bible") resetBibleSw(true);
       });
     }
 
@@ -14274,11 +14616,18 @@
     }
 
     // Bíblia & Devocional events
+    const bibleFetchBtn = document.getElementById("bible-fetch-verse-btn");
+    if (bibleFetchBtn) bibleFetchBtn.addEventListener("click", fetchBibleVerseAuto);
+    const bibleRecBtn = document.getElementById("bible-record-btn");
+    if (bibleRecBtn) bibleRecBtn.addEventListener("click", () => toggleVoiceRecording("bible"));
+
     const bibleForm = document.getElementById("bible-form");
     if (bibleForm) {
       bibleForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        if (!state.bible || !Array.isArray(state.bible.entries)) state.bible = { entries: [] };
+        if (!state.bible || !Array.isArray(state.bible.entries)) {
+          state.bible = { entries: [], weeklyMinutes: [0, 0, 0, 0, 0, 0, 0], sessions: [] };
+        }
         const book = document.getElementById("bible-book-select")?.value || "Salmos";
         const date = document.getElementById("bible-date-input")?.value || todayKey();
         const chapter = (document.getElementById("bible-chapter-input")?.value || "").trim();
@@ -14286,6 +14635,21 @@
         const highlight = (document.getElementById("bible-highlight-input")?.value || "").trim();
         const notes = (document.getElementById("bible-notes-input")?.value || "").trim();
         if (!chapter) return;
+
+        // If Bible stopwatch has elapsed time, attach it cleanly to this devotional entry & reset stopwatch
+        let durationMinutes = 0;
+        if (bibleSwSec > 0) {
+          durationMinutes = +(bibleSwSec / 60).toFixed(4);
+          clearInterval(bibleSwInt);
+          bibleSwInt = null;
+          bibleSwSec = 0;
+          closeStopwatchFocusOnly();
+          syncBibleSwUI();
+          if (!Array.isArray(state.bible.weeklyMinutes) || state.bible.weeklyMinutes.length !== 7) {
+            state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+          }
+          state.bible.weeklyMinutes[6] = +(Number(state.bible.weeklyMinutes[6] || 0) + durationMinutes).toFixed(4);
+        }
 
         state.bible.entries.unshift({
           id: "bib_" + uid(),
@@ -14295,6 +14659,7 @@
           verse,
           highlight,
           notes,
+          durationMinutes,
           createdAt: new Date().toISOString()
         });
 
@@ -14303,14 +14668,18 @@
         document.getElementById("bible-highlight-input").value = "";
         document.getElementById("bible-notes-input").value = "";
 
-        scheduleSave();
-        addXP(20, 5);
-        renderBible();
         const refLabel = `${book} ${chapter}${verse ? `:${verse}` : ""}`;
+        scheduleSave();
+        addXP(20, durationMinutes, `Bíblia · ${refLabel}`);
+        renderBible();
         if (date === todayKey()) {
           completeHabitAuto("biblia", `Leitura bíblica: ${refLabel}`);
         }
-        showToast(`Devocional salvo (${refLabel})!`);
+        showToast(
+          durationMinutes > 0
+            ? `Devocional salvo (${refLabel} · ${formatMinutesExact(durationMinutes, true)})!`
+            : `Devocional salvo (${refLabel})!`
+        );
       });
     }
     const bibleSearch = document.getElementById("bible-search-input");
@@ -14413,6 +14782,13 @@
       });
     }
 
+    document.querySelectorAll(".skin-status-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeSkinStatusTab = btn.dataset.skinStatusTab || "em_uso";
+        renderSkincare();
+      });
+    });
+
     const skincareForm = document.getElementById("skincare-form");
     if (skincareForm) {
       skincareForm.addEventListener("submit", (e) => {
@@ -14422,9 +14798,11 @@
 
         const name = (document.getElementById("skin-name-input")?.value || "").trim();
         const brand = (document.getElementById("skin-brand-input")?.value || "").trim();
+        const status = document.getElementById("skin-status-select")?.value || "em_uso";
         const step = document.getElementById("skin-step-select")?.value || "Limpeza";
         const timing = document.getElementById("skin-time-select")?.value || "manha";
         const composition = (document.getElementById("skin-composition-input")?.value || "").trim();
+        const price = (document.getElementById("skin-price-input")?.value || "").trim();
         const manualUrl = (document.getElementById("skin-img-url")?.value || "").trim();
         const notes = (document.getElementById("skin-notes-input")?.value || "").trim();
         if (!name) return;
@@ -14437,9 +14815,11 @@
           id: "skin_" + uid(),
           name,
           brand,
+          status,
           step,
           timing,
           composition,
+          price,
           imageUrl,
           storagePath,
           bucket,
@@ -14453,12 +14833,16 @@
         document.getElementById("skin-name-input").value = "";
         document.getElementById("skin-brand-input").value = "";
         document.getElementById("skin-composition-input").value = "";
+        const priceEl = document.getElementById("skin-price-input");
+        if (priceEl) priceEl.value = "";
         document.getElementById("skin-img-url").value = "";
         document.getElementById("skin-notes-input").value = "";
 
+        activeSkinStatusTab = status;
         scheduleSave();
         renderSkincare();
-        showToast(`Produto "${name}" adicionado à sua rotina!`);
+        const stMeta = SKINCARE_STATUS_META[status] || SKINCARE_STATUS_META.em_uso;
+        showToast(`Produto "${name}" salvo em ${stMeta.emoji} ${stMeta.label}!`);
       });
     }
 
