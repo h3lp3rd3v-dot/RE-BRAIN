@@ -319,38 +319,38 @@
   background-attachment: fixed;
 }
 
-/* 4. Fofinho (Kawaii Algodão-Doce · Pêssego + Rosa Bebê + Nuvenzinhas) */
+/* 4. Fofinho (Kawaii Pastel · Azul Bebê + Amarelo Manteiga + Rosinha Algodão-Doce) */
 [data-theme-color="fofinho"] {
-  --c-accent: 244 114 158;          /* #F4729E Algodão Doce */
-  --c-accent-dark: 251 163 195;
-  --c-tint: 255 234 242;
-  --c-soft: 253 186 210;
-  --c-light-bg: 255 247 250;
-  --c-light-container: 255 251 253;
-  --c-light-outline-v: 255 224 235;
-  --c-light-primary: 219 79 128;
+  --c-accent: 244 134 176;          /* #F486B0 Rosinha Pastel */
+  --c-accent-dark: 251 176 206;
+  --c-tint: 254 238 246;
+  --c-soft: 186 230 253;            /* Azul Bebê Pastel */
+  --c-light-bg: 253 251 255;
+  --c-light-container: 255 253 250;
+  --c-light-outline-v: 235 224 248;
+  --c-light-primary: 217 95 148;
   --c-light-on-primary: 255 255 255;
-  --c-light-on-primary-c: 138 38 76;
-  --c-dark-bg: 26 19 25;
-  --c-dark-surface: 37 28 36;
-  --c-dark-container: 49 38 48;
-  --c-dark-outline-v: 72 56 71;
-  --c-dark-on-primary: 54 18 34;
-  --c-dark-primary-c: 76 42 58;
-  --c-dark-on-primary-c: 255 228 238;
+  --c-light-on-primary-c: 131 46 86;
+  --c-dark-bg: 24 21 30;
+  --c-dark-surface: 34 30 42;
+  --c-dark-container: 45 40 56;
+  --c-dark-outline-v: 72 64 88;
+  --c-dark-on-primary: 48 18 36;
+  --c-dark-primary-c: 72 48 76;
+  --c-dark-on-primary-c: 255 232 244;
 }
 
 [data-theme-color="fofinho"] body {
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='%23F472B6' fill-opacity='0.09'%3E%3Cpath d='M52 72 C44 72 38 66 38 59 C38 53 43 48 49 47 C52 40 59 36 67 36 C77 36 85 44 85 54 C90 55 94 59 94 64 C94 69 90 72 84 72 Z'/%3E%3Cpath d='M166 154 C166 150 170 147 174 147 C177 147 179 149 180 151 C181 149 183 147 186 147 C190 147 194 150 194 154 C194 161 180 169 180 169 C180 169 166 161 166 154 Z'/%3E%3Ccircle cx='144' cy='62' r='3' fill='%2360A5FA' fill-opacity='0.14'/%3E%3Ccircle cx='66' cy='168' r='2.5' fill='%23FBBF24' fill-opacity='0.18'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(145deg, #FFF5F8 0%, #FFF7ED 48%, #F0F9FF 100%);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg%3E%3Cpath d='M48 74 C40 74 34 68 34 61 C34 55 39 50 45 49 C48 42 55 38 63 38 C73 38 81 46 81 56 C86 57 90 61 90 66 C90 71 86 74 80 74 Z' fill='%2393C5FD' fill-opacity='0.18'/%3E%3Cpath d='M168 164 C168 160 172 157 176 157 C179 157 181 159 182 161 C183 159 185 157 188 157 C192 157 196 160 196 164 C196 171 182 179 182 179 C182 179 168 171 168 164 Z' fill='%23F472B6' fill-opacity='0.16'/%3E%3Ccircle cx='164' cy='58' r='8' fill='%23FDE047' fill-opacity='0.22'/%3E%3Ccircle cx='66' cy='182' r='6' fill='%23F9A8D4' fill-opacity='0.20'/%3E%3Ccircle cx='120' cy='122' r='4' fill='%2393C5FD' fill-opacity='0.20'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(135deg, #FCE7F3 0%, #FEF9C3 48%, #DBEAFE 100%);
   background-attachment: fixed;
 }
 
 .dark[data-theme-color="fofinho"] body {
   background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='%23F9A8D4' fill-opacity='0.10'%3E%3Cpath d='M52 72 C44 72 38 66 38 59 C38 53 43 48 49 47 C52 40 59 36 67 36 C77 36 85 44 85 54 C90 55 94 59 94 64 C94 69 90 72 84 72 Z'/%3E%3Cpath d='M166 154 C166 150 170 147 174 147 C177 147 179 149 180 151 C181 149 183 147 186 147 C190 147 194 150 194 154 C194 161 180 169 180 169 C180 169 166 161 166 154 Z'/%3E%3C/g%3E%3C/svg%3E"),
-    linear-gradient(145deg, #21161F 0%, #241B1E 50%, #171E26 100%);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg%3E%3Cpath d='M48 74 C40 74 34 68 34 61 C34 55 39 50 45 49 C48 42 55 38 63 38 C73 38 81 46 81 56 C86 57 90 61 90 66 C90 71 86 74 80 74 Z' fill='%2393C5FD' fill-opacity='0.12'/%3E%3Cpath d='M168 164 C168 160 172 157 176 157 C179 157 181 159 182 161 C183 159 185 157 188 157 C192 157 196 160 196 164 C196 171 182 179 182 179 C182 179 168 171 168 164 Z' fill='%23F9A8D4' fill-opacity='0.13'/%3E%3Ccircle cx='164' cy='58' r='7' fill='%23FDE047' fill-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(135deg, #251924 0%, #24211A 50%, #17202D 100%);
   background-attachment: fixed;
 }
 
@@ -887,4 +887,264 @@ html {
 }
 .bug-drawer-panel {
   animation: bugDrawerSlideIn 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* ==================== CUSTOM THEMED CURSORS (TOGGLEABLE) ==================== */
+/* Vampiresco: morceguinho gótico carmesim */
+html[data-theme-cursor="on"][data-theme-color="vampiresco"],
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] body {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 10 L11 6 L10 11 C6 9 2 10 1 14 C4 14 6 16 7 18 C9 16 11 16 14 20 C17 16 19 16 21 18 C22 16 24 14 27 14 C26 10 22 9 18 11 L17 6 Z' fill='%2318070B' stroke='%23EF4444' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='12.2' cy='12.5' r='1' fill='%23FCA5A5'/%3E%3Ccircle cx='15.8' cy='12.5' r='1' fill='%23FCA5A5'/%3E%3C/svg%3E") 14 12, auto;
+}
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] a,
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] button,
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] select,
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] label.cursor-pointer {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 9 L11 5 L10 10 C6 8 2 9 1 13 C4 13 6 15 7 17 C9 15 11 15 14 19 C17 15 19 15 21 17 C22 15 24 13 27 13 C26 9 22 8 18 10 L17 5 Z' fill='%23B91C1C' stroke='%23FEF2F2' stroke-width='1.3' stroke-linejoin='round'/%3E%3Ccircle cx='12.2' cy='11.8' r='1.1' fill='%23FDE047'/%3E%3Ccircle cx='15.8' cy='11.8' r='1.1' fill='%23FDE047'/%3E%3C/svg%3E") 14 11, pointer;
+}
+
+/* Floresta Encantada: folhinha esmeralda encantada com brilho dourado */
+html[data-theme-cursor="on"][data-theme-color="floresta"],
+html[data-theme-cursor="on"][data-theme-color="floresta"] body {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 4 C14 4 23 10 24 22 C13 23 5 16 4 4 Z' fill='%2310B981' stroke='%23064E3B' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M5 5 L20 19' stroke='%23FEF08A' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='7' r='2' fill='%23FBBF24'/%3E%3C/svg%3E") 4 4, auto;
+}
+html[data-theme-cursor="on"][data-theme-color="floresta"] a,
+html[data-theme-cursor="on"][data-theme-color="floresta"] button,
+html[data-theme-cursor="on"][data-theme-color="floresta"] select,
+html[data-theme-cursor="on"][data-theme-color="floresta"] label.cursor-pointer {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 4 C14 4 23 10 24 22 C13 23 5 16 4 4 Z' fill='%23059669' stroke='%23FEF08A' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M5 5 L20 19' stroke='%23FEF08A' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='6' r='2.4' fill='%23FDE047'/%3E%3C/svg%3E") 4 4, pointer;
+}
+
+/* Princesas: varinha mágica de estrela dourada e rosa */
+html[data-theme-cursor="on"][data-theme-color="princesas"],
+html[data-theme-cursor="on"][data-theme-color="princesas"] body {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cline x1='11' y1='11' x2='24' y2='24' stroke='%23D946EF' stroke-width='2.6' stroke-linecap='round'/%3E%3Cline x1='11' y1='11' x2='24' y2='24' stroke='%23FDE68A' stroke-width='1.1' stroke-linecap='round'/%3E%3Cpath d='M9 1 L11.2 6.8 L17 9 L11.2 11.2 L9 17 L6.8 11.2 L1 9 L6.8 6.8 Z' fill='%23FBBF24' stroke='%23BE185D' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 9 9, auto;
+}
+html[data-theme-cursor="on"][data-theme-color="princesas"] a,
+html[data-theme-cursor="on"][data-theme-color="princesas"] button,
+html[data-theme-cursor="on"][data-theme-color="princesas"] select,
+html[data-theme-cursor="on"][data-theme-color="princesas"] label.cursor-pointer {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 18 L7 7 L14 13 L21 7 L24 18 Z' fill='%23FBBF24' stroke='%23BE185D' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='7' cy='6' r='1.7' fill='%23F472B6'/%3E%3Ccircle cx='14' cy='9' r='1.7' fill='%23C084FC'/%3E%3Ccircle cx='21' cy='6' r='1.7' fill='%23F472B6'/%3E%3C/svg%3E") 14 10, pointer;
+}
+
+/* Fofinho: coração/estrelinha pastel rosa, azul e amarelo */
+html[data-theme-cursor="on"][data-theme-color="fofinho"],
+html[data-theme-cursor="on"][data-theme-color="fofinho"] body {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M5 4 L21 12 L13 15 L10 23 Z' fill='%23F9A8D4' stroke='%23EC4899' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='6' r='2.4' fill='%2393C5FD'/%3E%3Ccircle cx='22' cy='20' r='2.1' fill='%23FDE047'/%3E%3C/svg%3E") 5 4, auto;
+}
+html[data-theme-cursor="on"][data-theme-color="fofinho"] a,
+html[data-theme-cursor="on"][data-theme-color="fofinho"] button,
+html[data-theme-cursor="on"][data-theme-color="fofinho"] select,
+html[data-theme-cursor="on"][data-theme-color="fofinho"] label.cursor-pointer {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 23 C14 23 4 16.5 4 10.5 C4 7.2 6.6 5 9.5 5 C11.4 5 13 6 14 7.5 C15 6 16.6 5 18.5 5 C21.4 5 24 7.2 24 10.5 C24 16.5 14 23 14 23 Z' fill='%23F472B6' stroke='%23FFFFFF' stroke-width='1.5'/%3E%3Ccircle cx='10' cy='9.5' r='1.4' fill='%23FEF08A'/%3E%3C/svg%3E") 14 12, pointer;
+}
+
+/* ==================== FLOATING AMBIENT THEME ANIMATIONS ==================== */
+#theme-ambient-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+/* Ensure main layout sits cleanly above ambient particles without blocking them */
+body > div.min-h-screen {
+  position: relative;
+  z-index: 2;
+}
+
+.ambient-floater {
+  position: absolute;
+  will-change: transform, opacity;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Bats flying gracefully across */
+.ambient-bat {
+  left: -60px;
+  animation: batGlide linear infinite;
+}
+.ambient-bat svg {
+  animation: batFlap 0.42s ease-in-out infinite alternate;
+  transform-origin: center;
+}
+@keyframes batGlide {
+  0% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0; }
+  8% { opacity: var(--amb-op, 0.36); }
+  30% { transform: translate3d(32vw, -26px, 0) rotate(-4deg) scale(1); }
+  60% { transform: translate3d(68vw, 22px, 0) rotate(5deg) scale(0.95); }
+  92% { opacity: var(--amb-op, 0.34); }
+  100% { transform: translate3d(112vw, -18px, 0) scale(0.85); opacity: 0; }
+}
+@keyframes batFlap {
+  0% { transform: scaleY(1) scaleX(1); }
+  100% { transform: scaleY(0.62) scaleX(1.08); }
+}
+
+/* Enchanted forest leaves fluttering down + fireflies drifting */
+.ambient-leaf {
+  top: -50px;
+  animation: leafFall linear infinite;
+}
+@keyframes leafFall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: var(--amb-op, 0.38); }
+  35% { transform: translate3d(36px, 34vh, 0) rotate(65deg); }
+  70% { transform: translate3d(-28px, 72vh, 0) rotate(145deg); }
+  90% { opacity: var(--amb-op, 0.32); }
+  100% { transform: translate3d(24px, 108vh, 0) rotate(220deg); opacity: 0; }
+}
+
+.ambient-firefly {
+  border-radius: 9999px;
+  background: radial-gradient(circle, #FEF08A 0%, #F59E0B 55%, transparent 100%);
+  box-shadow: 0 0 12px 3px rgba(251, 191, 36, 0.55);
+  animation: fireflyDrift ease-in-out infinite alternate;
+}
+@keyframes fireflyDrift {
+  0% { transform: translate3d(0, 0, 0) scale(0.75); opacity: 0.18; }
+  50% { transform: translate3d(26px, -32px, 0) scale(1.2); opacity: 0.72; }
+  100% { transform: translate3d(-22px, -54px, 0) scale(0.85); opacity: 0.25; }
+}
+
+/* Princess crowns & bows floating gently upward */
+.ambient-princess {
+  bottom: -55px;
+  animation: princessFloat linear infinite;
+}
+@keyframes princessFloat {
+  0% { transform: translate3d(0, 0, 0) rotate(-8deg) scale(0.85); opacity: 0; }
+  12% { opacity: var(--amb-op, 0.36); }
+  50% { transform: translate3d(26px, -52vh, 0) rotate(9deg) scale(1); }
+  88% { opacity: var(--amb-op, 0.32); }
+  100% { transform: translate3d(-20px, -110vh, 0) rotate(-6deg) scale(0.9); opacity: 0; }
+}
+
+/* Kawaii clouds & pastel sweets bobbing and drifting across */
+.ambient-kawaii {
+  left: -70px;
+  animation: kawaiiDrift linear infinite;
+}
+@keyframes kawaiiDrift {
+  0% { transform: translate3d(0, 0, 0) rotate(-4deg); opacity: 0; }
+  10% { opacity: var(--amb-op, 0.44); }
+  35% { transform: translate3d(35vw, -18px, 0) rotate(5deg); }
+  70% { transform: translate3d(72vw, 14px, 0) rotate(-5deg); }
+  90% { opacity: var(--amb-op, 0.4); }
+  100% { transform: translate3d(114vw, -8px, 0) rotate(4deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #theme-ambient-layer { display: none !important; }
+}
+
+/* ==================== MOUSE TRAIL PARTICLES ==================== */
+.theme-trail-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 9999;
+  will-change: transform, opacity;
+  user-select: none;
+  animation: trailFadeOut var(--tr-dur, 720ms) cubic-bezier(0.2, 0.65, 0.3, 1) forwards;
+}
+
+@keyframes trailFadeOut {
+  0% {
+    transform: translate(-50%, -50%) translate3d(0, 0, 0) scale(1) rotate(0deg);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate3d(var(--tr-dx, 0px), var(--tr-dy, -22px), 0) scale(0.22) rotate(var(--tr-rot, 40deg));
+    opacity: 0;
+  }
+}
+
+/* ==================== GLOBAL THEMED DATE & TIME PICKER POPOVERS ==================== */
+.rebrain-picker-popover {
+  position: fixed;
+  z-index: 80;
+  width: 276px;
+  border-radius: 16px;
+  background-color: #FFFFFF;
+  color: #1F2937;
+  border: 1px solid rgb(var(--c-light-outline-v));
+  box-shadow: 0 18px 42px -12px rgba(15, 23, 42, 0.22), 0 0 0 1px rgb(var(--c-light-primary) / 0.08);
+  padding: 12px;
+  animation: pickerPopIn 150ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.dark .rebrain-picker-popover {
+  background-color: rgb(var(--c-dark-surface));
+  color: #F9FAFB;
+  border-color: rgb(var(--c-dark-outline-v));
+  box-shadow: 0 20px 48px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgb(var(--c-accent-dark) / 0.14);
+}
+
+@keyframes pickerPopIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.rebrain-picker-day {
+  height: 32px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-family: "Source Code Pro", monospace;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 120ms ease, color 120ms ease, transform 100ms ease;
+  cursor: pointer;
+}
+.rebrain-picker-day:hover {
+  background-color: rgb(var(--c-tint));
+  color: rgb(var(--c-light-on-primary-c));
+}
+.dark .rebrain-picker-day:hover {
+  background-color: rgb(var(--c-dark-primary-c));
+  color: rgb(var(--c-dark-on-primary-c));
+}
+.rebrain-picker-day.is-today {
+  box-shadow: inset 0 0 0 1.5px rgb(var(--c-light-primary));
+  font-weight: 700;
+}
+.dark .rebrain-picker-day.is-today {
+  box-shadow: inset 0 0 0 1.5px rgb(var(--c-accent-dark));
+}
+.rebrain-picker-day.is-selected {
+  background-color: rgb(var(--c-light-primary)) !important;
+  color: rgb(var(--c-light-on-primary)) !important;
+  font-weight: 700;
+}
+.dark .rebrain-picker-day.is-selected {
+  background-color: rgb(var(--c-accent-dark)) !important;
+  color: rgb(var(--c-dark-on-primary)) !important;
+}
+
+.rebrain-time-pill {
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-family: "Source Code Pro", monospace;
+  font-size: 12px;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.rebrain-time-pill:hover {
+  background-color: rgb(var(--c-tint));
+  color: rgb(var(--c-light-on-primary-c));
+}
+.dark .rebrain-time-pill:hover {
+  background-color: rgb(var(--c-dark-primary-c));
+  color: rgb(var(--c-dark-on-primary-c));
+}
+.rebrain-time-pill.is-selected {
+  background-color: rgb(var(--c-light-primary)) !important;
+  color: rgb(var(--c-light-on-primary)) !important;
+  font-weight: 700;
+}
+.dark .rebrain-time-pill.is-selected {
+  background-color: rgb(var(--c-accent-dark)) !important;
+  color: rgb(var(--c-dark-on-primary)) !important;
 }

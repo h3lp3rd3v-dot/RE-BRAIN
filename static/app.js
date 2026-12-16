@@ -24,7 +24,7 @@
     { id: "vampiresco", name: "🧛 Vampiresco", swatch: "linear-gradient(135deg, #16080b 35%, #991b1b 70%, #dc2626 100%)", preferDark: true },
     { id: "floresta", name: "🌿 Floresta Encantada", swatch: "linear-gradient(135deg, #065f46 20%, #10b981 65%, #f59e0b 100%)" },
     { id: "princesas", name: "👑 Princesas", swatch: "linear-gradient(135deg, #db2777 15%, #c084fc 60%, #fde68a 100%)" },
-    { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f472b6 20%, #fed7aa 60%, #bae6fd 100%)" }
+    { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f9a8d4 15%, #fef08a 52%, #93c5fd 90%)" }
   ];
 
   const ALL_CATEGORIES = [];
@@ -529,6 +529,9 @@
     if (!state.agendaSkipped || typeof state.agendaSkipped !== "object") state.agendaSkipped = {};
     if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
     if (!state.agendaTaskMeta || typeof state.agendaTaskMeta !== "object") state.agendaTaskMeta = {};
+    if (!Array.isArray(state.customTaskCategories)) state.customTaskCategories = [];
+    if (typeof state.customThemeCursor !== "boolean") state.customThemeCursor = true;
+    if (typeof state.themeAmbientAnimations !== "boolean") state.themeAmbientAnimations = true;
     if (!Array.isArray(state.bugReports)) state.bugReports = [];
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
     if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
@@ -1119,6 +1122,7 @@
     document.documentElement.setAttribute("data-theme-color", valid);
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) metaTheme.setAttribute("content", THEME_META_HEX[valid] || "#DB2777");
+    if (typeof applyThemeEffects === "function") applyThemeEffects();
     renderThemeSwatches();
     if (persist) scheduleSave();
   }
@@ -5079,7 +5083,7 @@
 
   // ==================== TAREFAS & COISAS A FAZER (GOOGLE TAREFAS + RE-BRAIN) ====================
   const TASK_CATEGORIES = {
-    casa: { label: "Casa", emoji: "🏠" },
+    casa: { label: "Afazeres de casa", emoji: "🏠" },
     estudo: { label: "Estudo", emoji: "📚" },
     trabalho: { label: "Trabalho", emoji: "💼" },
     cuidado: { label: "Cuidado pessoal", emoji: "✨" },
@@ -5088,6 +5092,66 @@
     financeiro: { label: "Financeiro", emoji: "💰" },
     outros: { label: "Outros", emoji: "📌" }
   };
+
+  function getAllTaskCategories() {
+    const map = { ...TASK_CATEGORIES };
+    (state.customTaskCategories || []).forEach((c) => {
+      if (c && c.id && c.label) {
+        map[c.id] = { label: c.label, emoji: c.emoji || "🏷️", custom: true };
+      }
+    });
+    return map;
+  }
+
+  function renderTaskCategorySelects() {
+    const allCats = getAllTaskCategories();
+    const entries = Object.entries(allCats);
+
+    const formSel = document.getElementById("agenda-task-cat");
+    if (formSel) {
+      const prev = formSel.value || "casa";
+      formSel.innerHTML = entries
+        .map(([id, c]) => `<option value="${escapeHtml(id)}">${escapeHtml(c.emoji)} ${escapeHtml(c.label)}</option>`)
+        .join("");
+      formSel.value = allCats[prev] ? prev : "casa";
+    }
+
+    const filterSel = document.getElementById("agenda-task-filter-cat");
+    if (filterSel) {
+      const prev = agendaTaskFilterCat || "all";
+      filterSel.innerHTML =
+        `<option value="all">Todas as categorias</option>` +
+        entries.map(([id, c]) => `<option value="${escapeHtml(id)}">${escapeHtml(c.emoji)} ${escapeHtml(c.label)}</option>`).join("");
+      filterSel.value = prev === "all" || allCats[prev] ? prev : "all";
+      agendaTaskFilterCat = filterSel.value;
+    }
+
+    const chipsEl = document.getElementById("custom-task-cats-chips");
+    if (chipsEl) {
+      const customs = state.customTaskCategories || [];
+      chipsEl.innerHTML = customs.length
+        ? customs
+            .map(
+              (c) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px]">
+                <span>${escapeHtml(c.emoji || "🏷️")} ${escapeHtml(c.label)}</span>
+                <button type="button" data-del-custom-cat="${escapeHtml(c.id)}" title="Remover categoria" class="hover:text-error cursor-pointer ml-0.5">×</button>
+              </span>`
+            )
+            .join("")
+        : `<span class="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Suas categorias personalizadas aparecerão aqui e no filtro acima.</span>`;
+      chipsEl.querySelectorAll("[data-del-custom-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const cid = btn.dataset.delCustomCat;
+          state.customTaskCategories = (state.customTaskCategories || []).filter((x) => x.id !== cid);
+          if (agendaTaskFilterCat === cid) agendaTaskFilterCat = "all";
+          scheduleSave();
+          renderTaskCategorySelects();
+          renderAgendaTasks();
+          showToast("Categoria removida.");
+        });
+      });
+    }
+  }
   let agendaTaskFilter = "pending"; // "pending" | "done"
   let agendaTaskFilterCat = "all";
   let agendaTaskFilterPriority = "all";
@@ -5223,7 +5287,8 @@
     const cleanTitle = (title || "").trim();
     if (!cleanTitle) return;
     const prio = Math.min(5, Math.max(1, Number(priority) || 3));
-    const cat = TASK_CATEGORIES[category] ? category : "outros";
+    const allCats = getAllTaskCategories();
+    const cat = allCats[category] ? category : "outros";
     const timeVal = (dueTime || "").trim();
 
     if (gtasksEnabled) {
@@ -5396,13 +5461,14 @@
       return 0;
     });
 
+    const allCats = getAllTaskCategories();
     listEl.innerHTML = filtered.length
       ? filtered
           .map((t) => {
             const dueFmt = t.due ? t.due.split("-").reverse().slice(0, 2).join("/") : "";
             const dueFull = dueFmt ? `${dueFmt}${t.dueTime ? ` · ${t.dueTime}` : ""}` : t.dueTime ? `⏰ ${t.dueTime}` : "";
             const isOverdue = !t.done && t.due && t.due < todayKey();
-            const catObj = TASK_CATEGORIES[t.category] || TASK_CATEGORIES.outros;
+            const catObj = allCats[t.category] || TASK_CATEGORIES.outros;
             return `<div class="flex items-start justify-between gap-2.5 p-3 rounded-lg border transition-colors ${
               t.done
                 ? "bg-light-primary-container/35 dark:bg-dark-primary-container/30 border-vibrant-rose/25"
@@ -5491,6 +5557,46 @@
       syncNewTaskPriorityPicker();
     }
 
+    const toggleCatBtn = document.getElementById("toggle-add-task-cat-btn");
+    const addCatBar = document.getElementById("add-task-cat-bar");
+    const saveCatBtn = document.getElementById("save-new-task-cat-btn");
+    const newCatName = document.getElementById("new-task-cat-name");
+    const newCatEmoji = document.getElementById("new-task-cat-emoji");
+    if (toggleCatBtn && addCatBar) {
+      toggleCatBtn.addEventListener("click", () => {
+        addCatBar.hidden = !addCatBar.hidden;
+        renderTaskCategorySelects();
+        if (!addCatBar.hidden) newCatName?.focus();
+      });
+    }
+    const handleCreateCustomCat = () => {
+      const label = (newCatName?.value || "").trim();
+      if (!label) {
+        newCatName?.focus();
+        return;
+      }
+      const emoji = (newCatEmoji?.value || "").trim() || "🏷️";
+      const id = "cat_" + uid().slice(-6);
+      if (!Array.isArray(state.customTaskCategories)) state.customTaskCategories = [];
+      state.customTaskCategories.push({ id, label, emoji });
+      scheduleSave();
+      renderTaskCategorySelects();
+      const formSel = document.getElementById("agenda-task-cat");
+      if (formSel) formSel.value = id;
+      if (newCatName) newCatName.value = "";
+      if (newCatEmoji) newCatEmoji.value = "🏷️";
+      showToast(`Categoria "${emoji} ${label}" criada ✓`);
+    };
+    if (saveCatBtn) saveCatBtn.addEventListener("click", handleCreateCustomCat);
+    if (newCatName) {
+      newCatName.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleCreateCustomCat();
+        }
+      });
+    }
+
     const form = document.getElementById("agenda-task-form");
     if (form) {
       form.addEventListener("submit", async (e) => {
@@ -5556,6 +5662,7 @@
 
   function renderAgendaView() {
     bindAgendaTasksEventsOnce();
+    renderTaskCategorySelects();
     const chipsEl = document.getElementById("gcal-quick-chips");
     if (chipsEl && !chipsEl.dataset.ready) {
       chipsEl.dataset.ready = "1";
@@ -14845,11 +14952,625 @@
     }, 2500);
   }
 
+  // ==================== GLOBAL THEMED DATE & TIME PICKERS ====================
+  function initGlobalThemedPickers() {
+    const datePop = document.getElementById("rebrain-date-popover");
+    const timePop = document.getElementById("rebrain-time-popover");
+    if (!datePop || !timePop) return;
+
+    const dpPrev = document.getElementById("rb-dp-prev");
+    const dpNext = document.getElementById("rb-dp-next");
+    const dpMonth = document.getElementById("rb-dp-month");
+    const dpYear = document.getElementById("rb-dp-year");
+    const dpGrid = document.getElementById("rb-dp-grid");
+    const dpClear = document.getElementById("rb-dp-clear");
+    const dpToday = document.getElementById("rb-dp-today");
+
+    const tpPreview = document.getElementById("rb-tp-preview");
+    const tpPresets = document.getElementById("rb-tp-presets");
+    const tpHours = document.getElementById("rb-tp-hours");
+    const tpMins = document.getElementById("rb-tp-mins");
+    const tpClear = document.getElementById("rb-tp-clear");
+    const tpNow = document.getElementById("rb-tp-now");
+    const tpOk = document.getElementById("rb-tp-ok");
+
+    const MONTH_NAMES = [
+      "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+      "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+    ];
+
+    if (dpMonth && !dpMonth.options.length) {
+      dpMonth.innerHTML = MONTH_NAMES.map((m, i) => `<option value="${i}">${m}</option>`).join("");
+    }
+    if (dpYear && !dpYear.options.length) {
+      const yrNow = new Date().getFullYear();
+      let opts = "";
+      for (let y = yrNow + 10; y >= 1930; y--) {
+        opts += `<option value="${y}">${y}</option>`;
+      }
+      dpYear.innerHTML = opts;
+    }
+
+    let activeDateInput = null;
+    let activeDateTrigger = null;
+    let dpViewYear = new Date().getFullYear();
+    let dpViewMonth = new Date().getMonth();
+
+    let activeTimeInput = null;
+    let activeTimeTrigger = null;
+    let tpSelH = "09";
+    let tpSelM = "00";
+
+    const closeAllPopovers = () => {
+      datePop.hidden = true;
+      timePop.hidden = true;
+      activeDateInput = null;
+      activeDateTrigger = null;
+      activeTimeInput = null;
+      activeTimeTrigger = null;
+    };
+
+    const positionPopover = (pop, anchorEl) => {
+      pop.hidden = false;
+      const rect = anchorEl.getBoundingClientRect();
+      const pw = pop.offsetWidth || 276;
+      const ph = pop.offsetHeight || 310;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let left = rect.left;
+      if (left + pw > vw - 12) left = Math.max(12, vw - pw - 12);
+      if (left < 12) left = 12;
+      let top = rect.bottom + 6;
+      if (top + ph > vh - 12 && rect.top - ph - 6 > 12) {
+        top = rect.top - ph - 6;
+      }
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+    };
+
+    const formatDateDisplay = (val) => {
+      if (!val || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return "";
+      const [y, m, d] = val.split("-");
+      return `${d}/${m}/${y}`;
+    };
+
+    const emitInputEvents = (inp) => {
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    const renderDateGrid = () => {
+      if (!dpGrid) return;
+      if (dpMonth) dpMonth.value = String(dpViewMonth);
+      if (dpYear) dpYear.value = String(dpViewYear);
+
+      const firstDow = new Date(dpViewYear, dpViewMonth, 1).getDay();
+      const daysInMonth = new Date(dpViewYear, dpViewMonth + 1, 0).getDate();
+      const tKey = todayKey();
+      const curVal = activeDateInput ? activeDateInput.value : "";
+
+      let html = "";
+      for (let i = 0; i < firstDow; i++) html += `<span></span>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${dpViewYear}-${String(dpViewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const isToday = key === tKey;
+        const isSel = key === curVal;
+        html += `<button type="button" data-rb-day="${key}" class="rebrain-picker-day ${isToday ? "is-today" : ""} ${isSel ? "is-selected" : ""}">${d}</button>`;
+      }
+      dpGrid.innerHTML = html;
+
+      dpGrid.querySelectorAll("[data-rb-day]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!activeDateInput) return;
+          activeDateInput.value = btn.dataset.rbDay;
+          emitInputEvents(activeDateInput);
+          closeAllPopovers();
+        });
+      });
+    };
+
+    const openDatePopover = (inp, triggerBtn) => {
+      const wasSame = !datePop.hidden && activeDateInput === inp;
+      closeAllPopovers();
+      if (wasSame) return;
+      activeDateInput = inp;
+      activeDateTrigger = triggerBtn;
+      const val = inp.value;
+      if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+        const [y, m] = val.split("-").map(Number);
+        dpViewYear = y;
+        dpViewMonth = m - 1;
+      } else {
+        const now = new Date();
+        dpViewYear = now.getFullYear();
+        dpViewMonth = now.getMonth();
+      }
+      renderDateGrid();
+      positionPopover(datePop, triggerBtn);
+    };
+
+    const renderTimePopover = () => {
+      if (tpPreview) tpPreview.textContent = `${tpSelH}:${tpSelM}`;
+      if (tpPresets) {
+        const presets = ["07:00", "08:00", "09:00", "12:00", "14:00", "18:00", "20:00", "22:00"];
+        tpPresets.innerHTML = presets
+          .map(
+            (p) =>
+              `<button type="button" data-tp-preset="${p}" class="px-2 py-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[10px] hover:border-vibrant-rose cursor-pointer ${
+                `${tpSelH}:${tpSelM}` === p
+                  ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/50"
+                  : ""
+              }">${p}</button>`
+          )
+          .join("");
+        tpPresets.querySelectorAll("[data-tp-preset]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const [h, m] = btn.dataset.tpPreset.split(":");
+            tpSelH = h;
+            tpSelM = m;
+            if (activeTimeInput) {
+              activeTimeInput.value = `${h}:${m}`;
+              emitInputEvents(activeTimeInput);
+            }
+            closeAllPopovers();
+          });
+        });
+      }
+      if (tpHours) {
+        let hHtml = "";
+        for (let h = 0; h < 24; h++) {
+          const hs = String(h).padStart(2, "0");
+          hHtml += `<button type="button" data-tp-h="${hs}" class="rebrain-time-pill ${tpSelH === hs ? "is-selected" : ""}">${hs}h</button>`;
+        }
+        tpHours.innerHTML = hHtml;
+        tpHours.querySelectorAll("[data-tp-h]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            tpSelH = btn.dataset.tpH;
+            if (activeTimeInput) {
+              activeTimeInput.value = `${tpSelH}:${tpSelM}`;
+              emitInputEvents(activeTimeInput);
+            }
+            renderTimePopover();
+          });
+        });
+      }
+      if (tpMins) {
+        const mins = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
+        tpMins.innerHTML = mins
+          .map((ms) => `<button type="button" data-tp-m="${ms}" class="rebrain-time-pill ${tpSelM === ms ? "is-selected" : ""}">:${ms}</button>`)
+          .join("");
+        tpMins.querySelectorAll("[data-tp-m]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            tpSelM = btn.dataset.tpM;
+            if (activeTimeInput) {
+              activeTimeInput.value = `${tpSelH}:${tpSelM}`;
+              emitInputEvents(activeTimeInput);
+            }
+            renderTimePopover();
+          });
+        });
+      }
+    };
+
+    const openTimePopover = (inp, triggerBtn) => {
+      const wasSame = !timePop.hidden && activeTimeInput === inp;
+      closeAllPopovers();
+      if (wasSame) return;
+      activeTimeInput = inp;
+      activeTimeTrigger = triggerBtn;
+      const val = inp.value || "";
+      if (/^\d{2}:\d{2}/.test(val)) {
+        tpSelH = val.slice(0, 2);
+        tpSelM = val.slice(3, 5);
+      } else {
+        const now = new Date();
+        tpSelH = String(now.getHours()).padStart(2, "0");
+        tpSelM = String(Math.floor(now.getMinutes() / 5) * 5).padStart(2, "0");
+      }
+      renderTimePopover();
+      positionPopover(timePop, triggerBtn);
+    };
+
+    if (dpPrev) {
+      dpPrev.addEventListener("click", () => {
+        dpViewMonth--;
+        if (dpViewMonth < 0) {
+          dpViewMonth = 11;
+          dpViewYear--;
+        }
+        renderDateGrid();
+      });
+    }
+    if (dpNext) {
+      dpNext.addEventListener("click", () => {
+        dpViewMonth++;
+        if (dpViewMonth > 11) {
+          dpViewMonth = 0;
+          dpViewYear++;
+        }
+        renderDateGrid();
+      });
+    }
+    if (dpMonth) {
+      dpMonth.addEventListener("change", () => {
+        dpViewMonth = Number(dpMonth.value);
+        renderDateGrid();
+      });
+    }
+    if (dpYear) {
+      dpYear.addEventListener("change", () => {
+        dpViewYear = Number(dpYear.value);
+        renderDateGrid();
+      });
+    }
+    if (dpToday) {
+      dpToday.addEventListener("click", () => {
+        if (!activeDateInput) return;
+        activeDateInput.value = todayKey();
+        emitInputEvents(activeDateInput);
+        closeAllPopovers();
+      });
+    }
+    if (dpClear) {
+      dpClear.addEventListener("click", () => {
+        if (!activeDateInput) return;
+        activeDateInput.value = "";
+        emitInputEvents(activeDateInput);
+        closeAllPopovers();
+      });
+    }
+    if (tpClear) {
+      tpClear.addEventListener("click", () => {
+        if (!activeTimeInput) return;
+        activeTimeInput.value = "";
+        emitInputEvents(activeTimeInput);
+        closeAllPopovers();
+      });
+    }
+    if (tpNow) {
+      tpNow.addEventListener("click", () => {
+        if (!activeTimeInput) return;
+        const now = new Date();
+        tpSelH = String(now.getHours()).padStart(2, "0");
+        tpSelM = String(now.getMinutes()).padStart(2, "0");
+        activeTimeInput.value = `${tpSelH}:${tpSelM}`;
+        emitInputEvents(activeTimeInput);
+        closeAllPopovers();
+      });
+    }
+    if (tpOk) {
+      tpOk.addEventListener("click", () => {
+        if (activeTimeInput) {
+          activeTimeInput.value = `${tpSelH}:${tpSelM}`;
+          emitInputEvents(activeTimeInput);
+        }
+        closeAllPopovers();
+      });
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!datePop.hidden && !datePop.contains(e.target) && e.target !== activeDateTrigger && !activeDateTrigger?.contains(e.target)) {
+        datePop.hidden = true;
+        activeDateInput = null;
+      }
+      if (!timePop.hidden && !timePop.contains(e.target) && e.target !== activeTimeTrigger && !activeTimeTrigger?.contains(e.target)) {
+        timePop.hidden = true;
+        activeTimeInput = null;
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && (!datePop.hidden || !timePop.hidden)) closeAllPopovers();
+    });
+    window.addEventListener("resize", closeAllPopovers);
+
+    // Enhance every native <input type="date"> and <input type="time"> in the app
+    const nativeValDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+    document.querySelectorAll('input[type="date"], input[type="time"]').forEach((inp) => {
+      if (inp.dataset.rbPickerBound || inp.id === "journal-date-input") return;
+      inp.dataset.rbPickerBound = "1";
+      const isDate = inp.type === "date";
+      const origClass = inp.className || "";
+      const colSpanClasses = origClass
+        .split(/\s+/)
+        .filter((c) => /^(col-span-|sm:col-span-|md:col-span-|lg:col-span-|w-|flex-|min-w-)/.test(c))
+        .join(" ");
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `${colSpanClasses} inline-flex items-center justify-between gap-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose text-left font-mono text-[12px] px-2.5 py-2 transition-colors cursor-pointer`.trim();
+      btn.title = inp.title || (isDate ? "Selecionar data" : "Selecionar horário");
+
+      const lblSpan = document.createElement("span");
+      lblSpan.className = "truncate";
+      const icoSpan = document.createElement("span");
+      icoSpan.className = "material-symbols-outlined text-[16px] text-light-primary dark:text-soft-neon-pink shrink-0";
+      icoSpan.textContent = isDate ? "calendar_month" : "schedule";
+      btn.appendChild(lblSpan);
+      btn.appendChild(icoSpan);
+
+      const syncLabel = () => {
+        const raw = nativeValDesc.get.call(inp);
+        if (isDate) {
+          const fmt = formatDateDisplay(raw);
+          lblSpan.textContent = fmt || "Data";
+          lblSpan.classList.toggle("opacity-55", !fmt);
+        } else {
+          lblSpan.textContent = raw || "Horário";
+          lblSpan.classList.toggle("opacity-55", !raw);
+        }
+      };
+
+      // Hook .value setter so programmatic assignments (e.g. inp.value = todayKey()) auto-update the button!
+      Object.defineProperty(inp, "value", {
+        configurable: true,
+        get() {
+          return nativeValDesc.get.call(this);
+        },
+        set(v) {
+          nativeValDesc.set.call(this, v);
+          syncLabel();
+        }
+      });
+
+      inp.removeAttribute("required");
+      inp.classList.add("hidden");
+      inp.insertAdjacentElement("afterend", btn);
+      syncLabel();
+
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isDate) openDatePopover(inp, btn);
+        else openTimePopover(inp, btn);
+      });
+    });
+  }
+
+  // ==================== ATMOSPHERIC THEME ANIMATIONS & MOUSE TRAIL ENGINE ====================
+  const SPECIAL_AMBIENT_THEMES = new Set(["vampiresco", "floresta", "princesas", "fofinho"]);
+
+  function buildAmbientLayerForTheme(themeId) {
+    const layer = document.getElementById("theme-ambient-layer");
+    if (!layer) return;
+    layer.innerHTML = "";
+    if (!state.themeAmbientAnimations || !SPECIAL_AMBIENT_THEMES.has(themeId)) return;
+
+    const frag = document.createDocumentFragment();
+    const rand = (min, max) => min + Math.random() * (max - min);
+
+    if (themeId === "vampiresco") {
+      // Gliding gothic bats
+      const batSvg = (color) =>
+        `<svg viewBox="0 0 40 22" width="100%" height="100%" fill="${color}"><path d="M20 9 L17 4 L15 10 C10 7 4 8 1 13 C5 13 8 15 10 18 C13 15 16 15 20 20 C24 15 27 15 30 18 C32 15 35 13 39 13 C36 8 30 7 25 10 L23 4 Z"/></svg>`;
+      for (let i = 0; i < 9; i++) {
+        const el = document.createElement("div");
+        el.className = "ambient-floater ambient-bat";
+        const size = Math.round(rand(22, 38));
+        el.style.width = `${size}px`;
+        el.style.height = `${Math.round(size * 0.56)}px`;
+        el.style.top = `${Math.round(rand(8, 86))}vh`;
+        el.style.animationDuration = `${rand(14, 25).toFixed(1)}s`;
+        el.style.animationDelay = `${(-rand(0, 22)).toFixed(1)}s`;
+        el.style.setProperty("--amb-op", rand(0.24, 0.44).toFixed(2));
+        el.innerHTML = batSvg(i % 2 === 0 ? "#991B1B" : "#450A0A");
+        frag.appendChild(el);
+      }
+    } else if (themeId === "floresta") {
+      // Drifting botanical leaves + glowing golden fireflies
+      const leafSvg = (fill) =>
+        `<svg viewBox="0 0 28 28" width="100%" height="100%"><path d="M4 4 C14 4 23 10 24 22 C13 23 5 16 4 4 Z" fill="${fill}"/><path d="M5 5 L20 19" stroke="#FEF08A" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+      const leafColors = ["#10B981", "#059669", "#34D399", "#65A30D"];
+      for (let i = 0; i < 8; i++) {
+        const el = document.createElement("div");
+        el.className = "ambient-floater ambient-leaf";
+        const size = Math.round(rand(18, 28));
+        el.style.width = `${size}px`;
+        el.style.height = `${size}px`;
+        el.style.left = `${Math.round(rand(4, 94))}vw`;
+        el.style.animationDuration = `${rand(13, 23).toFixed(1)}s`;
+        el.style.animationDelay = `${(-rand(0, 20)).toFixed(1)}s`;
+        el.style.setProperty("--amb-op", rand(0.26, 0.44).toFixed(2));
+        el.innerHTML = leafSvg(leafColors[i % leafColors.length]);
+        frag.appendChild(el);
+      }
+      for (let i = 0; i < 8; i++) {
+        const ff = document.createElement("div");
+        ff.className = "ambient-floater ambient-firefly";
+        const sz = Math.round(rand(6, 11));
+        ff.style.width = `${sz}px`;
+        ff.style.height = `${sz}px`;
+        ff.style.left = `${Math.round(rand(6, 94))}vw`;
+        ff.style.top = `${Math.round(rand(12, 88))}vh`;
+        ff.style.animationDuration = `${rand(4.5, 9).toFixed(1)}s`;
+        ff.style.animationDelay = `${(-rand(0, 8)).toFixed(1)}s`;
+        frag.appendChild(ff);
+      }
+    } else if (themeId === "princesas") {
+      // Floating crowns, bows/ribbons & royal sparkles
+      const crownSvg = `<svg viewBox="0 0 32 24" width="100%" height="100%"><path d="M3 20 L6 7 L13 13 L16 5 L19 13 L26 7 L29 20 Z" fill="#FBBF24" stroke="#DB2777" stroke-width="1.3" stroke-linejoin="round"/><circle cx="6" cy="5.5" r="1.6" fill="#F472B6"/><circle cx="16" cy="3.5" r="1.8" fill="#C084FC"/><circle cx="26" cy="5.5" r="1.6" fill="#F472B6"/></svg>`;
+      const bowSvg = `<svg viewBox="0 0 34 24" width="100%" height="100%"><path d="M17 12 C11 4 3 5 4 12 C5 18 12 17 17 12 Z M17 12 C23 4 31 5 30 12 C29 18 22 17 17 12 Z" fill="#F472B6" stroke="#BE185D" stroke-width="1.1"/><path d="M15 13 L11 22 M19 13 L23 22" stroke="#EC4899" stroke-width="2" stroke-linecap="round"/><circle cx="17" cy="12" r="2.6" fill="#FDE68A"/></svg>`;
+      const starSvg = `<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 1 L14.5 9.5 L23 12 L14.5 14.5 L12 23 L9.5 14.5 L1 12 L9.5 9.5 Z" fill="#FCD34D"/></svg>`;
+      for (let i = 0; i < 11; i++) {
+        const el = document.createElement("div");
+        el.className = "ambient-floater ambient-princess";
+        const kind = i % 3;
+        const size = kind === 2 ? Math.round(rand(14, 20)) : Math.round(rand(22, 32));
+        el.style.width = `${size}px`;
+        el.style.height = `${Math.round(size * 0.78)}px`;
+        el.style.left = `${Math.round(rand(4, 94))}vw`;
+        el.style.animationDuration = `${rand(14, 25).toFixed(1)}s`;
+        el.style.animationDelay = `${(-rand(0, 22)).toFixed(1)}s`;
+        el.style.setProperty("--amb-op", rand(0.26, 0.44).toFixed(2));
+        el.innerHTML = kind === 0 ? crownSvg : kind === 1 ? bowSvg : starSvg;
+        frag.appendChild(el);
+      }
+    } else if (themeId === "fofinho") {
+      // Pastel clouds (baby blue & white), wrapped candies, cupcakes & pastel hearts
+      const cloudSvg = (fill) =>
+        `<svg viewBox="0 0 46 28" width="100%" height="100%"><path d="M11 25 C5.5 25 2 21.5 2 17 C2 13 5 9.8 9 9.2 C10.8 4.8 15.2 2 20.5 2 C27 2 32.2 6.8 32.8 13 C36.8 13.5 40 16.5 40 20.2 C40 23.2 37.4 25 33.8 25 Z" fill="${fill}"/></svg>`;
+      const candySvg = (c1, c2) =>
+        `<svg viewBox="0 0 36 22" width="100%" height="100%"><polygon points="2,6 10,11 2,16" fill="${c2}"/><polygon points="34,6 26,11 34,16" fill="${c2}"/><ellipse cx="18" cy="11" rx="9" ry="7" fill="${c1}"/><path d="M13 6 Q18 11 13 16 M23 6 Q18 11 23 16" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="1.6" fill="none"/></svg>`;
+      const cupcakeSvg = `<svg viewBox="0 0 28 30" width="100%" height="100%"><path d="M6 17 L9 27 L19 27 L22 17 Z" fill="#FDE047"/><path d="M4 17 C4 11 8 8 14 8 C20 8 24 11 24 17 Z" fill="#F9A8D4"/><circle cx="14" cy="6.5" r="2.6" fill="#93C5FD"/></svg>`;
+      const heartSvg = (fill) =>
+        `<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M12 21 C12 21 3 15 3 9 C3 6 5.5 4 8.2 4 C10 4 11.4 5 12 6.4 C12.6 5 14 4 15.8 4 C18.5 4 21 6 21 9 C21 15 12 21 12 21 Z" fill="${fill}"/></svg>`;
+
+      for (let i = 0; i < 12; i++) {
+        const el = document.createElement("div");
+        el.className = "ambient-floater ambient-kawaii";
+        const kind = i % 4;
+        const size = kind === 0 ? Math.round(rand(34, 52)) : Math.round(rand(22, 32));
+        el.style.width = `${size}px`;
+        el.style.height = `${Math.round(size * 0.72)}px`;
+        el.style.top = `${Math.round(rand(6, 88))}vh`;
+        el.style.animationDuration = `${rand(16, 28).toFixed(1)}s`;
+        el.style.animationDelay = `${(-rand(0, 26)).toFixed(1)}s`;
+        el.style.setProperty("--amb-op", rand(0.32, 0.52).toFixed(2));
+        if (kind === 0) el.innerHTML = cloudSvg(i % 8 === 0 ? "#BAE6FD" : "#FFFFFF");
+        else if (kind === 1) el.innerHTML = candySvg("#F9A8D4", "#FEF08A");
+        else if (kind === 2) el.innerHTML = cupcakeSvg;
+        else el.innerHTML = heartSvg(i % 3 === 0 ? "#93C5FD" : i % 3 === 1 ? "#F9A8D4" : "#FDE047");
+        frag.appendChild(el);
+      }
+    }
+
+    layer.appendChild(frag);
+  }
+
+  function applyThemeEffects() {
+    const themeId = state.themeColor || "rosa";
+    const enableCursor = state.customThemeCursor !== false && SPECIAL_AMBIENT_THEMES.has(themeId);
+    document.documentElement.setAttribute("data-theme-cursor", enableCursor ? "on" : "off");
+
+    const curToggle = document.getElementById("cfg-theme-cursor-toggle");
+    if (curToggle) curToggle.checked = state.customThemeCursor !== false;
+    const animToggle = document.getElementById("cfg-theme-anim-toggle");
+    if (animToggle) animToggle.checked = state.themeAmbientAnimations !== false;
+
+    buildAmbientLayerForTheme(themeId);
+  }
+
+  function initThemeEffectsEngine() {
+    const curToggle = document.getElementById("cfg-theme-cursor-toggle");
+    const animToggle = document.getElementById("cfg-theme-anim-toggle");
+
+    if (curToggle) {
+      curToggle.addEventListener("change", () => {
+        state.customThemeCursor = !!curToggle.checked;
+        applyThemeEffects();
+        scheduleSave();
+        showToast(state.customThemeCursor ? "Cursor temático e rastro ativados ✨" : "Cursor padrão restaurado.");
+      });
+    }
+    if (animToggle) {
+      animToggle.addEventListener("change", () => {
+        state.themeAmbientAnimations = !!animToggle.checked;
+        applyThemeEffects();
+        scheduleSave();
+        showToast(state.themeAmbientAnimations ? "Animações do tema ativadas!" : "Animações flutuantes pausadas.");
+      });
+    }
+
+    // Smooth mouse trail particle spawner (only on desktop mouse + special themes + cursor toggle ON)
+    let lastSpawn = 0;
+    let liveParticles = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        if (e.pointerType !== "mouse") return;
+        if (state.customThemeCursor === false) return;
+        const themeId = state.themeColor || "rosa";
+        if (!SPECIAL_AMBIENT_THEMES.has(themeId)) return;
+        const focusOverlay = document.getElementById("stopwatch-focus-overlay");
+        if (focusOverlay && !focusOverlay.hidden) return;
+
+        const now = performance.now();
+        const dist = Math.hypot(e.clientX - lastX, e.clientY - lastY);
+        if (now - lastSpawn < 44 || dist < 10 || liveParticles > 26) return;
+        lastSpawn = now;
+        const vx = (e.clientX - lastX) * 0.22;
+        const vy = (e.clientY - lastY) * 0.22;
+        lastX = e.clientX;
+        lastY = e.clientY;
+
+        const p = document.createElement("span");
+        p.className = "theme-trail-particle";
+        p.style.left = `${e.clientX}px`;
+        p.style.top = `${e.clientY}px`;
+
+        if (themeId === "princesas") {
+          // Pozinho mágico dourado, rosa e lilás
+          const glyphs = ["✦", "✨", "★", "·", "✧"];
+          const colors = ["#FBBF24", "#F472B6", "#C084FC", "#FDE68A", "#EC4899"];
+          p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+          p.style.color = colors[Math.floor(Math.random() * colors.length)];
+          p.style.fontSize = `${10 + Math.random() * 8}px`;
+          p.style.textShadow = "0 0 8px rgba(251, 191, 36, 0.75)";
+          p.style.setProperty("--tr-dx", `${(Math.random() - 0.5) * 32 - vx * 0.4}px`);
+          p.style.setProperty("--tr-dy", `${8 + Math.random() * 24}px`);
+          p.style.setProperty("--tr-rot", `${(Math.random() - 0.5) * 140}deg`);
+          p.style.setProperty("--tr-dur", `${580 + Math.random() * 340}ms`);
+        } else if (themeId === "vampiresco") {
+          // Ventinho de morceguinho voando + mini morcego ocasional
+          if (Math.random() < 0.28) {
+            p.innerHTML = `<svg viewBox="0 0 28 16" width="16" height="10" fill="#DC2626"><path d="M14 7 L12 3 L10 7 C7 5 3 6 1 9 C4 9 6 11 7 13 C9 11 11 11 14 14 C17 11 19 11 21 13 C22 11 24 9 27 9 C25 6 21 5 18 7 L16 3 Z"/></svg>`;
+          } else {
+            // Subtle wind swirl SVG
+            p.innerHTML = `<svg viewBox="0 0 26 12" width="18" height="9" fill="none" stroke="${Math.random() < 0.5 ? "#EF4444" : "#9F1239"}" stroke-width="1.6" stroke-linecap="round"><path d="M2 8 Q10 2 18 7 T24 4"/></svg>`;
+          }
+          p.style.setProperty("--tr-dx", `${-vx * 1.4 + (Math.random() - 0.5) * 20}px`);
+          p.style.setProperty("--tr-dy", `${-vy * 1.1 - 10 - Math.random() * 14}px`);
+          p.style.setProperty("--tr-rot", `${(Math.random() - 0.5) * 55}deg`);
+          p.style.setProperty("--tr-dur", `${520 + Math.random() * 260}ms`);
+        } else if (themeId === "floresta") {
+          // Vaga-lumes dourados + folhinhas esmeralda
+          if (Math.random() < 0.35) {
+            p.innerHTML = `<svg viewBox="0 0 18 18" width="12" height="12"><path d="M2 2 C9 2 15 6 16 15 C8 16 3 11 2 2 Z" fill="#10B981"/></svg>`;
+          } else {
+            p.style.width = "7px";
+            p.style.height = "7px";
+            p.style.borderRadius = "9999px";
+            p.style.background = "#FEF08A";
+            p.style.boxShadow = "0 0 10px 3px rgba(251, 191, 36, 0.85)";
+          }
+          p.style.setProperty("--tr-dx", `${(Math.random() - 0.5) * 28}px`);
+          p.style.setProperty("--tr-dy", `${-14 - Math.random() * 24}px`);
+          p.style.setProperty("--tr-rot", `${(Math.random() - 0.5) * 110}deg`);
+          p.style.setProperty("--tr-dur", `${650 + Math.random() * 340}ms`);
+        } else if (themeId === "fofinho") {
+          // Coraçõezinhos, estrelinhas e docinhos pastel (rosa, azul bebê, amarelo)
+          const glyphs = ["♥", "✦", "★", "☁", "✿"];
+          const colors = ["#F472B6", "#60A5FA", "#FACC15", "#F9A8D4", "#93C5FD"];
+          p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+          p.style.color = colors[Math.floor(Math.random() * colors.length)];
+          p.style.fontSize = `${10 + Math.random() * 7}px`;
+          p.style.setProperty("--tr-dx", `${(Math.random() - 0.5) * 28}px`);
+          p.style.setProperty("--tr-dy", `${-12 - Math.random() * 22}px`);
+          p.style.setProperty("--tr-rot", `${(Math.random() - 0.5) * 80}deg`);
+          p.style.setProperty("--tr-dur", `${620 + Math.random() * 300}ms`);
+        }
+
+        document.body.appendChild(p);
+        liveParticles++;
+        const cleanupMs = parseInt(p.style.getPropertyValue("--tr-dur"), 10) || 760;
+        setTimeout(() => {
+          p.remove();
+          liveParticles = Math.max(0, liveParticles - 1);
+        }, cleanupMs + 40);
+      },
+      { passive: true }
+    );
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
   initPWA();
   initBugReportDrawer();
+  initGlobalThemedPickers();
+  initThemeEffectsEngine();
   initTypingTrainer();
   initSudoku();
   initStroop();

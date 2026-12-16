@@ -98,10 +98,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=10">
+  <link rel="stylesheet" href="/static/styles.css?v=11">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
+  <!-- Ambient Floating Theme Layer (Bats, Leaves, Crowns/Bows, Clouds/Sweets) -->
+  <div id="theme-ambient-layer" aria-hidden="true"></div>
 
   <div class="min-h-screen flex flex-col lg:flex-row">
     <!-- Mobile Sidebar Backdrop -->
@@ -1328,22 +1330,37 @@
 
             <p id="gtasks-hint-banner" hidden class="p-3 rounded-lg bg-light-primary-container/40 dark:bg-dark-primary-container/30 border border-vibrant-rose/30 font-body text-[12px] text-light-on-surface dark:text-dark-on-surface"></p>
 
-            <!-- Formulário de nova tarefa com Prioridade (1-5 bolinhas), Categoria, Data e Horário -->
+            <!-- Formulário de nova tarefa com Prioridade (1-5 bolinhas), Categoria (+ custom), Data e Horário -->
             <form id="agenda-task-form" class="flex flex-col gap-2.5 p-3 rounded-lg bg-light-surface-container/60 dark:bg-dark-surface-container/60 border border-light-outline-variant dark:border-dark-outline-variant">
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <input id="agenda-task-title" type="text" required placeholder="O que precisa fazer? (ex.: Lavar roupa, Revisar francês, Pagar boleto...)" class="sm:col-span-6 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <select id="agenda-task-cat" aria-label="Categoria da tarefa" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[13px] px-2.5 py-2">
-                  <option value="casa">🏠 Afazeres de casa</option>
-                  <option value="estudo">📚 Estudo</option>
-                  <option value="trabalho">💼 Trabalho</option>
-                  <option value="cuidado">✨ Cuidado pessoal</option>
-                  <option value="lazer">🎨 Lazer</option>
-                  <option value="saude">🏃 Saúde</option>
-                  <option value="financeiro">💰 Financeiro</option>
-                  <option value="outros">📌 Outros</option>
-                </select>
+                <input id="agenda-task-title" type="text" required placeholder="O que precisa fazer? (ex.: Lavar roupa, Revisar francês, Pagar boleto...)" class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <div class="sm:col-span-3 flex items-center gap-1">
+                  <select id="agenda-task-cat" aria-label="Categoria da tarefa" class="flex-1 min-w-0 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[13px] px-2.5 py-2">
+                    <option value="casa">🏠 Afazeres de casa</option>
+                    <option value="estudo">📚 Estudo</option>
+                    <option value="trabalho">💼 Trabalho</option>
+                    <option value="cuidado">✨ Cuidado pessoal</option>
+                    <option value="lazer">🎨 Lazer</option>
+                    <option value="saude">🏃 Saúde</option>
+                    <option value="financeiro">💰 Financeiro</option>
+                    <option value="outros">📌 Outros</option>
+                  </select>
+                  <button id="toggle-add-task-cat-btn" type="button" title="Criar nova categoria personalizada" class="w-9 h-[38px] rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose text-light-primary dark:text-soft-neon-pink flex items-center justify-center shrink-0 cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">add</span>
+                  </button>
+                </div>
                 <input id="agenda-task-due" type="date" title="Data limite (opcional)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
-                <input id="agenda-task-time" type="time" title="Horário (opcional)" class="sm:col-span-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
+                <input id="agenda-task-time" type="time" title="Horário (opcional)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
+              </div>
+
+              <!-- Mini-barra para criar/gerenciar categorias personalizadas -->
+              <div id="add-task-cat-bar" hidden class="p-2.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-vibrant-rose/30 flex flex-col gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <input id="new-task-cat-emoji" type="text" maxlength="4" value="🏷️" aria-label="Emoji da categoria" title="Emoji" class="w-12 text-center rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-1.5 py-1.5">
+                  <input id="new-task-cat-name" type="text" placeholder="Nome da nova categoria (ex.: Pets, Faculdade, Compras...)" class="flex-1 min-w-[160px] rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[13px] px-2.5 py-1.5">
+                  <button id="save-new-task-cat-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer">Criar categoria</button>
+                </div>
+                <div id="custom-task-cats-chips" class="flex flex-wrap gap-1.5"></div>
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3070,6 +3087,22 @@
               </div>
             </div>
             <div id="settings-color-swatches" class="flex flex-wrap gap-3"></div>
+            <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col sm:flex-row flex-wrap gap-3">
+              <label class="inline-flex items-start gap-2.5 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer flex-1 min-w-[230px]">
+                <input id="cfg-theme-cursor-toggle" type="checkbox" checked class="mt-0.5 rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+                <span class="flex flex-col">
+                  <span class="font-label text-label-sm">Cursor temático + rastro mágico</span>
+                  <span class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Ativa cursor personalizado e efeitos ao mover o mouse (pozinho mágico, ventinho de morcego, vaga-lumes e estrelinhas).</span>
+                </span>
+              </label>
+              <label class="inline-flex items-start gap-2.5 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer flex-1 min-w-[230px]">
+                <input id="cfg-theme-anim-toggle" type="checkbox" checked class="mt-0.5 rounded-sm text-vibrant-rose focus:ring-vibrant-rose">
+                <span class="flex flex-col">
+                  <span class="font-label text-label-sm">Animações flutuantes do tema</span>
+                  <span class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Morceguinhos, folhas encantadas, coroas/laços e nuvens com docinhos deslizando suavemente no fundo.</span>
+                </span>
+              </label>
+            </div>
           </article>
 
           <!-- Modo Foco do Cronômetro (Fundo, Biblioteca de Vídeos YouTube & Sons Ambientes) -->
@@ -3857,8 +3890,59 @@
     </div>
   </div>
 
+  <!-- ====================================================================== -->
+  <!-- POPOVERS GLOBAIS TEMÁTICOS: CALENDÁRIO & HORÁRIO (TODAS AS TELAS)      -->
+  <!-- ====================================================================== -->
+  <div id="rebrain-date-popover" role="dialog" aria-label="Selecionar data" hidden class="rebrain-picker-popover">
+    <div class="flex items-center justify-between gap-1 mb-2.5">
+      <button id="rb-dp-prev" type="button" aria-label="Mês anterior" class="w-7 h-7 rounded-full hover:bg-light-primary-container dark:hover:bg-dark-primary-container inline-flex items-center justify-center cursor-pointer">
+        <span class="material-symbols-outlined text-[18px]">chevron_left</span>
+      </button>
+      <div class="flex items-center gap-1">
+        <select id="rb-dp-month" aria-label="Mês" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-label text-[12px] py-1 pl-2 pr-6"></select>
+        <select id="rb-dp-year" aria-label="Ano" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] py-1 pl-2 pr-6"></select>
+      </div>
+      <button id="rb-dp-next" type="button" aria-label="Próximo mês" class="w-7 h-7 rounded-full hover:bg-light-primary-container dark:hover:bg-dark-primary-container inline-flex items-center justify-center cursor-pointer">
+        <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+      </button>
+    </div>
+    <div class="grid grid-cols-7 text-center font-label text-[10px] uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">
+      <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+    </div>
+    <div id="rb-dp-grid" class="grid grid-cols-7 gap-1"></div>
+    <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <button id="rb-dp-clear" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-label text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error cursor-pointer">Limpar</button>
+      <button id="rb-dp-today" type="button" class="px-3 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-[11px] font-label hover:opacity-90 cursor-pointer">Hoje</button>
+    </div>
+  </div>
+
+  <div id="rebrain-time-popover" role="dialog" aria-label="Selecionar horário" hidden class="rebrain-picker-popover" style="width: 248px;">
+    <div class="flex items-center justify-between mb-2">
+      <span class="font-label text-[12px] text-light-primary dark:text-soft-neon-pink">Escolher horário</span>
+      <span id="rb-tp-preview" class="font-mono text-[13px] font-semibold px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">--:--</span>
+    </div>
+    <div id="rb-tp-presets" class="flex flex-wrap gap-1 mb-2"></div>
+    <div class="grid grid-cols-2 gap-2">
+      <div class="flex flex-col">
+        <span class="font-label text-[10px] uppercase tracking-wider text-center text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">Hora</span>
+        <div id="rb-tp-hours" class="max-h-40 overflow-y-auto grid grid-cols-2 gap-1 pr-0.5"></div>
+      </div>
+      <div class="flex flex-col">
+        <span class="font-label text-[10px] uppercase tracking-wider text-center text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1">Minuto</span>
+        <div id="rb-tp-mins" class="max-h-40 overflow-y-auto grid grid-cols-2 gap-1 pr-0.5"></div>
+      </div>
+    </div>
+    <div class="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <button id="rb-tp-clear" type="button" class="px-2.5 py-1 rounded-md text-[11px] font-label text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error cursor-pointer">Limpar</button>
+      <div class="flex items-center gap-1.5">
+        <button id="rb-tp-now" type="button" class="px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[11px] font-label hover:border-vibrant-rose cursor-pointer">Agora</button>
+        <button id="rb-tp-ok" type="button" class="px-3 py-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-[11px] font-label hover:opacity-90 cursor-pointer">OK</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=31"></script>
+  <script src="/static/app.js?v=32"></script>
 </body>
 </html>
