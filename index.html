@@ -98,7 +98,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=9">
+  <link rel="stylesheet" href="/static/styles.css?v=10">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -318,6 +318,12 @@
               <span class="material-symbols-outlined text-headline-md text-vibrant-rose dark:text-soft-neon-pink" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">local_fire_department</span>
               <span id="header-xp" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">0 XP</span>
             </span>
+
+            <!-- Bug Report & Suggestion Drawer Button -->
+            <button id="open-bug-drawer-btn" type="button" title="Relatar problema ou sugestão de melhoria" aria-label="Relatar problema ou sugestão" class="relative inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-vibrant-rose dark:hover:text-soft-neon-pink hover:border-vibrant-rose/50 hover:bg-light-primary-container/50 dark:hover:bg-dark-primary-container/50 transition-colors duration-state-change cursor-pointer">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bug_report</span>
+              <span id="bug-drawer-badge" hidden class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-vibrant-rose text-white font-mono text-[10px] font-bold flex items-center justify-center">0</span>
+            </button>
 
             <!-- Theme Toggle -->
             <button id="theme-toggle" type="button" aria-label="Alternar modo escuro" aria-pressed="false" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-primary-container dark:hover:bg-dark-primary-container transition-colors duration-state-change cursor-pointer">
@@ -1291,6 +1297,111 @@
 
           <p id="gcal-error-banner" hidden class="p-gutter-md rounded-lg bg-light-primary-container/50 dark:bg-dark-primary-container/40 border border-vibrant-rose/40 font-body text-body-md text-light-on-surface dark:text-dark-on-surface"></p>
 
+          <!-- Bloco de Tarefas / Coisas a Fazer (PRIMEIRO na Agenda — Integrado com Google Tarefas + Re-Brain) -->
+          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined">checklist</span>
+                </span>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="font-headline text-headline-md">Tarefas &amp; Coisas a Fazer</h3>
+                    <span id="gtasks-sync-pill" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Re-Brain (Nuvem)</span>
+                  </div>
+                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Organize pendências com prioridade (1 a 5), categoria e prazo — sincroniza com o <strong>Google Tarefas</strong> quando conectado.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="gtasks-list-select" hidden aria-label="Lista do Google Tarefas" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2.5 py-1.5"></select>
+                <div class="inline-flex p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-0.5">
+                  <button type="button" data-task-filter="pending" class="agenda-task-filter-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Pendentes</button>
+                  <button type="button" data-task-filter="done" class="agenda-task-filter-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Concluídas</button>
+                </div>
+                <button id="gtasks-refresh-btn" type="button" hidden title="Atualizar tarefas do Google" class="p-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">refresh</span>
+                </button>
+              </div>
+            </div>
+
+            <p id="gtasks-hint-banner" hidden class="p-3 rounded-lg bg-light-primary-container/40 dark:bg-dark-primary-container/30 border border-vibrant-rose/30 font-body text-[12px] text-light-on-surface dark:text-dark-on-surface"></p>
+
+            <!-- Formulário de nova tarefa com Prioridade (1-5 bolinhas), Categoria, Data e Horário -->
+            <form id="agenda-task-form" class="flex flex-col gap-2.5 p-3 rounded-lg bg-light-surface-container/60 dark:bg-dark-surface-container/60 border border-light-outline-variant dark:border-dark-outline-variant">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <input id="agenda-task-title" type="text" required placeholder="O que precisa fazer? (ex.: Lavar roupa, Revisar francês, Pagar boleto...)" class="sm:col-span-6 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <select id="agenda-task-cat" aria-label="Categoria da tarefa" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[13px] px-2.5 py-2">
+                  <option value="casa">🏠 Afazeres de casa</option>
+                  <option value="estudo">📚 Estudo</option>
+                  <option value="trabalho">💼 Trabalho</option>
+                  <option value="cuidado">✨ Cuidado pessoal</option>
+                  <option value="lazer">🎨 Lazer</option>
+                  <option value="saude">🏃 Saúde</option>
+                  <option value="financeiro">💰 Financeiro</option>
+                  <option value="outros">📌 Outros</option>
+                </select>
+                <input id="agenda-task-due" type="date" title="Data limite (opcional)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
+                <input id="agenda-task-time" type="time" title="Horário (opcional)" class="sm:col-span-1 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-3 flex-1 min-w-[220px]">
+                  <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                    <span class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Prioridade:</span>
+                    <div id="agenda-task-priority-picker" class="prio-dots inline-flex items-center gap-1" data-level="3" role="radiogroup" aria-label="Nível de prioridade de 1 a 5">
+                      <button type="button" data-prio="1" title="Prioridade 1 (Baixa)" class="prio-dot is-filled"></button>
+                      <button type="button" data-prio="2" title="Prioridade 2" class="prio-dot is-filled"></button>
+                      <button type="button" data-prio="3" title="Prioridade 3 (Média)" class="prio-dot is-filled"></button>
+                      <button type="button" data-prio="4" title="Prioridade 4 (Alta)" class="prio-dot"></button>
+                      <button type="button" data-prio="5" title="Prioridade 5 (Urgente)" class="prio-dot"></button>
+                    </div>
+                    <span id="agenda-task-priority-label" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">3/5</span>
+                  </div>
+                  <input id="agenda-task-notes" type="text" placeholder="Observação curta (opcional)" class="flex-1 min-w-[160px] rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[13px] px-2.5 py-1.5">
+                </div>
+                <button type="submit" class="rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-4 py-2 hover:opacity-90 cursor-pointer shrink-0">+ Adicionar tarefa</button>
+              </div>
+            </form>
+
+            <!-- Barra de Filtros (Categoria, Prioridade) e Ordenação (Data/Horário ou Prioridade ↑/↓) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="agenda-task-filter-cat" aria-label="Filtrar por categoria" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2.5 py-1.5">
+                  <option value="all">Todas as categorias</option>
+                  <option value="casa">🏠 Afazeres de casa</option>
+                  <option value="estudo">📚 Estudo</option>
+                  <option value="trabalho">💼 Trabalho</option>
+                  <option value="cuidado">✨ Cuidado pessoal</option>
+                  <option value="lazer">🎨 Lazer</option>
+                  <option value="saude">🏃 Saúde</option>
+                  <option value="financeiro">💰 Financeiro</option>
+                  <option value="outros">📌 Outros</option>
+                </select>
+                <select id="agenda-task-filter-priority" aria-label="Filtrar por prioridade" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2.5 py-1.5">
+                  <option value="all">Todas prioridades</option>
+                  <option value="5">●●●●● Nível 5 (Urgente)</option>
+                  <option value="4">●●●●○ Nível 4 (Alta)</option>
+                  <option value="3">●●●○○ Nível 3 (Média)</option>
+                  <option value="2">●●○○○ Nível 2</option>
+                  <option value="1">●○○○○ Nível 1 (Baixa)</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Ordenar:</span>
+                <select id="agenda-task-sort" aria-label="Ordenar tarefas" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2.5 py-1.5">
+                  <option value="prio_desc">Prioridade (maior ↓)</option>
+                  <option value="prio_asc">Prioridade (menor ↑)</option>
+                  <option value="date_asc">Data/hora (mais próxima ↑)</option>
+                  <option value="date_desc">Data/hora (mais distante ↓)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="agenda-tasks-list" class="flex flex-col gap-2 max-h-[400px] overflow-y-auto pr-1"></div>
+          </article>
+
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
             <!-- Left: Create Event Form -->
             <article class="lg:col-span-5 p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
@@ -1353,47 +1464,6 @@
               <div id="gcal-events-container" class="flex flex-col gap-4 max-h-[600px] overflow-y-auto pr-1"></div>
             </article>
           </div>
-
-          <!-- Bloco de Tarefas / Coisas a Fazer (Integrado com Google Tarefas + Re-Brain) -->
-          <article class="p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-md">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="flex items-start gap-3">
-                <span class="w-10 h-10 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined">checklist</span>
-                </span>
-                <div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="font-headline text-headline-md">Tarefas &amp; Coisas a Fazer</h3>
-                    <span id="gtasks-sync-pill" class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant">Re-Brain (Nuvem)</span>
-                  </div>
-                  <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    Anote pendências soltas que não precisam ocupar horário na agenda — sincroniza com o <strong>Google Tarefas</strong> quando conectado!
-                  </p>
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <select id="gtasks-list-select" hidden aria-label="Lista do Google Tarefas" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2.5 py-1.5"></select>
-                <div class="inline-flex p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant gap-0.5">
-                  <button type="button" data-task-filter="pending" class="agenda-task-filter-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Pendentes</button>
-                  <button type="button" data-task-filter="done" class="agenda-task-filter-btn px-2.5 py-1 rounded-md font-label text-[11px] cursor-pointer">Concluídas</button>
-                </div>
-                <button id="gtasks-refresh-btn" type="button" hidden title="Atualizar tarefas do Google" class="p-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">refresh</span>
-                </button>
-              </div>
-            </div>
-
-            <p id="gtasks-hint-banner" hidden class="p-3 rounded-lg bg-light-primary-container/40 dark:bg-dark-primary-container/30 border border-vibrant-rose/30 font-body text-[12px] text-light-on-surface dark:text-dark-on-surface"></p>
-
-            <form id="agenda-task-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input id="agenda-task-title" type="text" required placeholder="O que precisa fazer? (ex.: Pagar boleto, Comprar livro, Marcar dentista...)" class="sm:col-span-6 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
-              <input id="agenda-task-due" type="date" title="Prazo opcional" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2.5 py-2">
-              <input id="agenda-task-notes" type="text" placeholder="Nota curta (opcional)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-2.5 py-2">
-              <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">+ Adicionar</button>
-            </form>
-
-            <div id="agenda-tasks-list" class="flex flex-col gap-2 max-h-[380px] overflow-y-auto pr-1"></div>
-          </article>
         </section>
 
         <!-- ================================================================ -->
@@ -3034,7 +3104,7 @@
               </label>
               <label class="flex flex-col gap-1">
                 <span class="font-label text-label-sm">Volume do som (<span id="cfg-focus-vol-label">45%</span>)</span>
-                <input id="cfg-focus-volume" type="range" min="5" max="100" value="45" class="accent-vibrant-rose mt-2">
+                <input id="cfg-focus-volume" type="range" min="0" max="100" value="45" class="accent-vibrant-rose mt-2">
               </label>
             </div>
 
@@ -3512,6 +3582,11 @@
         </button>
       </div>
 
+      <button id="skip-reason-mark-done-btn" type="button" hidden class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-md bg-success/12 border border-success/35 text-success hover:bg-success/20 font-label text-label-sm cursor-pointer transition-colors">
+        <span class="material-symbols-outlined text-[18px]">check_circle</span>
+        <span>Na verdade, eu fiz! Marcar como feito</span>
+      </button>
+
       <div class="flex flex-col gap-2">
         <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Motivos rápidos (opcional)</span>
         <div id="skip-reason-chips" class="flex flex-wrap gap-1.5"></div>
@@ -3626,7 +3701,7 @@
           <option value="alpha" class="text-zinc-900">🌌 Ondas Alpha</option>
           <option value="youtube" class="text-zinc-900">▶️ Som do vídeo</option>
         </select>
-        <input id="focus-quick-volume" type="range" min="5" max="100" value="45" aria-label="Volume do som ambiente" class="w-14 accent-vibrant-rose cursor-pointer">
+        <input id="focus-quick-volume" type="range" min="0" max="100" value="45" aria-label="Volume do som ambiente ou do vídeo" class="w-14 accent-vibrant-rose cursor-pointer">
         <span class="w-px h-4 bg-current opacity-20"></span>
         <button id="focus-quick-pause" type="button" title="Pausar ou retomar sem sair da tela" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer transition-colors">
           <span id="focus-quick-pause-icon" class="material-symbols-outlined text-[14px]">pause</span>
@@ -3635,6 +3710,10 @@
         <button id="focus-quick-reset" type="button" title="Reiniciar cronômetro (00:00:00)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer">
           <span class="material-symbols-outlined text-[14px]">restart_alt</span>
           <span>Reiniciar</span>
+        </button>
+        <button id="focus-quick-fullscreen" type="button" title="Alternar tela cheia do navegador" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-current/10 hover:bg-current/20 font-label text-[11px] cursor-pointer">
+          <span id="focus-quick-fullscreen-icon" class="material-symbols-outlined text-[14px]">fullscreen</span>
+          <span id="focus-quick-fullscreen-label">Tela cheia</span>
         </button>
       </div>
 
@@ -3651,6 +3730,86 @@
         <p class="font-label text-[10px] tracking-[0.2em] uppercase opacity-50">Toque fora da barra para pausar e sair</p>
       </div>
     </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL LATERAL DIREITO: RELATAR PROBLEMA / BUG / SUGESTÃO               -->
+  <!-- ====================================================================== -->
+  <div id="bug-report-drawer" role="dialog" aria-modal="true" aria-label="Relatar problema ou sugestão" hidden class="fixed inset-0 z-[60] flex justify-end bg-dark-background/50 backdrop-blur-[2px]">
+    <div id="bug-drawer-backdrop" class="flex-1"></div>
+    <aside class="bug-drawer-panel w-full max-w-md h-full bg-light-surface dark:bg-dark-surface border-l border-light-outline-variant dark:border-dark-outline-variant shadow-2xl flex flex-col overflow-hidden">
+      <header class="p-gutter-lg border-b border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-lg bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[20px]">bug_report</span>
+          </span>
+          <div>
+            <h2 class="font-headline text-headline-md">Relatar Problema</h2>
+            <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Encontrou um bug ou tem uma ideia? Envie com print!</p>
+          </div>
+        </div>
+        <button id="close-bug-drawer-btn" type="button" aria-label="Fechar painel" class="p-1.5 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="flex-1 overflow-y-auto p-gutter-lg flex flex-col gap-gutter-lg">
+        <form id="bug-report-form" class="flex flex-col gap-3">
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Tela atual</span>
+              <input id="bug-screen-input" type="text" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[13px] px-2.5 py-1.5">
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Seu nome</span>
+              <input id="bug-reporter-input" type="text" placeholder="Quem está relatando" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[13px] px-2.5 py-1.5">
+            </label>
+          </div>
+
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm">O que aconteceu? (Problema) <span class="text-vibrant-rose">*</span></span>
+            <textarea id="bug-desc-input" rows="3" required placeholder="Descreva o erro, o que você clicou e o que esperava acontecer..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-2.5 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
+          </label>
+
+          <label class="flex flex-col gap-1">
+            <span class="font-label text-label-sm">Sugestão de melhoria <span class="font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">(opcional)</span></span>
+            <textarea id="bug-suggestion-input" rows="2" placeholder="Como você acha que ficaria melhor?" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md p-2.5 focus:border-vibrant-rose focus:ring-vibrant-rose"></textarea>
+          </label>
+
+          <!-- Screenshot upload + Ctrl+V paste -->
+          <div class="flex flex-col gap-1.5">
+            <span class="font-label text-label-sm">Anexar print da tela <span class="font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">(opcional · pode colar com Ctrl+V)</span></span>
+            <label class="flex items-center justify-center gap-2 p-3 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose bg-light-surface-container/60 dark:bg-dark-surface-container/60 cursor-pointer transition-colors">
+              <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">add_photo_alternate</span>
+              <span id="bug-file-label" class="font-label text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Escolher print ou colar imagem (Ctrl+V)</span>
+              <input id="bug-screenshot-input" type="file" accept="image/*" class="hidden">
+            </label>
+            <div id="bug-screenshot-preview-wrap" hidden class="relative rounded-lg overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
+              <img id="bug-screenshot-preview" src="" alt="Prévia do print" class="w-full max-h-44 object-contain bg-black/5">
+              <button id="bug-screenshot-clear-btn" type="button" title="Remover imagem" class="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-dark-surface/80 text-white flex items-center justify-center cursor-pointer hover:bg-error">
+                <span class="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            </div>
+          </div>
+
+          <button id="bug-submit-btn" type="submit" class="w-full py-2.5 px-4 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90 cursor-pointer">
+            Enviar relato
+          </button>
+        </form>
+
+        <div class="pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-title text-title-md">Relatos recebidos</h3>
+            <button id="bug-refresh-list-btn" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[11px] cursor-pointer">
+              <span class="material-symbols-outlined text-[14px]">refresh</span>
+              <span>Atualizar</span>
+            </button>
+          </div>
+          <p id="bug-sync-info" class="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+          <div id="bug-reports-list" class="flex flex-col gap-2.5"></div>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <!-- ====================================================================== -->
@@ -3700,6 +3859,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=30"></script>
+  <script src="/static/app.js?v=31"></script>
 </body>
 </html>

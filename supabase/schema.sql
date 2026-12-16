@@ -116,3 +116,55 @@ create policy "rebrain_media_delete_own"
     bucket_id = 'rebrain-media'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- ============================================================================
+-- PARTE 3: TABELA COMPARTILHADA DE RELATOS DE BUGS & SUGESTÕES (TESTADORES)
+-- Permite que qualquer pessoa testando o Re-Brain envie bugs com print
+-- e que você veja todos os relatos centralizados no painel lateral de bugs.
+-- ============================================================================
+create table if not exists public.rebrain_bug_reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  reporter_name text not null default '',
+  reporter_email text not null default '',
+  screen text not null default '',
+  description text not null,
+  suggestion text not null default '',
+  screenshot_url text not null default '',
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+
+alter table public.rebrain_bug_reports enable row level security;
+grant select, insert, update, delete on public.rebrain_bug_reports to authenticated;
+
+drop policy if exists "rebrain_bugs_select_all" on public.rebrain_bug_reports;
+create policy "rebrain_bugs_select_all"
+  on public.rebrain_bug_reports
+  for select
+  to authenticated
+  using (true);
+
+drop policy if exists "rebrain_bugs_insert_auth" on public.rebrain_bug_reports;
+create policy "rebrain_bugs_insert_auth"
+  on public.rebrain_bug_reports
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id or user_id is null);
+
+drop policy if exists "rebrain_bugs_update_auth" on public.rebrain_bug_reports;
+create policy "rebrain_bugs_update_auth"
+  on public.rebrain_bug_reports
+  for update
+  to authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "rebrain_bugs_delete_auth" on public.rebrain_bug_reports;
+create policy "rebrain_bugs_delete_auth"
+  on public.rebrain_bug_reports
+  for delete
+  to authenticated
+  using (true);
+
+notify pgrst, 'reload schema';

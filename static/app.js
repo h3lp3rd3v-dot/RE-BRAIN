@@ -20,7 +20,11 @@
     { id: "amarelo", name: "Amarelo", swatch: "#D97706" },
     { id: "laranja", name: "Laranja", swatch: "#EA580C" },
     { id: "vermelho", name: "Vermelho", swatch: "#DC2626" },
-    { id: "rainbow", name: "Rainbow", swatch: "conic-gradient(#EC4899, #F97316, #EAB308, #22C55E, #3B82F6, #A855F7, #EC4899)" }
+    { id: "rainbow", name: "Rainbow", swatch: "conic-gradient(#EC4899, #F97316, #EAB308, #22C55E, #3B82F6, #A855F7, #EC4899)" },
+    { id: "vampiresco", name: "🧛 Vampiresco", swatch: "linear-gradient(135deg, #16080b 35%, #991b1b 70%, #dc2626 100%)", preferDark: true },
+    { id: "floresta", name: "🌿 Floresta Encantada", swatch: "linear-gradient(135deg, #065f46 20%, #10b981 65%, #f59e0b 100%)" },
+    { id: "princesas", name: "👑 Princesas", swatch: "linear-gradient(135deg, #db2777 15%, #c084fc 60%, #fde68a 100%)" },
+    { id: "fofinho", name: "☁️ Fofinho", swatch: "linear-gradient(135deg, #f472b6 20%, #fed7aa 60%, #bae6fd 100%)" }
   ];
 
   const ALL_CATEGORIES = [];
@@ -524,6 +528,8 @@
     if (!state.agendaDone || typeof state.agendaDone !== "object") state.agendaDone = {};
     if (!state.agendaSkipped || typeof state.agendaSkipped !== "object") state.agendaSkipped = {};
     if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
+    if (!state.agendaTaskMeta || typeof state.agendaTaskMeta !== "object") state.agendaTaskMeta = {};
+    if (!Array.isArray(state.bugReports)) state.bugReports = [];
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
     if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
     if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
@@ -1091,12 +1097,25 @@
     amarelo: "#B45309",
     laranja: "#C2410C",
     vermelho: "#B91C1C",
-    rainbow: "#7E22CE"
+    rainbow: "#7E22CE",
+    vampiresco: "#16070B",
+    floresta: "#065F46",
+    princesas: "#BE185D",
+    fofinho: "#EC4899"
   };
 
   function applyThemeColor(colorId, persist = true) {
     const valid = THEME_PALETTES.some((p) => p.id === colorId) ? colorId : "rosa";
+    const palette = THEME_PALETTES.find((p) => p.id === valid);
     state.themeColor = valid;
+    if (persist && palette && palette.preferDark && !state.darkMode) {
+      state.darkMode = true;
+      document.documentElement.classList.add("dark");
+      const tIcon = document.getElementById("theme-icon");
+      const tBtn = document.getElementById("theme-toggle");
+      if (tIcon) tIcon.textContent = "light_mode";
+      if (tBtn) tBtn.setAttribute("aria-pressed", "true");
+    }
     document.documentElement.setAttribute("data-theme-color", valid);
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) metaTheme.setAttribute("content", THEME_META_HEX[valid] || "#DB2777");
@@ -1597,20 +1616,26 @@
             .map((d) => {
               const checked = (completions[d.key] || []).includes(h.id);
               const skipObj = !checked && skipsByDate[d.key] && skipsByDate[d.key][h.id];
-              const btnTitle = skipObj
-                ? `Não feito (${d.dayNum})${skipObj.reason ? `: ${skipObj.reason}` : ""} — clique para marcar feito`
-                : `${h.name} em ${d.dayNum}`;
+              const isPastAutoMissed = !checked && !skipObj && d.key < today;
+              const openModalOnClick = !checked && (!!skipObj || isPastAutoMissed);
+              const btnTitle = checked
+                ? `${h.name} feito em ${d.dayNum} — clique para desmarcar`
+                : skipObj
+                ? `Não feito (${d.dayNum})${skipObj.reason ? `: ${skipObj.reason}` : ""} — clique para editar justificativa ou marcar como feito`
+                : isPastAutoMissed
+                ? `Não preenchido (${d.dayNum}) — clique para justificar ou marcar como feito`
+                : `${h.name} hoje — clique para marcar feito`;
               return `<td class="py-3 px-1.5 text-center">
-                <button type="button" data-habit-toggle="${h.id}" data-habit-date="${d.key}" title="${escapeHtml(btnTitle)}" aria-label="${escapeHtml(h.name)} em ${d.dayNum}" class="w-8 h-8 mx-auto rounded-full inline-flex items-center justify-center border transition-all cursor-pointer ${
+                <button type="button" data-habit-toggle="${h.id}" data-habit-date="${d.key}" data-habit-open-skip="${openModalOnClick ? "1" : "0"}" title="${escapeHtml(btnTitle)}" aria-label="${escapeHtml(h.name)} em ${d.dayNum}" class="w-8 h-8 mx-auto rounded-full inline-flex items-center justify-center border transition-all cursor-pointer ${
                 checked
                   ? "bg-light-primary dark:bg-dark-primary border-transparent text-light-on-primary dark:text-dark-on-primary"
                   : skipObj
-                  ? "border-dashed border-warning/70 bg-warning/10 text-warning"
-                  : d.isToday
-                  ? "border-vibrant-rose/60 bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
-                  : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose/50"
+                  ? "border-dashed border-warning/80 bg-warning/15 text-warning"
+                  : isPastAutoMissed
+                  ? "border-dashed border-light-outline/50 dark:border-dark-outline/50 bg-light-surface-container/60 dark:bg-dark-surface-container/60 text-light-on-surface-variant/65 dark:text-dark-on-surface-variant/65 hover:border-warning/70 hover:text-warning"
+                  : "border-vibrant-rose/60 bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-primary-container dark:hover:bg-dark-primary-container"
               }">
-                  ${checked ? '<span class="material-symbols-outlined text-[16px]">check</span>' : skipObj ? '<span class="material-symbols-outlined text-[15px]">close</span>' : ""}
+                  ${checked ? '<span class="material-symbols-outlined text-[16px]">check</span>' : (skipObj || isPastAutoMissed) ? '<span class="material-symbols-outlined text-[15px]">close</span>' : ""}
                 </button>
               </td>`;
             })
@@ -1652,7 +1677,26 @@
         .join("");
 
       tbody.querySelectorAll("[data-habit-toggle]").forEach((btn) => {
-        btn.addEventListener("click", () => toggleHabitDay(btn.dataset.habitToggle, btn.dataset.habitDate));
+        btn.addEventListener("click", () => {
+          const habitId = btn.dataset.habitToggle;
+          const dateKey = btn.dataset.habitDate;
+          if (btn.dataset.habitOpenSkip === "1") {
+            const habit = items.find((x) => x.id === habitId);
+            if (!habit) return;
+            const existing = state.habits.skips && state.habits.skips[dateKey] && state.habits.skips[dateKey][habit.id];
+            openSkipReasonModal({
+              mode: "habit",
+              dayKey: dateKey,
+              habit,
+              eventTitle: habit.name,
+              existingReason: existing ? existing.reason : "",
+              isCurrentlySkipped: !!existing,
+              allowMarkDone: true
+            });
+            return;
+          }
+          toggleHabitDay(habitId, dateKey);
+        });
       });
       tbody.querySelectorAll("[data-habit-skip]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1856,15 +1900,19 @@
     const chipsEl = document.getElementById("skip-reason-chips");
     const inp = document.getElementById("skip-reason-input");
     const removeBtn = document.getElementById("skip-reason-remove-btn");
+    const markDoneBtn = document.getElementById("skip-reason-mark-done-btn");
     if (!modal || !inp) return;
 
     activeSkipContext = ctx;
     const prettyDate = ctx.dayKey === todayKey() ? "hoje" : (ctx.dayKey || "").split("-").reverse().slice(0, 2).join("/");
     if (targetLbl) {
-      targetLbl.textContent = `${ctx.eventTitle || (ctx.habit && ctx.habit.name) || "Atividade"} (${prettyDate}) — anote o motivo sem culpa.`;
+      targetLbl.textContent = ctx.allowMarkDone
+        ? `${ctx.eventTitle || (ctx.habit && ctx.habit.name) || "Atividade"} (${prettyDate}) — adicione uma justificativa ou marque como feito.`
+        : `${ctx.eventTitle || (ctx.habit && ctx.habit.name) || "Atividade"} (${prettyDate}) — anote o motivo sem culpa.`;
     }
     inp.value = ctx.existingReason || "";
     if (removeBtn) removeBtn.hidden = !ctx.isCurrentlySkipped;
+    if (markDoneBtn) markDoneBtn.hidden = !(ctx.allowMarkDone || ctx.mode === "habit");
 
     if (chipsEl) {
       chipsEl.innerHTML = SKIP_QUICK_REASONS.map(
@@ -1968,6 +2016,40 @@
     renderJournalWeeklyReview();
     if (gcalEventsCache.length) renderGcalEventsList();
     showToast(`Status "Não feito" removido.`);
+  }
+
+  function markDoneFromSkipModal() {
+    if (!activeSkipContext) return;
+    const ctx = activeSkipContext;
+    const dayKey = ctx.dayKey || todayKey();
+
+    if (ctx.doneKey && state.agendaSkipped && state.agendaSkipped[ctx.doneKey]) {
+      delete state.agendaSkipped[ctx.doneKey];
+    }
+    if (ctx.habit && state.habits && state.habits.skips && state.habits.skips[dayKey]) {
+      delete state.habits.skips[dayKey][ctx.habit.id];
+    }
+
+    const modal = document.getElementById("skip-reason-modal");
+    if (modal) modal.hidden = true;
+    activeSkipContext = null;
+
+    if (ctx.habit) {
+      const doneArr = (state.habits.completions && state.habits.completions[dayKey]) || [];
+      if (!doneArr.includes(ctx.habit.id)) {
+        toggleHabitDay(ctx.habit.id, dayKey);
+      } else {
+        scheduleSave();
+        renderHabits();
+      }
+      showToast(`"${ctx.habit.name}" marcado como feito ✓`);
+    } else if (ctx.doneKey) {
+      if (!state.agendaDone) state.agendaDone = {};
+      state.agendaDone[ctx.doneKey] = true;
+      scheduleSave();
+      if (gcalEventsCache.length) renderGcalEventsList();
+      showToast(`Marcado como feito ✓`);
+    }
   }
 
   // ==================== WEEKLY HABITS OVERVIEW (VISÃO GERAL + DIÁRIO DOMINGO) ====================
@@ -4996,12 +5078,55 @@
   }
 
   // ==================== TAREFAS & COISAS A FAZER (GOOGLE TAREFAS + RE-BRAIN) ====================
+  const TASK_CATEGORIES = {
+    casa: { label: "Casa", emoji: "🏠" },
+    estudo: { label: "Estudo", emoji: "📚" },
+    trabalho: { label: "Trabalho", emoji: "💼" },
+    cuidado: { label: "Cuidado pessoal", emoji: "✨" },
+    lazer: { label: "Lazer", emoji: "🎨" },
+    saude: { label: "Saúde", emoji: "🏃" },
+    financeiro: { label: "Financeiro", emoji: "💰" },
+    outros: { label: "Outros", emoji: "📌" }
+  };
   let agendaTaskFilter = "pending"; // "pending" | "done"
+  let agendaTaskFilterCat = "all";
+  let agendaTaskFilterPriority = "all";
+  let agendaTaskSort = "prio_desc"; // "prio_desc" | "prio_asc" | "date_asc" | "date_desc"
+  let agendaNewTaskPriority = 3;
   let gtasksEnabled = false;
   let gtasksLists = [];
   let gtasksActiveListId = "@default";
   let gtasksCache = [];
   let gtasksEventsBound = false;
+
+  function getTaskMeta(taskId, fallbackTask = null) {
+    const meta = (state.agendaTaskMeta && state.agendaTaskMeta[taskId]) || {};
+    return {
+      priority: Math.min(5, Math.max(1, Number(meta.priority || (fallbackTask && fallbackTask.priority) || 3))),
+      category: meta.category || (fallbackTask && fallbackTask.category) || "outros",
+      dueTime: meta.dueTime || (fallbackTask && fallbackTask.dueTime) || ""
+    };
+  }
+
+  function setTaskMeta(taskId, patch) {
+    if (!state.agendaTaskMeta || typeof state.agendaTaskMeta !== "object") state.agendaTaskMeta = {};
+    state.agendaTaskMeta[taskId] = { ...(state.agendaTaskMeta[taskId] || {}), ...patch };
+    const localTask = (state.agendaTasks || []).find((x) => x.id === taskId);
+    if (localTask) Object.assign(localTask, patch);
+  }
+
+  function renderPrioDotsHtml(level, taskId = "") {
+    const lv = Math.min(5, Math.max(1, Number(level) || 3));
+    const dots = [1, 2, 3, 4, 5]
+      .map(
+        (n) =>
+          `<button type="button" ${taskId ? `data-set-task-prio="${escapeHtml(taskId)}" data-prio="${n}"` : `data-prio="${n}"`} title="Prioridade ${n}/5" aria-label="Prioridade ${n} de 5" class="prio-dot ${
+            n <= lv ? "is-filled" : ""
+          }"></button>`
+      )
+      .join("");
+    return `<span class="prio-dots inline-flex items-center gap-1" data-level="${lv}" title="Prioridade ${lv}/5">${dots}</span>`;
+  }
 
   async function gtasksApiFetch(path, options = {}) {
     let token = await ensureValidGoogleToken(false);
@@ -5094,9 +5219,12 @@
     renderAgendaTasks();
   }
 
-  async function addAgendaTask({ title, due, notes }) {
+  async function addAgendaTask({ title, due, dueTime, notes, priority, category }) {
     const cleanTitle = (title || "").trim();
     if (!cleanTitle) return;
+    const prio = Math.min(5, Math.max(1, Number(priority) || 3));
+    const cat = TASK_CATEGORIES[category] ? category : "outros";
+    const timeVal = (dueTime || "").trim();
 
     if (gtasksEnabled) {
       const payload = { title: cleanTitle, notes: (notes || "").trim() || undefined };
@@ -5108,6 +5236,10 @@
         body: JSON.stringify(payload)
       });
       if (res.ok) {
+        if (res.data && res.data.id) {
+          setTaskMeta(res.data.id, { priority: prio, category: cat, dueTime: timeVal });
+          scheduleSave();
+        }
         showToast(`Tarefa "${cleanTitle}" salva no Google Tarefas ✓`);
         await fetchGoogleTasks();
         return;
@@ -5115,14 +5247,19 @@
     }
 
     if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
+    const newId = "tsk_" + uid();
     state.agendaTasks.unshift({
-      id: "tsk_" + uid(),
+      id: newId,
       title: cleanTitle,
       due: due || "",
+      dueTime: timeVal,
       notes: (notes || "").trim(),
+      priority: prio,
+      category: cat,
       done: false,
       createdAt: new Date().toISOString()
     });
+    setTaskMeta(newId, { priority: prio, category: cat, dueTime: timeVal });
     scheduleSave();
     renderAgendaTasks();
     showToast(`Tarefa "${cleanTitle}" adicionada ✓`);
@@ -5192,25 +5329,81 @@
       btn.classList.toggle("dark:text-dark-on-primary-container", act);
     });
 
-    const unified = gtasksEnabled
+    const unified = (gtasksEnabled
       ? gtasksCache.map((t) => ({
           id: t.id,
           title: t.title,
           due: t.due ? t.due.slice(0, 10) : "",
           notes: t.notes || "",
           done: t.status === "completed",
+          createdAt: t.updated || "",
           isGoogle: true
         }))
-      : (state.agendaTasks || []).map((t) => ({ ...t, isGoogle: false }));
+      : (state.agendaTasks || []).map((t) => ({ ...t, isGoogle: false }))
+    ).map((t) => {
+      const meta = getTaskMeta(t.id, t);
+      return {
+        ...t,
+        priority: meta.priority,
+        category: meta.category,
+        dueTime: meta.dueTime || t.dueTime || ""
+      };
+    });
 
-    const filtered = unified.filter((t) => (agendaTaskFilter === "done" ? t.done : !t.done));
+    let filtered = unified.filter((t) => (agendaTaskFilter === "done" ? t.done : !t.done));
+    if (agendaTaskFilterCat !== "all") {
+      filtered = filtered.filter((t) => t.category === agendaTaskFilterCat);
+    }
+    if (agendaTaskFilterPriority !== "all") {
+      const targetPrio = Number(agendaTaskFilterPriority);
+      filtered = filtered.filter((t) => t.priority === targetPrio);
+    }
+
+    const sortKeyDate = (t) => {
+      if (!t.due) return null;
+      return `${t.due}T${t.dueTime || "23:59"}`;
+    };
+
+    filtered.sort((a, b) => {
+      if (agendaTaskSort === "prio_desc") {
+        if (b.priority !== a.priority) return b.priority - a.priority;
+        const da = sortKeyDate(a) || "9999-99-99T99:99";
+        const db = sortKeyDate(b) || "9999-99-99T99:99";
+        return da.localeCompare(db);
+      }
+      if (agendaTaskSort === "prio_asc") {
+        if (a.priority !== b.priority) return a.priority - b.priority;
+        const da = sortKeyDate(a) || "9999-99-99T99:99";
+        const db = sortKeyDate(b) || "9999-99-99T99:99";
+        return da.localeCompare(db);
+      }
+      if (agendaTaskSort === "date_asc") {
+        const da = sortKeyDate(a);
+        const db = sortKeyDate(b);
+        if (da && db) return da.localeCompare(db) || b.priority - a.priority;
+        if (da) return -1;
+        if (db) return 1;
+        return b.priority - a.priority;
+      }
+      if (agendaTaskSort === "date_desc") {
+        const da = sortKeyDate(a);
+        const db = sortKeyDate(b);
+        if (da && db) return db.localeCompare(da) || b.priority - a.priority;
+        if (da) return -1;
+        if (db) return 1;
+        return b.priority - a.priority;
+      }
+      return 0;
+    });
 
     listEl.innerHTML = filtered.length
       ? filtered
           .map((t) => {
             const dueFmt = t.due ? t.due.split("-").reverse().slice(0, 2).join("/") : "";
+            const dueFull = dueFmt ? `${dueFmt}${t.dueTime ? ` · ${t.dueTime}` : ""}` : t.dueTime ? `⏰ ${t.dueTime}` : "";
             const isOverdue = !t.done && t.due && t.due < todayKey();
-            return `<div class="flex items-start justify-between gap-2 p-3 rounded-lg border transition-colors ${
+            const catObj = TASK_CATEGORIES[t.category] || TASK_CATEGORIES.outros;
+            return `<div class="flex items-start justify-between gap-2.5 p-3 rounded-lg border transition-colors ${
               t.done
                 ? "bg-light-primary-container/35 dark:bg-dark-primary-container/30 border-vibrant-rose/25"
                 : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
@@ -5221,17 +5414,24 @@
               <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="font-body text-body-md font-medium ${t.done ? "line-through opacity-65" : ""}">${escapeHtml(t.title)}</span>
+                  <span class="inline-flex items-center gap-1 font-label text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container">${catObj.emoji} ${escapeHtml(catObj.label)}</span>
                   ${
-                    dueFmt
+                    dueFull
                       ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full ${
                           isOverdue
                             ? "bg-error/15 text-error"
                             : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant"
-                        }">📅 ${escapeHtml(dueFmt)}</span>`
+                        }">📅 ${escapeHtml(dueFull)}</span>`
                       : ""
                   }
                 </div>
-                ${t.notes ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(t.notes)}</p>` : ""}
+                <div class="flex flex-wrap items-center gap-3 mt-1.5">
+                  <div class="inline-flex items-center gap-1.5" title="Clique nas bolinhas para alterar prioridade (1 a 5)">
+                    ${renderPrioDotsHtml(t.priority, t.id)}
+                    <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">P${t.priority}</span>
+                  </div>
+                  ${t.notes ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(t.notes)}</p>` : ""}
+                </div>
               </div>
               <button type="button" data-del-task="${escapeHtml(t.id)}" data-task-google="${t.isGoogle ? "1" : "0"}" title="Excluir tarefa" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
                 <span class="material-symbols-outlined text-[16px]">delete</span>
@@ -5240,7 +5440,9 @@
           })
           .join("")
       : `<p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-3 text-center">${
-          agendaTaskFilter === "done"
+          agendaTaskFilterCat !== "all" || agendaTaskFilterPriority !== "all"
+            ? "Nenhuma tarefa encontrada com esses filtros."
+            : agendaTaskFilter === "done"
             ? "Nenhuma tarefa concluída ainda."
             : "Tudo em dia! Adicione acima qualquer pendência que não precisa de horário fixo."
         }</p>`;
@@ -5251,23 +5453,66 @@
     listEl.querySelectorAll("[data-del-task]").forEach((btn) => {
       btn.addEventListener("click", () => deleteAgendaTask(btn.dataset.delTask, btn.dataset.taskGoogle === "1"));
     });
+    listEl.querySelectorAll("[data-set-task-prio]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const taskId = btn.dataset.setTaskPrio;
+        const prio = Math.min(5, Math.max(1, Number(btn.dataset.prio) || 3));
+        setTaskMeta(taskId, { priority: prio });
+        scheduleSave();
+        renderAgendaTasks();
+      });
+    });
+  }
+
+  function syncNewTaskPriorityPicker() {
+    const picker = document.getElementById("agenda-task-priority-picker");
+    const lbl = document.getElementById("agenda-task-priority-label");
+    if (picker) {
+      picker.dataset.level = String(agendaNewTaskPriority);
+      picker.querySelectorAll("[data-prio]").forEach((dot) => {
+        dot.classList.toggle("is-filled", Number(dot.dataset.prio) <= agendaNewTaskPriority);
+      });
+    }
+    if (lbl) lbl.textContent = `${agendaNewTaskPriority}/5`;
   }
 
   function bindAgendaTasksEventsOnce() {
     if (gtasksEventsBound) return;
     gtasksEventsBound = true;
+
+    const prioPicker = document.getElementById("agenda-task-priority-picker");
+    if (prioPicker) {
+      prioPicker.querySelectorAll("[data-prio]").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          agendaNewTaskPriority = Math.min(5, Math.max(1, Number(dot.dataset.prio) || 3));
+          syncNewTaskPriorityPicker();
+        });
+      });
+      syncNewTaskPriorityPicker();
+    }
+
     const form = document.getElementById("agenda-task-form");
     if (form) {
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const tEl = document.getElementById("agenda-task-title");
+        const cEl = document.getElementById("agenda-task-cat");
         const dEl = document.getElementById("agenda-task-due");
+        const tmEl = document.getElementById("agenda-task-time");
         const nEl = document.getElementById("agenda-task-notes");
         const title = (tEl?.value || "").trim();
         if (!title) return;
-        await addAgendaTask({ title, due: dEl?.value || "", notes: nEl?.value || "" });
+        await addAgendaTask({
+          title,
+          category: cEl?.value || "outros",
+          due: dEl?.value || "",
+          dueTime: tmEl?.value || "",
+          notes: nEl?.value || "",
+          priority: agendaNewTaskPriority
+        });
         if (tEl) tEl.value = "";
         if (dEl) dEl.value = "";
+        if (tmEl) tmEl.value = "";
         if (nEl) nEl.value = "";
       });
     }
@@ -5277,6 +5522,27 @@
         renderAgendaTasks();
       });
     });
+    const filterCat = document.getElementById("agenda-task-filter-cat");
+    if (filterCat) {
+      filterCat.addEventListener("change", () => {
+        agendaTaskFilterCat = filterCat.value || "all";
+        renderAgendaTasks();
+      });
+    }
+    const filterPrio = document.getElementById("agenda-task-filter-priority");
+    if (filterPrio) {
+      filterPrio.addEventListener("change", () => {
+        agendaTaskFilterPriority = filterPrio.value || "all";
+        renderAgendaTasks();
+      });
+    }
+    const sortSel = document.getElementById("agenda-task-sort");
+    if (sortSel) {
+      sortSel.addEventListener("change", () => {
+        agendaTaskSort = sortSel.value || "prio_desc";
+        renderAgendaTasks();
+      });
+    }
     const listSel = document.getElementById("gtasks-list-select");
     if (listSel) {
       listSel.addEventListener("change", () => {
@@ -11367,6 +11633,26 @@
       return newVid;
     };
 
+    const setFocusYouTubeVolume = (volPercent) => {
+      const iframe = document.getElementById("focus-yt-iframe");
+      if (!iframe || !iframe.contentWindow) return;
+      const fp = getFocusPrefs();
+      const v = Math.min(100, Math.max(0, Math.round(Number(volPercent) || 0)));
+      const sendCmd = (func, args = []) => {
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+        } catch {
+          // ignore
+        }
+      };
+      if (fp.soundMode !== "youtube" || v <= 0) {
+        sendCmd("mute");
+      } else {
+        sendCmd("unMute");
+        sendCmd("setVolume", [v]);
+      }
+    };
+
     const applyFocusEnvironment = (isOpen) => {
       const fp = getFocusPrefs();
       if (!isOpen) {
@@ -11389,13 +11675,27 @@
         const vidId = mode.slice(6);
         const vidObj = (fp.videos || []).find((v) => v.id === vidId) || (fp.videos || [])[0];
         const ytId = extractFocusYouTubeId(vidObj ? vidObj.url : DEFAULT_FOCUS_YT_ID);
-        const muteParam = fp.soundMode === "youtube" ? 0 : 1;
-        const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteParam}&loop=1&playlist=${ytId}&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3`;
+        const muteParam = fp.soundMode === "youtube" && (fp.volume ?? 45) > 0 ? 0 : 1;
+        const originParam = window.location && window.location.origin && window.location.origin !== "null"
+          ? `&origin=${encodeURIComponent(window.location.origin)}`
+          : "";
+        const src = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=${muteParam}&loop=1&playlist=${ytId}&controls=0&modestbranding=1&rel=0&playsinline=1&iv_load_policy=3&enablejsapi=1${originParam}`;
         focusYtWrap.hidden = false;
         focusYtScrim.hidden = false;
         if (currentFocusYtSrc !== src) {
           currentFocusYtSrc = src;
-          focusYtWrap.innerHTML = `<iframe src="${src}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" title="Fundo em vídeo do modo foco"></iframe>`;
+          focusYtWrap.innerHTML = `<iframe id="focus-yt-iframe" src="${src}" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" title="Fundo em vídeo do modo foco"></iframe>`;
+          const iframeEl = document.getElementById("focus-yt-iframe");
+          if (iframeEl) {
+            const syncVol = () => setFocusYouTubeVolume(getFocusPrefs().volume ?? 45);
+            iframeEl.addEventListener("load", () => {
+              syncVol();
+              setTimeout(syncVol, 700);
+              setTimeout(syncVol, 1800);
+            });
+          }
+        } else {
+          setFocusYouTubeVolume(fp.volume ?? 45);
         }
       } else {
         if (focusYtWrap) {
@@ -11410,6 +11710,8 @@
         stopAmbientSound();
         if (!isVideoBg) {
           showToast("Escolha um vídeo do YouTube como fundo para ouvir o áudio do vídeo.");
+        } else {
+          setFocusYouTubeVolume(fp.volume ?? 45);
         }
       } else {
         startAmbientSound(fp.soundMode, fp.volume ?? 45);
@@ -11464,6 +11766,7 @@
         const v = Number(focusQuickVol.value);
         getFocusPrefs().volume = v;
         setAmbientVolume(v);
+        setFocusYouTubeVolume(v);
         const cfgVol = document.getElementById("cfg-focus-volume");
         const cfgLbl = document.getElementById("cfg-focus-vol-label");
         if (cfgVol) cfgVol.value = String(v);
@@ -11487,6 +11790,7 @@
         if (lbl) lbl.textContent = `${v}%`;
         if (focusQuickVol) focusQuickVol.value = String(v);
         setAmbientVolume(v);
+        setFocusYouTubeVolume(v);
         scheduleSave();
       });
     }
@@ -12071,6 +12375,14 @@
       else if (focusOverlayKind === "language") pauseLangSw();
       else if (focusOverlayKind === "universal") pauseUniSw();
       closeStopwatchFocusOnly();
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        try {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch {
+          // ignore
+        }
+      }
       showToast("Cronômetro pausado. Toque em Retomar para continuar.");
     };
 
@@ -12152,6 +12464,35 @@
         else if (focusOverlayKind === "language") resetLangSw(true);
         else if (focusOverlayKind === "universal") resetUniSw(true);
       });
+    }
+
+    const focusQuickFsBtn = document.getElementById("focus-quick-fullscreen");
+    const focusQuickFsIcon = document.getElementById("focus-quick-fullscreen-icon");
+    const focusQuickFsLbl = document.getElementById("focus-quick-fullscreen-label");
+    const syncFocusFullscreenUI = () => {
+      const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+      if (focusQuickFsIcon) focusQuickFsIcon.textContent = isFs ? "fullscreen_exit" : "fullscreen";
+      if (focusQuickFsLbl) focusQuickFsLbl.textContent = isFs ? "Sair cheia" : "Tela cheia";
+    };
+    if (focusQuickFsBtn) {
+      focusQuickFsBtn.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try {
+          if (document.fullscreenElement || document.webkitFullscreenElement) {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          } else {
+            const targetEl = focusOverlay || document.documentElement;
+            if (targetEl.requestFullscreen) await targetEl.requestFullscreen();
+            else if (targetEl.webkitRequestFullscreen) targetEl.webkitRequestFullscreen();
+          }
+        } catch {
+          showToast("Seu navegador bloqueou a tela cheia automática.");
+        }
+        syncFocusFullscreenUI();
+      });
+      document.addEventListener("fullscreenchange", syncFocusFullscreenUI);
+      document.addEventListener("webkitfullscreenchange", syncFocusFullscreenUI);
     }
 
     if (focusOverlay) {
@@ -13289,6 +13630,10 @@
     if (skipRemoveBtn) {
       skipRemoveBtn.addEventListener("click", removeSkipStatusFromModal);
     }
+    const skipMarkDoneBtn = document.getElementById("skip-reason-mark-done-btn");
+    if (skipMarkDoneBtn) {
+      skipMarkDoneBtn.addEventListener("click", markDoneFromSkipModal);
+    }
     const jToday = document.getElementById("journal-today-btn");
     if (jToday) {
       jToday.addEventListener("click", () => {
@@ -14196,10 +14541,315 @@
     });
   }
 
+  // ==================== BUG REPORT & SUGGESTION DRAWER (TESTERS) ====================
+  function initBugReportDrawer() {
+    const openBtn = document.getElementById("open-bug-drawer-btn");
+    const badgeEl = document.getElementById("bug-drawer-badge");
+    const drawer = document.getElementById("bug-report-drawer");
+    const backdrop = document.getElementById("bug-drawer-backdrop");
+    const closeBtn = document.getElementById("close-bug-drawer-btn");
+    const form = document.getElementById("bug-report-form");
+    const screenInp = document.getElementById("bug-screen-input");
+    const reporterInp = document.getElementById("bug-reporter-input");
+    const descInp = document.getElementById("bug-desc-input");
+    const sugInp = document.getElementById("bug-suggestion-input");
+    const fileInp = document.getElementById("bug-screenshot-input");
+    const fileLbl = document.getElementById("bug-file-label");
+    const previewWrap = document.getElementById("bug-screenshot-preview-wrap");
+    const previewImg = document.getElementById("bug-screenshot-preview");
+    const clearImgBtn = document.getElementById("bug-screenshot-clear-btn");
+    const submitBtn = document.getElementById("bug-submit-btn");
+    const listEl = document.getElementById("bug-reports-list");
+    const syncInfoEl = document.getElementById("bug-sync-info");
+    const refreshBtn = document.getElementById("bug-refresh-list-btn");
+    if (!drawer || !openBtn) return;
+
+    let pendingScreenshotDataUrl = "";
+    let sharedTableAvailable = true;
+    let bugReportsCache = [];
+
+    const clearScreenshot = () => {
+      pendingScreenshotDataUrl = "";
+      if (fileInp) fileInp.value = "";
+      if (previewImg) previewImg.src = "";
+      if (previewWrap) previewWrap.hidden = true;
+      if (fileLbl) fileLbl.textContent = "Escolher print ou colar imagem (Ctrl+V)";
+    };
+
+    const loadScreenshotFile = async (file) => {
+      if (!file || !file.type || !file.type.startsWith("image/")) return;
+      try {
+        const { dataUrl } = await compressImageToBlob(file, 960, 0.68);
+        pendingScreenshotDataUrl = dataUrl;
+        if (previewImg) previewImg.src = dataUrl;
+        if (previewWrap) previewWrap.hidden = false;
+        if (fileLbl) fileLbl.textContent = "Print anexado ✓ (clique para trocar)";
+      } catch {
+        showToast("Não foi possível ler essa imagem.");
+      }
+    };
+
+    const updateBugBadge = (items) => {
+      if (!badgeEl) return;
+      const openCount = (items || []).filter((r) => r.status !== "resolved").length;
+      badgeEl.textContent = String(openCount);
+      badgeEl.hidden = openCount === 0;
+    };
+
+    const renderBugReportsList = (items) => {
+      bugReportsCache = items || [];
+      updateBugBadge(bugReportsCache);
+      if (!listEl) return;
+
+      if (!bugReportsCache.length) {
+        listEl.innerHTML = `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant py-3 text-center">Nenhum problema relatado ainda. Tudo certo por aqui! ✨</p>`;
+        return;
+      }
+
+      listEl.innerHTML = bugReportsCache
+        .map((r) => {
+          const isResolved = r.status === "resolved";
+          const dt = r.created_at || r.createdAt || "";
+          const dtFmt = dt
+            ? new Date(dt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+            : "";
+          const imgUrl = r.screenshot_url || r.screenshotUrl || "";
+          const reporter = r.reporter_name || r.reporterName || r.reporter_email || "Anônimo";
+          const screen = r.screen || "Geral";
+          return `<article class="p-3 rounded-lg border flex flex-col gap-2 ${
+            isResolved
+              ? "bg-light-surface-container/40 dark:bg-dark-surface-container/40 border-light-outline-variant/60 dark:border-dark-outline-variant/60 opacity-75"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+          }">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded-full ${
+                  isResolved
+                    ? "bg-success/15 text-success"
+                    : "bg-vibrant-rose/15 text-vibrant-rose dark:text-soft-neon-pink"
+                }">${isResolved ? "Resolvido ✓" : "Aberto"}</span>
+                <span class="font-label text-[11px] font-semibold">${escapeHtml(screen)}</span>
+                <span class="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">· ${escapeHtml(reporter)}</span>
+              </div>
+              <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(dtFmt)}</span>
+            </div>
+            <p class="font-body text-[13px] whitespace-pre-wrap ${isResolved ? "line-through" : ""}">${escapeHtml(r.description)}</p>
+            ${
+              r.suggestion
+                ? `<p class="font-body text-[12px] p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant/70 dark:border-dark-outline-variant/70 text-light-on-surface-variant dark:text-dark-on-surface-variant"><strong class="text-light-primary dark:text-soft-neon-pink">Sugestão:</strong> ${escapeHtml(r.suggestion)}</p>`
+                : ""
+            }
+            ${
+              imgUrl
+                ? `<a href="${imgUrl}" target="_blank" rel="noopener" title="Abrir print em tamanho real" class="block rounded-md overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant">
+                    <img src="${imgUrl}" alt="Print do problema" class="w-full max-h-40 object-contain bg-black/5">
+                  </a>`
+                : ""
+            }
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" data-bug-toggle="${escapeHtml(r.id)}" data-bug-remote="${r._remote ? "1" : "0"}" class="px-2.5 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[11px] cursor-pointer">${
+                isResolved ? "Reabrir" : "Marcar resolvido ✓"
+              }</button>
+              <button type="button" data-bug-del="${escapeHtml(r.id)}" data-bug-remote="${r._remote ? "1" : "0"}" title="Excluir relato" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">delete</span>
+              </button>
+            </div>
+          </article>`;
+        })
+        .join("");
+
+      listEl.querySelectorAll("[data-bug-toggle]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.bugToggle;
+          const isRemote = btn.dataset.bugRemote === "1";
+          const item = bugReportsCache.find((x) => String(x.id) === String(id));
+          if (!item) return;
+          const nextStatus = item.status === "resolved" ? "open" : "resolved";
+          if (isRemote && supabaseClient) {
+            await supabaseClient.from("rebrain_bug_reports").update({ status: nextStatus }).eq("id", id);
+            await fetchBugReports();
+          } else {
+            const loc = (state.bugReports || []).find((x) => String(x.id) === String(id));
+            if (loc) loc.status = nextStatus;
+            scheduleSave();
+            renderBugReportsList(state.bugReports || []);
+          }
+          showToast(nextStatus === "resolved" ? "Relato marcado como resolvido ✓" : "Relato reaberto.");
+        });
+      });
+
+      listEl.querySelectorAll("[data-bug-del]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.bugDel;
+          const isRemote = btn.dataset.bugRemote === "1";
+          if (isRemote && supabaseClient) {
+            await supabaseClient.from("rebrain_bug_reports").delete().eq("id", id);
+            await fetchBugReports();
+          } else {
+            state.bugReports = (state.bugReports || []).filter((x) => String(x.id) !== String(id));
+            scheduleSave();
+            renderBugReportsList(state.bugReports || []);
+          }
+          showToast("Relato removido.");
+        });
+      });
+    };
+
+    const fetchBugReports = async () => {
+      if (runtimeMode === "vercel" && supabaseClient && currentUser) {
+        try {
+          const { data, error } = await supabaseClient
+            .from("rebrain_bug_reports")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(60);
+          if (!error && Array.isArray(data)) {
+            sharedTableAvailable = true;
+            if (syncInfoEl) {
+              syncInfoEl.textContent = "Conectado à caixa compartilhada (todos os testadores aparecem aqui).";
+            }
+            const merged = data.map((r) => ({ ...r, _remote: true }));
+            renderBugReportsList(merged);
+            return;
+          }
+          sharedTableAvailable = false;
+        } catch {
+          sharedTableAvailable = false;
+        }
+      }
+      if (syncInfoEl) {
+        syncInfoEl.textContent =
+          "Salvando na sua conta local/nuvem. (Para receber relatos de outras contas aqui, execute a Parte 3 do supabase/schema.sql no Supabase.)";
+      }
+      renderBugReportsList((state.bugReports || []).map((r) => ({ ...r, _remote: false })));
+    };
+
+    const openDrawer = () => {
+      const pageTitle = document.getElementById("page-title")?.textContent?.trim() || "Geral";
+      if (screenInp) screenInp.value = pageTitle;
+      if (reporterInp && !reporterInp.value) {
+        reporterInp.value = state.userName || (currentUser && currentUser.email ? currentUser.email.split("@")[0] : "");
+      }
+      drawer.hidden = false;
+      fetchBugReports();
+      setTimeout(() => descInp?.focus(), 60);
+    };
+
+    const closeDrawer = () => {
+      drawer.hidden = true;
+    };
+
+    openBtn.addEventListener("click", openDrawer);
+    if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+    if (backdrop) backdrop.addEventListener("click", closeDrawer);
+    if (refreshBtn) refreshBtn.addEventListener("click", fetchBugReports);
+    if (clearImgBtn) clearImgBtn.addEventListener("click", clearScreenshot);
+
+    if (fileInp) {
+      fileInp.addEventListener("change", () => {
+        const f = fileInp.files && fileInp.files[0];
+        if (f) loadScreenshotFile(f);
+      });
+    }
+
+    // Support Ctrl+V clipboard screenshot paste while drawer is open!
+    document.addEventListener("paste", (e) => {
+      if (drawer.hidden) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (const it of items) {
+        if (it.type && it.type.startsWith("image/")) {
+          const f = it.getAsFile();
+          if (f) {
+            e.preventDefault();
+            loadScreenshotFile(f);
+            showToast("Print colado da área de transferência ✓");
+            break;
+          }
+        }
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (!drawer.hidden && e.key === "Escape") closeDrawer();
+    });
+
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const description = (descInp?.value || "").trim();
+        if (!description) return;
+        const suggestion = (sugInp?.value || "").trim();
+        const screen = (screenInp?.value || "").trim() || "Geral";
+        const reporterName = (reporterInp?.value || "").trim() || state.userName || "Testador";
+        const reporterEmail = (currentUser && currentUser.email) || "";
+
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Enviando...";
+        }
+
+        let savedRemotely = false;
+        if (runtimeMode === "vercel" && supabaseClient && currentUser && sharedTableAvailable) {
+          try {
+            const { error } = await supabaseClient.from("rebrain_bug_reports").insert({
+              user_id: currentUser.id,
+              reporter_name: reporterName,
+              reporter_email: reporterEmail,
+              screen,
+              description,
+              suggestion,
+              screenshot_url: pendingScreenshotDataUrl,
+              status: "open"
+            });
+            if (!error) savedRemotely = true;
+          } catch {
+            savedRemotely = false;
+          }
+        }
+
+        if (!savedRemotely) {
+          if (!Array.isArray(state.bugReports)) state.bugReports = [];
+          state.bugReports.unshift({
+            id: "bug_" + uid(),
+            reporterName,
+            reporterEmail,
+            screen,
+            description,
+            suggestion,
+            screenshotUrl: pendingScreenshotDataUrl,
+            status: "open",
+            createdAt: new Date().toISOString()
+          });
+          scheduleSave();
+        }
+
+        if (descInp) descInp.value = "";
+        if (sugInp) sugInp.value = "";
+        clearScreenshot();
+
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Enviar relato";
+        }
+
+        await fetchBugReports();
+        showToast("Relato enviado! Obrigada por ajudar a melhorar o Re-Brain 🐞");
+      });
+    }
+
+    // Load badge silently a couple seconds after auth completes
+    setTimeout(() => {
+      if (supabaseClient && currentUser) fetchBugReports();
+      else updateBugBadge(state.bugReports || []);
+    }, 2500);
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
   initPWA();
+  initBugReportDrawer();
   initTypingTrainer();
   initSudoku();
   initStroop();
