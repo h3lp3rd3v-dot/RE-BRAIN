@@ -928,64 +928,84 @@ html {
 }
 
 /* ==================== CUSTOM THEMED CURSORS (TOGGLEABLE) ==================== */
-/* Vampiresco: morceguinho gótico carmesim */
+/* Vampiresco: morceguinho -> boca de vampiro com presas ao passar sobre clicáveis */
 html[data-theme-cursor="on"][data-theme-color="vampiresco"],
 html[data-theme-cursor="on"][data-theme-color="vampiresco"] body {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 10 L11 6 L10 11 C6 9 2 10 1 14 C4 14 6 16 7 18 C9 16 11 16 14 20 C17 16 19 16 21 18 C22 16 24 14 27 14 C26 10 22 9 18 11 L17 6 Z' fill='%2318070B' stroke='%23EF4444' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='12.2' cy='12.5' r='1' fill='%23FCA5A5'/%3E%3Ccircle cx='15.8' cy='12.5' r='1' fill='%23FCA5A5'/%3E%3C/svg%3E") 14 12, auto;
 }
 html[data-theme-cursor="on"][data-theme-color="vampiresco"] a,
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] a *,
 html[data-theme-cursor="on"][data-theme-color="vampiresco"] button,
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] button *,
 html[data-theme-cursor="on"][data-theme-color="vampiresco"] select,
-html[data-theme-cursor="on"][data-theme-color="vampiresco"] label.cursor-pointer {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 9 L11 5 L10 10 C6 8 2 9 1 13 C4 13 6 15 7 17 C9 15 11 15 14 19 C17 15 19 15 21 17 C22 15 24 13 27 13 C26 9 22 8 18 10 L17 5 Z' fill='%23B91C1C' stroke='%23FEF2F2' stroke-width='1.3' stroke-linejoin='round'/%3E%3Ccircle cx='12.2' cy='11.8' r='1.1' fill='%23FDE047'/%3E%3Ccircle cx='15.8' cy='11.8' r='1.1' fill='%23FDE047'/%3E%3C/svg%3E") 14 11, pointer;
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] [role="button"],
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] .cursor-pointer,
+html[data-theme-cursor="on"][data-theme-color="vampiresco"] .cursor-pointer * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M2 15 C6 9 11 9 15 12 C19 9 24 9 28 15 C24 22 19 24 15 24 C11 24 6 22 2 15 Z' fill='%23B91C1C' stroke='%23450A0A' stroke-width='1.2'/%3E%3Cpath d='M6 15.5 C10 14 20 14 24 15.5 C21 19 18 20.5 15 20.5 C12 20.5 9 19 6 15.5 Z' fill='%2318050A'/%3E%3Cpolygon points='9.5,14.8 11.4,20.8 13,14.8' fill='%23FFFFFF'/%3E%3Cpolygon points='17,14.8 18.6,20.8 20.5,14.8' fill='%23FFFFFF'/%3E%3Ccircle cx='18.8' cy='21.5' r='1.3' fill='%23EF4444'/%3E%3C/svg%3E") 15 15, pointer !important;
 }
 
-/* Floresta Encantada: folhinha esmeralda encantada com brilho dourado */
+/* Floresta Encantada: folhinha esmeralda -> flor encantada ao passar sobre clicáveis */
 html[data-theme-cursor="on"][data-theme-color="floresta"],
 html[data-theme-cursor="on"][data-theme-color="floresta"] body {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 4 C14 4 23 10 24 22 C13 23 5 16 4 4 Z' fill='%2310B981' stroke='%23064E3B' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M5 5 L20 19' stroke='%23FEF08A' stroke-width='1.3' stroke-linecap='round'/%3E%3Ccircle cx='22' cy='7' r='2' fill='%23FBBF24'/%3E%3C/svg%3E") 4 4, auto;
 }
 html[data-theme-cursor="on"][data-theme-color="floresta"] a,
+html[data-theme-cursor="on"][data-theme-color="floresta"] a *,
 html[data-theme-cursor="on"][data-theme-color="floresta"] button,
+html[data-theme-cursor="on"][data-theme-color="floresta"] button *,
 html[data-theme-cursor="on"][data-theme-color="floresta"] select,
-html[data-theme-cursor="on"][data-theme-color="floresta"] label.cursor-pointer {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 4 C14 4 23 10 24 22 C13 23 5 16 4 4 Z' fill='%23059669' stroke='%23FEF08A' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M5 5 L20 19' stroke='%23FEF08A' stroke-width='1.4' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='6' r='2.4' fill='%23FDE047'/%3E%3C/svg%3E") 4 4, pointer;
+html[data-theme-cursor="on"][data-theme-color="floresta"] [role="button"],
+html[data-theme-cursor="on"][data-theme-color="floresta"] .cursor-pointer,
+html[data-theme-cursor="on"][data-theme-color="floresta"] .cursor-pointer * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cg stroke='%23065F46' stroke-width='0.9'%3E%3Cellipse cx='15' cy='7' rx='4.4' ry='5.8' fill='%23FBCFE8'/%3E%3Cellipse cx='15' cy='23' rx='4.4' ry='5.8' fill='%23FBCFE8'/%3E%3Cellipse cx='7' cy='15' rx='5.8' ry='4.4' fill='%23FDE68A'/%3E%3Cellipse cx='23' cy='15' rx='5.8' ry='4.4' fill='%23FDE68A'/%3E%3Cellipse cx='9.5' cy='9.5' rx='4.2' ry='4.2' fill='%23F9A8D4'/%3E%3Cellipse cx='20.5' cy='9.5' rx='4.2' ry='4.2' fill='%23F9A8D4'/%3E%3Cellipse cx='9.5' cy='20.5' rx='4.2' ry='4.2' fill='%23F9A8D4'/%3E%3Cellipse cx='20.5' cy='20.5' rx='4.2' ry='4.2' fill='%23F9A8D4'/%3E%3C/g%3E%3Ccircle cx='15' cy='15' r='4.2' fill='%23F59E0B' stroke='%23FFFFFF' stroke-width='1.1'/%3E%3C/svg%3E") 15 15, pointer !important;
 }
 
-/* Princesas: varinha mágica de estrela dourada e rosa */
+/* Princesas: varinha mágica -> coroa real ao passar sobre clicáveis */
 html[data-theme-cursor="on"][data-theme-color="princesas"],
 html[data-theme-cursor="on"][data-theme-color="princesas"] body {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cline x1='11' y1='11' x2='24' y2='24' stroke='%23D946EF' stroke-width='2.6' stroke-linecap='round'/%3E%3Cline x1='11' y1='11' x2='24' y2='24' stroke='%23FDE68A' stroke-width='1.1' stroke-linecap='round'/%3E%3Cpath d='M9 1 L11.2 6.8 L17 9 L11.2 11.2 L9 17 L6.8 11.2 L1 9 L6.8 6.8 Z' fill='%23FBBF24' stroke='%23BE185D' stroke-width='1.1' stroke-linejoin='round'/%3E%3C/svg%3E") 9 9, auto;
 }
 html[data-theme-cursor="on"][data-theme-color="princesas"] a,
+html[data-theme-cursor="on"][data-theme-color="princesas"] a *,
 html[data-theme-cursor="on"][data-theme-color="princesas"] button,
+html[data-theme-cursor="on"][data-theme-color="princesas"] button *,
 html[data-theme-cursor="on"][data-theme-color="princesas"] select,
-html[data-theme-cursor="on"][data-theme-color="princesas"] label.cursor-pointer {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 18 L7 7 L14 13 L21 7 L24 18 Z' fill='%23FBBF24' stroke='%23BE185D' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='7' cy='6' r='1.7' fill='%23F472B6'/%3E%3Ccircle cx='14' cy='9' r='1.7' fill='%23C084FC'/%3E%3Ccircle cx='21' cy='6' r='1.7' fill='%23F472B6'/%3E%3C/svg%3E") 14 10, pointer;
+html[data-theme-cursor="on"][data-theme-color="princesas"] [role="button"],
+html[data-theme-cursor="on"][data-theme-color="princesas"] .cursor-pointer,
+html[data-theme-cursor="on"][data-theme-color="princesas"] .cursor-pointer * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 18 L7 7 L14 13 L21 7 L24 18 Z' fill='%23FBBF24' stroke='%23BE185D' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='7' cy='6' r='1.7' fill='%23F472B6'/%3E%3Ccircle cx='14' cy='9' r='1.7' fill='%23C084FC'/%3E%3Ccircle cx='21' cy='6' r='1.7' fill='%23F472B6'/%3E%3C/svg%3E") 14 10, pointer !important;
 }
 
-/* Fofinho: coração/estrelinha pastel rosa, azul e amarelo */
+/* Fofinho: setinha pastel -> coraçãozinho ao passar sobre clicáveis */
 html[data-theme-cursor="on"][data-theme-color="fofinho"],
 html[data-theme-cursor="on"][data-theme-color="fofinho"] body {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M5 4 L21 12 L13 15 L10 23 Z' fill='%23F9A8D4' stroke='%23EC4899' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='22' cy='6' r='2.4' fill='%2393C5FD'/%3E%3Ccircle cx='22' cy='20' r='2.1' fill='%23FDE047'/%3E%3C/svg%3E") 5 4, auto;
 }
 html[data-theme-cursor="on"][data-theme-color="fofinho"] a,
+html[data-theme-cursor="on"][data-theme-color="fofinho"] a *,
 html[data-theme-cursor="on"][data-theme-color="fofinho"] button,
+html[data-theme-cursor="on"][data-theme-color="fofinho"] button *,
 html[data-theme-cursor="on"][data-theme-color="fofinho"] select,
-html[data-theme-cursor="on"][data-theme-color="fofinho"] label.cursor-pointer {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 23 C14 23 4 16.5 4 10.5 C4 7.2 6.6 5 9.5 5 C11.4 5 13 6 14 7.5 C15 6 16.6 5 18.5 5 C21.4 5 24 7.2 24 10.5 C24 16.5 14 23 14 23 Z' fill='%23F472B6' stroke='%23FFFFFF' stroke-width='1.5'/%3E%3Ccircle cx='10' cy='9.5' r='1.4' fill='%23FEF08A'/%3E%3C/svg%3E") 14 12, pointer;
+html[data-theme-cursor="on"][data-theme-color="fofinho"] [role="button"],
+html[data-theme-cursor="on"][data-theme-color="fofinho"] .cursor-pointer,
+html[data-theme-cursor="on"][data-theme-color="fofinho"] .cursor-pointer * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 23 C14 23 4 16.5 4 10.5 C4 7.2 6.6 5 9.5 5 C11.4 5 13 6 14 7.5 C15 6 16.6 5 18.5 5 C21.4 5 24 7.2 24 10.5 C24 16.5 14 23 14 23 Z' fill='%23F472B6' stroke='%23FFFFFF' stroke-width='1.5'/%3E%3Ccircle cx='10' cy='9.5' r='1.4' fill='%23FEF08A'/%3E%3C/svg%3E") 14 12, pointer !important;
 }
 
-/* Bruxa: caldeirãozinho borbulhando poção mágica verde e roxa! */
+/* Bruxa: caldeirãozinho borbulhando -> chapéu de bruxa ao passar sobre clicáveis! */
 html[data-theme-cursor="on"][data-theme-color="bruxa"],
 html[data-theme-cursor="on"][data-theme-color="bruxa"] body {
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Ccircle cx='11' cy='6' r='2.1' fill='%2334D399'/%3E%3Ccircle cx='17.5' cy='4' r='1.6' fill='%23C084FC'/%3E%3Ccircle cx='20' cy='8' r='1.5' fill='%236EE7B7'/%3E%3Cellipse cx='15' cy='11.5' rx='8.5' ry='2.4' fill='%2310B981' stroke='%23A855F7' stroke-width='1.1'/%3E%3Cpath d='M7 12 C5 17 7 24 15 24 C23 24 25 17 23 12 Z' fill='%231E132F' stroke='%23C084FC' stroke-width='1.4'/%3E%3Crect x='6' y='10.2' width='18' height='2.6' rx='1.3' fill='%232E1A47' stroke='%23C084FC' stroke-width='1'/%3E%3Cline x1='10' y1='23.5' x2='8.5' y2='27' stroke='%23C084FC' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='20' y1='23.5' x2='21.5' y2='27' stroke='%23C084FC' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 15 11, auto;
 }
 html[data-theme-cursor="on"][data-theme-color="bruxa"] a,
+html[data-theme-cursor="on"][data-theme-color="bruxa"] a *,
 html[data-theme-cursor="on"][data-theme-color="bruxa"] button,
+html[data-theme-cursor="on"][data-theme-color="bruxa"] button *,
 html[data-theme-cursor="on"][data-theme-color="bruxa"] select,
-html[data-theme-cursor="on"][data-theme-color="bruxa"] label.cursor-pointer {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M15 1 L16.5 4.8 L20.2 6 L16.5 7.2 L15 11 L13.5 7.2 L9.8 6 L13.5 4.8 Z' fill='%23FDE047'/%3E%3Ccircle cx='9.5' cy='8.5' r='1.8' fill='%2334D399'/%3E%3Ccircle cx='21' cy='8.5' r='1.7' fill='%2334D399'/%3E%3Cellipse cx='15' cy='12.5' rx='8.5' ry='2.4' fill='%2334D399' stroke='%23FDE047' stroke-width='1.1'/%3E%3Cpath d='M7 13 C5 18 7 24.5 15 24.5 C23 24.5 25 18 23 13 Z' fill='%233B1764' stroke='%23FDE047' stroke-width='1.4'/%3E%3Crect x='6' y='11.2' width='18' height='2.6' rx='1.3' fill='%234C1D95' stroke='%23FDE047' stroke-width='1'/%3E%3Cline x1='10' y1='24' x2='8.5' y2='27.5' stroke='%23FDE047' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='20' y1='24' x2='21.5' y2='27.5' stroke='%23FDE047' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") 15 10, pointer;
+html[data-theme-cursor="on"][data-theme-color="bruxa"] [role="button"],
+html[data-theme-cursor="on"][data-theme-color="bruxa"] .cursor-pointer,
+html[data-theme-cursor="on"][data-theme-color="bruxa"] .cursor-pointer * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M8 21 L16 3 L23 21 Z' fill='%23581C87' stroke='%23E9D5FF' stroke-width='1.3' stroke-linejoin='round'/%3E%3Crect x='10.5' y='16.5' width='10' height='2.8' rx='1' fill='%23FBBF24'/%3E%3Crect x='14' y='16' width='3' height='3.8' rx='0.6' fill='%2310B981' stroke='%23FEF08A' stroke-width='0.7'/%3E%3Cellipse cx='15' cy='22' rx='13' ry='3.4' fill='%233B0764' stroke='%23C084FC' stroke-width='1.2'/%3E%3Ccircle cx='24' cy='7' r='1.7' fill='%23FDE047'/%3E%3C/svg%3E") 16 5, pointer !important;
 }
 
 /* ==================== FLOATING AMBIENT THEME ANIMATIONS ==================== */

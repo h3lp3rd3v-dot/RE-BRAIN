@@ -565,6 +565,8 @@
     }
     if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
     if (!Array.isArray(state.xpLog)) state.xpLog = [];
+    if (!Array.isArray(state.xpCompletedMissions)) state.xpCompletedMissions = [];
+    if (state.reading && !Array.isArray(state.reading.sessions)) state.reading.sessions = [];
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
     if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
     if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
@@ -1185,6 +1187,210 @@
     }
   }
 
+  // ==================== PROGRESSIVE LEVEL CURVE & ASCENSION MISSIONS ====================
+  const LEVEL_XP_TABLE = [
+    0,      // Nível 1
+    500,    // Nível 2 (+500)
+    1200,   // Nível 3 (+700)  -> Portal I
+    2100,   // Nível 4 (+900)
+    3200,   // Nível 5 (+1100) -> Portal II
+    4500,   // Nível 6 (+1300)
+    6000,   // Nível 7 (+1500)
+    7800,   // Nível 8 (+1800) -> Portal III
+    9800,   // Nível 9 (+2000)
+    12000,  // Nível 10 (+2200) -> Portal IV
+    14500,  // Nível 11 (+2500)
+    17500   // Nível 12 (+3000) -> Portal V (depois: Elo Estrela infinito +3500/nível!)
+  ];
+
+  function xpRequiredForLevel(lvl) {
+    const n = Math.max(1, Math.floor(Number(lvl) || 1));
+    if (n <= LEVEL_XP_TABLE.length) return LEVEL_XP_TABLE[n - 1];
+    return LEVEL_XP_TABLE[LEVEL_XP_TABLE.length - 1] + (n - LEVEL_XP_TABLE.length) * 3500;
+  }
+
+  function countActivityMetricsForMissions() {
+    const habitDays = Object.entries((state.habits && state.habits.completions) || {}).filter(
+      ([, arr]) => Array.isArray(arr) && arr.length > 0
+    ).length;
+    const totalHabitChecks = Object.values((state.habits && state.habits.completions) || {}).reduce(
+      (s, arr) => s + (Array.isArray(arr) ? arr.length : 0),
+      0
+    );
+    const gamesWon = ((state.gameStats && state.gameStats.history) || []).filter((g) => g && g.won !== false).length;
+    const journalDays = Object.values((state.journal && state.journal.entries) || {}).filter(
+      (e) => e && ((e.title || "").trim() || (e.body || "").trim() || (e.highlight || "").trim())
+    ).length;
+    const notebooksCount = (state.notebooks || []).length;
+    const typingCount = ((state.typing && state.typing.sessions) || []).length;
+    const readSessions = ((state.reading && state.reading.sessions) || []).length;
+    const readMins = ((state.reading && state.reading.weeklyMinutes) || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const studyMins = (state.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const booksFinished = ((state.reading && state.reading.books) || []).filter((b) => b.status === "concluido").length;
+    const langSessions = ((state.languages && state.languages.profiles) || []).reduce(
+      (s, p) => s + ((p && Array.isArray(p.sessionHistory) ? p.sessionHistory.length : 0)),
+      0
+    );
+    const langMins = ((state.languages && state.languages.profiles) || []).reduce(
+      (s, p) => s + ((p && Array.isArray(p.weeklyMinutes) ? p.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0) : 0)),
+      0
+    );
+    return {
+      habitDays,
+      totalHabitChecks,
+      gamesWon,
+      journalDays,
+      notebooksCount,
+      typingCount,
+      readSessions,
+      readMins,
+      studyMins,
+      totalFocusMins: Math.round(readMins + studyMins + langMins),
+      booksFinished,
+      langSessions
+    };
+  }
+
+  function buildAscensionMission(portalLevel) {
+    const capXp = xpRequiredForLevel(portalLevel + 1);
+    const m = countActivityMetricsForMissions();
+    if (portalLevel === 3) {
+      return {
+        id: "portal_3",
+        portalLevel: 3,
+        capXp,
+        badgeEmoji: "🔥",
+        badgeTitle: "Chama da Constância",
+        title: "Portal do Nível 3 · Chama da Constância",
+        desc: "Prove sua constância inicial para conquistar sua primeira insígnia e destravar do Nível 4 em diante!",
+        reqs: [
+          { label: "Registrar hábitos em 2+ dias (ou 5 marcações)", cur: Math.max(m.habitDays >= 2 ? 2 : m.habitDays, m.totalHabitChecks >= 5 ? 2 : 0), target: 2, unit: "dias" },
+          { label: "Concluir 2 jogos cognitivos", cur: m.gamesWon, target: 2, unit: "jogos" },
+          { label: "Salvar 1 entrada no Diário", cur: m.journalDays, target: 1, unit: "entrada" }
+        ]
+      };
+    }
+    if (portalLevel === 5) {
+      return {
+        id: "portal_5",
+        portalLevel: 5,
+        capXp,
+        badgeEmoji: "📚",
+        badgeTitle: "Mente Polímata",
+        title: "Portal do Nível 5 · Mente Polímata",
+        desc: "Explore diferentes pilares do Re-Brain para desbloquear o Nível 6+ e ganhar a insígnia Polímata!",
+        reqs: [
+          { label: "Criar 1 Caderno de estudo", cur: m.notebooksCount, target: 1, unit: "caderno" },
+          { label: "Registrar 1 sessão de Leitura (ou 15 min)", cur: m.readSessions > 0 || m.readMins >= 15 ? 1 : 0, target: 1, unit: "sessão" },
+          { label: "Registrar 1 sessão de Idiomas", cur: m.langSessions, target: 1, unit: "sessão" },
+          { label: "Completar 1 treino de Digitação", cur: m.typingCount, target: 1, unit: "treino" }
+        ]
+      };
+    }
+    if (portalLevel === 8) {
+      return {
+        id: "portal_8",
+        portalLevel: 8,
+        capXp,
+        badgeEmoji: "⏳",
+        badgeTitle: "Guardiã do Foco",
+        title: "Portal do Nível 8 · Guardiã do Foco",
+        desc: "Consolide seu ritmo de foco profundo para subir ao Nível 9+ e conquistar esta insígnia!",
+        reqs: [
+          { label: "5 dias com hábitos registrados", cur: m.habitDays, target: 5, unit: "dias" },
+          { label: "5 jogos cognitivos concluídos", cur: m.gamesWon, target: 5, unit: "jogos" },
+          { label: "3 entradas no Diário", cur: m.journalDays, target: 3, unit: "entradas" },
+          { label: "60 min acumulados de foco (estudo/leitura/idiomas)", cur: m.totalFocusMins, target: 60, unit: "min" }
+        ]
+      };
+    }
+    if (portalLevel === 10) {
+      return {
+        id: "portal_10",
+        portalLevel: 10,
+        capXp,
+        badgeEmoji: "🔮",
+        badgeTitle: "Alquimista Mental",
+        title: "Portal do Nível 10 · Alquimista Mental",
+        desc: "Domine sua rotina cognitiva e destrave os níveis mais altos da trilha!",
+        reqs: [
+          { label: "7 dias com hábitos registrados", cur: m.habitDays, target: 7, unit: "dias" },
+          { label: "10 jogos cognitivos concluídos", cur: m.gamesWon, target: 10, unit: "jogos" },
+          { label: "5 entradas no Diário", cur: m.journalDays, target: 5, unit: "entradas" },
+          { label: "3 cadernos ou 1 livro concluído", cur: m.notebooksCount + m.booksFinished * 3, target: 3, unit: "metas" }
+        ]
+      };
+    }
+    if (portalLevel === 12) {
+      return {
+        id: "portal_12",
+        portalLevel: 12,
+        capXp,
+        badgeEmoji: "👑",
+        badgeTitle: "Coroa Lendária",
+        title: "Portal do Nível 12 · Coroa Lendária",
+        desc: "Conquiste a Coroa Lendária para abrir os Níveis Infinitos (Elo Estrela 13+)!",
+        reqs: [
+          { label: "14 dias com hábitos registrados", cur: m.habitDays, target: 14, unit: "dias" },
+          { label: "15 jogos cognitivos concluídos", cur: m.gamesWon, target: 15, unit: "jogos" },
+          { label: "8 entradas no Diário", cur: m.journalDays, target: 8, unit: "entradas" },
+          { label: "120 min acumulados de foco", cur: m.totalFocusMins, target: 120, unit: "min" }
+        ]
+      };
+    }
+    // Infinite Prestige Portals: 15, 20, 25, 30...
+    const starTier = Math.max(1, Math.floor((portalLevel - 10) / 5));
+    return {
+      id: `portal_${portalLevel}`,
+      portalLevel,
+      capXp,
+      badgeEmoji: "✨",
+      badgeTitle: `Estrela Ascendente ${starTier}`,
+      title: `Portal do Nível ${portalLevel} · Estrela Ascendente ${starTier}`,
+      desc: `Desafio de prestígio para desbloquear o Nível ${portalLevel + 1}+ na trilha infinita!`,
+      reqs: [
+        { label: `${14 + starTier * 5} dias com hábitos registrados`, cur: m.habitDays, target: 14 + starTier * 5, unit: "dias" },
+        { label: `${15 + starTier * 5} jogos cognitivos concluídos`, cur: m.gamesWon, target: 15 + starTier * 5, unit: "jogos" },
+        { label: `${8 + starTier * 3} entradas no Diário`, cur: m.journalDays, target: 8 + starTier * 3, unit: "entradas" }
+      ]
+    };
+  }
+
+  const FIXED_PORTAL_LEVELS = [3, 5, 8, 10, 12];
+
+  function getNextUncompletedPortal() {
+    const doneIds = new Set((state.xpCompletedMissions || []).map((x) => (typeof x === "string" ? x : x.id)));
+    for (const lv of FIXED_PORTAL_LEVELS) {
+      if (!doneIds.has(`portal_${lv}`)) return buildAscensionMission(lv);
+    }
+    for (let lv = 15; lv <= 200; lv += 5) {
+      if (!doneIds.has(`portal_${lv}`)) return buildAscensionMission(lv);
+    }
+    return buildAscensionMission(200);
+  }
+
+  function computeLevelProgress(xpTotalRaw = null) {
+    const xpTotal = Math.max(0, Number(xpTotalRaw ?? state.xp) || 0);
+    const activePortal = getNextUncompletedPortal();
+    // Calculate raw level from XP curve
+    let level = 1;
+    while (xpTotal >= xpRequiredForLevel(level + 1) && level < 200) {
+      level++;
+    }
+    // If XP reached or passed the active uncompleted portal's cap, lock level at portalLevel!
+    const isGateLocked = xpTotal >= activePortal.capXp;
+    if (isGateLocked && level > activePortal.portalLevel) {
+      level = activePortal.portalLevel;
+    }
+    const curBase = xpRequiredForLevel(level);
+    const nextTarget = xpRequiredForLevel(level + 1);
+    const levelSpan = Math.max(1, nextTarget - curBase);
+    const xpInLevel = Math.min(levelSpan, Math.max(0, xpTotal - curBase));
+    const pctNext = Math.min(100, Math.round((xpInLevel / levelSpan) * 100));
+    const missingNext = Math.max(0, nextTarget - xpTotal);
+    return { level, curBase, nextTarget, levelSpan, xpInLevel, pctNext, missingNext, activePortal, isGateLocked };
+  }
+
   function getXpSpent() {
     return (state.xpRedemptions || []).reduce((acc, r) => acc + (Number(r.cost) || 0), 0);
   }
@@ -1193,20 +1399,39 @@
     return Math.max(0, (state.xp || 0) - getXpSpent());
   }
 
+  let lastXpGateToastAt = 0;
+
   function addXP(points, minutes, reason = "") {
     const pts = Math.max(0, Math.round(Number(points) || 0));
     const mins = Number(minutes) || 0;
     if (pts > 0) {
-      state.xp = (state.xp || 0) + pts;
-      if (!Array.isArray(state.xpLog)) state.xpLog = [];
-      state.xpLog.unshift({
-        id: "xpl_" + uid(),
-        points: pts,
-        reason: reason || (mins > 0 ? `Foco (${formatMinutesExact(mins)})` : "Atividade concluída"),
-        date: todayKey(),
-        time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-      });
-      state.xpLog = state.xpLog.slice(0, 60);
+      const portal = getNextUncompletedPortal();
+      const curXp = Number(state.xp || 0);
+      if (curXp >= portal.capXp) {
+        const nowTs = Date.now();
+        if (nowTs - lastXpGateToastAt > 5000) {
+          lastXpGateToastAt = nowTs;
+          showToast(`🔒 XP pausado no Portal do Nível ${portal.portalLevel}! Complete a missão em XP & Recompensas para continuar subindo.`);
+        }
+      } else {
+        const nextXp = Math.min(portal.capXp, curXp + pts);
+        const actuallyAdded = nextXp - curXp;
+        state.xp = nextXp;
+        if (actuallyAdded > 0) {
+          if (!Array.isArray(state.xpLog)) state.xpLog = [];
+          state.xpLog.unshift({
+            id: "xpl_" + uid(),
+            points: actuallyAdded,
+            reason: reason || (mins > 0 ? `Foco (${formatMinutesExact(mins)})` : "Atividade concluída"),
+            date: todayKey(),
+            time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+          });
+          state.xpLog = state.xpLog.slice(0, 60);
+        }
+        if (nextXp >= portal.capXp) {
+          showToast(`✨ Você chegou ao Portal do Nível ${portal.portalLevel}! Conclua a missão em XP & Recompensas para ganhar a insígnia ${portal.badgeEmoji}`);
+        }
+      }
     }
     if (mins > 0) {
       state.todayMinutes = +(Number(state.todayMinutes || 0) + mins).toFixed(4);
@@ -1372,15 +1597,17 @@
     const xpTotal = state.xp || 0;
     const xpAvail = getXpAvailable();
     const xpFmt = xpTotal.toLocaleString("pt-BR") + " XP";
-    const xpAvailFmt = xpAvail.toLocaleString("pt-BR") + " XP";
-    const level = Math.max(1, Math.floor(xpTotal / 200) + 1);
+    const xpAvailFmt = `Saldo: ${xpAvail.toLocaleString("pt-BR")} XP`;
+    const lvlInfo = computeLevelProgress(xpTotal);
+    const level = lvlInfo.level;
+    const levelLabel = lvlInfo.isGateLocked ? `Nível ${level} 🔒` : `Nível ${level}`;
     const totalWeekMins = (state.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0);
     const todayGames = (state.gamesCompletedByDate[todayKey()] || []).length;
     const realStreak = computeHabitStreak();
 
     document.getElementById("header-xp").textContent = xpFmt;
     document.getElementById("kpi-xp").textContent = xpFmt;
-    document.getElementById("kpi-level").textContent = `Nível ${level}`;
+    document.getElementById("kpi-level").textContent = levelLabel;
     document.getElementById("kpi-streak").textContent = `${realStreak} ${realStreak === 1 ? "dia" : "dias"}`;
     document.getElementById("kpi-sessions").textContent = String(state.sessionsCompleted || 0);
     document.getElementById("kpi-notebooks-sub").textContent = `${state.notebooks.length} cadernos`;
@@ -1407,7 +1634,7 @@
     const sideLvl = document.getElementById("sidebar-level-badge");
     const sideAvailPill = document.getElementById("sidebar-xp-avail-pill");
     if (sideXp) sideXp.textContent = xpFmt;
-    if (sideLvl) sideLvl.textContent = `Nível ${level}`;
+    if (sideLvl) sideLvl.textContent = levelLabel;
     if (sideAvailPill) sideAvailPill.textContent = xpAvailFmt;
 
     // Weekly SVG chart (driven by real 7-day habit completion %)
@@ -2397,16 +2624,78 @@
   }
 
   // ==================== LEITURA DE LIVROS ====================
-  function addReadingMinutes(mins) {
+  function addReadingMinutes(mins, opts = {}) {
     const val = +(Number(mins) || 0).toFixed(4);
     if (val <= 0) return;
     if (!state.reading) state.reading = createDefaultState().reading;
+    if (!Array.isArray(state.reading.sessions)) state.reading.sessions = [];
     state.reading.weeklyMinutes[6] = +(Number(state.reading.weeklyMinutes[6] || 0) + val).toFixed(4);
+    const books = state.reading.books || [];
+    const activeBook = books.find((b) => (b.status || "lendo") === "lendo") || books[0];
+    const bookTitle = (opts && opts.bookTitle) || (activeBook ? activeBook.title : "Leitura livre");
+    const note = (opts && opts.note) ? String(opts.note).trim() : "";
+
+    state.reading.sessions.unshift({
+      id: "rs_" + uid(),
+      date: todayKey(),
+      time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+      minutes: val,
+      bookTitle,
+      note
+    });
+    state.reading.sessions = state.reading.sessions.slice(0, 80);
+
     const xpGain = val >= 0.25 ? Math.max(1, Math.round(val * 2)) : 0;
     const prettyDur = formatMinutesExact(val);
-    addXP(xpGain, val, `Leitura (${prettyDur})`);
+    addXP(xpGain, val, `Leitura · ${bookTitle} (${prettyDur})`);
     renderReading();
-    if (val >= 0.5) completeHabitAuto("leitura", `+${prettyDur} de leitura`);
+    if (val >= 0.5) completeHabitAuto("leitura", `${bookTitle} (+${prettyDur})`);
+  }
+
+  function deleteReadingSession(sessionId) {
+    if (!state.reading || !Array.isArray(state.reading.sessions)) return;
+    const idx = state.reading.sessions.findIndex((s) => s.id === sessionId);
+    if (idx < 0) return;
+    const item = state.reading.sessions[idx];
+    state.reading.sessions.splice(idx, 1);
+    const mins = Number(item.minutes) || 0;
+    if (item.date === todayKey() && mins > 0) {
+      state.reading.weeklyMinutes[6] = Math.max(0, +(Number(state.reading.weeklyMinutes[6] || 0) - mins).toFixed(4));
+      state.todayMinutes = Math.max(0, +(Number(state.todayMinutes || 0) - mins).toFixed(4));
+    }
+    scheduleSave();
+    renderReading();
+    renderHeaderAndDashboard();
+    showToast("Sessão de leitura removida.");
+  }
+
+  let readingHistoryEventsBound = false;
+  function bindReadingHistoryEventsOnce() {
+    if (readingHistoryEventsBound) return;
+    readingHistoryEventsBound = true;
+    const toggleBtn = document.getElementById("reading-toggle-log-form-btn");
+    const form = document.getElementById("reading-manual-session-form");
+    if (toggleBtn && form) {
+      toggleBtn.addEventListener("click", () => {
+        form.hidden = !form.hidden;
+        if (!form.hidden) document.getElementById("reading-session-mins-input")?.focus();
+      });
+    }
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const bookSel = document.getElementById("reading-session-book-select");
+        const minsInp = document.getElementById("reading-session-mins-input");
+        const noteInp = document.getElementById("reading-session-note-input");
+        const mins = Math.max(1, parseInt(minsInp?.value || "15", 10) || 15);
+        const bookTitle = (bookSel?.value || "").trim() || "Leitura livre";
+        const note = (noteInp?.value || "").trim();
+        addReadingMinutes(mins, { bookTitle, note });
+        if (noteInp) noteInp.value = "";
+        form.hidden = true;
+        showToast(`Sessão de ${formatMinutesExact(mins, true)} em "${bookTitle}" registrada!`);
+      });
+    }
   }
 
   function renderReading() {
@@ -2493,6 +2782,53 @@
     if (viewPct) viewPct.textContent = `${pct}% da meta`;
     if (viewBar) viewBar.style.width = `${pct}%`;
     if (viewSub) viewSub.textContent = `${totalReadFmt} de leitura registrados nesta semana (Meta: ${goal} min).`;
+
+    // Reading Session History + book selector for manual session logging
+    bindReadingHistoryEventsOnce();
+    const bookSelEl = document.getElementById("reading-session-book-select");
+    if (bookSelEl) {
+      const prevBook = bookSelEl.value;
+      const optsHtml =
+        books
+          .map((b) => `<option value="${escapeHtml(b.title)}">📖 ${escapeHtml(b.title)}</option>`)
+          .join("") + `<option value="Leitura livre">📚 Leitura livre</option>`;
+      bookSelEl.innerHTML = optsHtml;
+      if (prevBook && Array.from(bookSelEl.options).some((o) => o.value === prevBook)) {
+        bookSelEl.value = prevBook;
+      } else if (currentBook) {
+        bookSelEl.value = currentBook.title;
+      }
+    }
+
+    const histEl = document.getElementById("reading-sessions-history-list");
+    if (histEl) {
+      const sessList = Array.isArray(reading.sessions) ? reading.sessions : [];
+      const tKey = todayKey();
+      histEl.innerHTML = sessList.length
+        ? sessList
+            .slice(0, 30)
+            .map((s) => {
+              const dLbl = s.date === tKey ? "Hoje" : (s.date || "").split("-").reverse().slice(0, 2).join("/");
+              return `<div class="flex items-start justify-between gap-2 px-3 py-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[13px]">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">${escapeHtml(formatMinutesExact(s.minutes, true))}</span>
+                    <span class="font-medium truncate">📖 ${escapeHtml(s.bookTitle || "Leitura livre")}</span>
+                    <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(dLbl)}${s.time ? ` · ${escapeHtml(s.time)}` : ""}</span>
+                  </div>
+                  ${s.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">${escapeHtml(s.note)}</p>` : ""}
+                </div>
+                <button type="button" data-del-read-sess="${escapeHtml(s.id)}" title="Remover sessão" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant py-2 text-center">Nenhuma sessão de leitura salva ainda. Use o cronômetro acima, +15m ou clique em "+ Registrar sessão".</p>`;
+      histEl.querySelectorAll("[data-del-read-sess]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteReadingSession(btn.dataset.delReadSess));
+      });
+    }
 
     // Update shelf tab highlight & counts
     const lendoCount = books.filter((b) => (b.status || "lendo") === "lendo").length;
@@ -8160,9 +8496,17 @@
   function resetTyping() {
     typingState.startTime = null;
     typingState.finished = false;
+    typingState.totalKeystrokes = 0;
+    typingState.errorKeystrokes = 0;
+    typingState.prevLen = 0;
     document.getElementById("typing-input").value = "";
     document.getElementById("typing-wpm").textContent = "0";
     document.getElementById("typing-acc").textContent = "100%";
+    const realAccEl = document.getElementById("typing-real-acc");
+    if (realAccEl) {
+      realAccEl.textContent = "100%";
+      realAccEl.classList.remove("text-warning", "text-error");
+    }
     const lessons = getAllTypingLessons();
     const cur = lessons[typingState.lessonIdx];
     const passage = getActiveTypingPassage(cur);
@@ -8216,6 +8560,19 @@
     if (!typingState.startTime && val.length > 0) {
       typingState.startTime = Date.now();
     }
+
+    // Track real keystrokes & errors (even if user backspaces and corrects!)
+    const prevLen = typingState.prevLen || 0;
+    if (val.length > prevLen) {
+      for (let i = prevLen; i < val.length; i++) {
+        typingState.totalKeystrokes = (typingState.totalKeystrokes || 0) + 1;
+        if (val[i] !== target[i]) {
+          typingState.errorKeystrokes = (typingState.errorKeystrokes || 0) + 1;
+        }
+      }
+    }
+    typingState.prevLen = val.length;
+
     renderTypingDisplay(val);
 
     let correct = 0;
@@ -8223,11 +8580,20 @@
       if (val[i] === target[i]) correct++;
     }
     const acc = val.length ? Math.round((correct / val.length) * 100) : 100;
+    const totalKeys = typingState.totalKeystrokes || val.length;
+    const errKeys = typingState.errorKeystrokes || 0;
+    const realAcc = totalKeys ? Math.max(0, Math.round(((totalKeys - errKeys) / totalKeys) * 100)) : 100;
     const elapsedMin = typingState.startTime ? Math.max(0.05, (Date.now() - typingState.startTime) / 60000) : 1;
     const wpm = Math.round((correct / 5) / elapsedMin);
 
     document.getElementById("typing-wpm").textContent = String(wpm);
     document.getElementById("typing-acc").textContent = `${acc}%`;
+    const realAccEl = document.getElementById("typing-real-acc");
+    if (realAccEl) {
+      realAccEl.textContent = errKeys > 0 ? `${realAcc}% (${errKeys} ${errKeys === 1 ? "erro" : "erros"})` : `${realAcc}%`;
+      realAccEl.classList.toggle("text-warning", realAcc < 95 && realAcc >= 80);
+      realAccEl.classList.toggle("text-error", realAcc < 80);
+    }
 
     if (val.length >= target.length && !typingState.finished) {
       typingState.finished = true;
@@ -8236,15 +8602,17 @@
       state.typing.sessions.unshift({
         wpm,
         acc,
+        realAcc,
+        errors: errKeys,
         date: todayKey(),
         time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
         lessonTitle: lesson.title
       });
       state.typing.sessions = state.typing.sessions.slice(0, 40);
-      addXP(25, 3);
+      addXP(25, 3, `Digitação (${wpm} PPM · Real ${realAcc}%)`);
       playSoftChime("done");
-      showToast(`Treino concluído! ${wpm} PPM com ${acc}% de precisão.`);
-      completeHabitAuto("digitacao", `Treino integrado (${wpm} PPM · ${acc}%)`);
+      showToast(`Treino concluído! ${wpm} PPM · Final ${acc}% · Real ${realAcc}% (${errKeys} erros).`);
+      completeHabitAuto("digitacao", `Treino integrado (${wpm} PPM · Real ${realAcc}%)`);
       const badge = document.getElementById("typing-daily-badge");
       if (badge && typingState.lessonIdx === typingState.dailyIdx) badge.textContent = "Texto do dia · Feito ✓";
       renderTypingHistory();
@@ -8263,20 +8631,22 @@
         ? `<span>Últimos treinos:</span> ` +
           list
             .slice(0, 5)
-            .map(
-              (s) =>
-                `<span class="px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]">${s.wpm} PPM · ${s.acc}%</span>`
-            )
+            .map((s) => {
+              const realPart = typeof s.realAcc === "number" ? ` · Real ${s.realAcc}%` : "";
+              return `<span class="px-2.5 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[11px]">${s.wpm} PPM · ${s.acc}%${realPart}</span>`;
+            })
             .join("")
         : `<span>Dica: mantenha postura relaxada e priorize a precisão antes da velocidade.</span>`;
     }
 
     if (sumEl) {
       const best = Math.max(Number(state.typing.bestWpm) || 0, ...list.map((s) => Number(s.wpm) || 0), 0);
-      const avgAcc = list.length ? Math.round(list.reduce((a, s) => a + (Number(s.acc) || 0), 0) / list.length) : 0;
+      const avgReal = list.length
+        ? Math.round(list.reduce((a, s) => a + (Number(typeof s.realAcc === "number" ? s.realAcc : s.acc) || 0), 0) / list.length)
+        : 0;
       sumEl.innerHTML = `
         <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">🏆 Recorde: ${best ? `${best} PPM` : "—"}</span>
-        <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">Precisão média: ${avgAcc ? `${avgAcc}%` : "—"}</span>
+        <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">Precisão real média: ${avgReal ? `${avgReal}%` : "—"}</span>
         <span class="font-mono text-[11px] px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">${list.length} treino(s)</span>`;
     }
 
@@ -8286,10 +8656,15 @@
             .slice(0, 20)
             .map((s) => {
               const dLabel = s.date === today ? "Hoje" : (s.date || "").split("-").reverse().slice(0, 2).join("/");
+              const realBadge =
+                typeof s.realAcc === "number"
+                  ? `<span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-primary-container/60 dark:bg-dark-primary-container/60 text-light-on-primary-container dark:text-dark-on-primary-container">Real: ${s.realAcc}%${s.errors ? ` (${s.errors} err)` : ""}</span>`
+                  : "";
               return `<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[12px]">
                 <div class="flex flex-wrap items-center gap-2 min-w-0">
                   <span class="font-mono font-semibold text-light-primary dark:text-soft-neon-pink">${s.wpm} PPM</span>
-                  <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">${s.acc}%</span>
+                  <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">Final: ${s.acc}%</span>
+                  ${realBadge}
                   <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${escapeHtml(s.lessonTitle || "Treino integrado")}</span>
                 </div>
                 <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">${escapeHtml(dLabel)}${s.time ? ` · ${escapeHtml(s.time)}` : ""}</span>
@@ -15719,19 +16094,18 @@
   ];
 
   function getLevelTitle(lvl) {
-    return XP_LEVEL_TITLES[Math.min(XP_LEVEL_TITLES.length - 1, Math.max(0, lvl - 1))];
+    if (lvl <= XP_LEVEL_TITLES.length) {
+      return XP_LEVEL_TITLES[Math.max(0, lvl - 1)];
+    }
+    return `Elo Estrela ${lvl - XP_LEVEL_TITLES.length}`;
   }
 
   function renderXPView() {
     const xpTotal = state.xp || 0;
     const xpSpent = getXpSpent();
     const xpAvail = getXpAvailable();
-    const level = Math.max(1, Math.floor(xpTotal / 200) + 1);
-    const curLevelBase = (level - 1) * 200;
-    const nextLevelTarget = level * 200;
-    const xpInLevel = xpTotal - curLevelBase;
-    const pctNext = Math.min(100, Math.round((xpInLevel / 200) * 100));
-    const missingNext = Math.max(0, nextLevelTarget - xpTotal);
+    const lvlInfo = computeLevelProgress(xpTotal);
+    const { level, nextTarget, pctNext, missingNext, activePortal, isGateLocked } = lvlInfo;
 
     const availEl = document.getElementById("xp-view-available");
     const spentSub = document.getElementById("xp-view-spent-sub");
@@ -15745,9 +16119,134 @@
     if (spentSub) spentSub.textContent = `${xpSpent.toLocaleString("pt-BR")} XP resgatados em recompensas`;
     if (totalEl) totalEl.textContent = `${xpTotal.toLocaleString("pt-BR")} XP`;
     if (lvlTitleEl) lvlTitleEl.textContent = `Nível ${level} · ${getLevelTitle(level)}`;
-    if (nextPctEl) nextPctEl.textContent = `${pctNext}%`;
-    if (lvlBarEl) lvlBarEl.style.width = `${pctNext}%`;
-    if (nextLblEl) nextLblEl.textContent = `Faltam ${missingNext.toLocaleString("pt-BR")} XP para o Nível ${level + 1} (${nextLevelTarget.toLocaleString("pt-BR")} XP)`;
+    if (nextPctEl) nextPctEl.textContent = isGateLocked ? "Portal 🔒" : `${pctNext}%`;
+    if (lvlBarEl) lvlBarEl.style.width = `${isGateLocked ? 100 : pctNext}%`;
+    if (nextLblEl) {
+      nextLblEl.textContent = isGateLocked
+        ? `🔒 XP pausado em ${activePortal.capXp.toLocaleString("pt-BR")} XP — conclua a Missão abaixo para destravar o Nível ${level + 1}!`
+        : `Faltam ${missingNext.toLocaleString("pt-BR")} XP para o Nível ${level + 1} (${nextTarget.toLocaleString("pt-BR")} XP)`;
+    }
+
+    // 0. Active Ascension Mission Portal Card & Badges Wall
+    const missionPill = document.getElementById("xp-mission-status-pill");
+    const missionBadgePrev = document.getElementById("xp-mission-badge-preview");
+    const missionTitle = document.getElementById("xp-mission-title");
+    const missionDesc = document.getElementById("xp-mission-desc");
+    const missionReqsEl = document.getElementById("xp-mission-reqs");
+    const missionGateNote = document.getElementById("xp-mission-gate-note");
+    const claimMissionBtn = document.getElementById("xp-claim-mission-btn");
+
+    const allReqsMet = activePortal.reqs.every((r) => r.cur >= r.target);
+    if (missionPill) {
+      missionPill.textContent = isGateLocked ? "🔒 XP Pausado · Missão Obrigatória" : `Portal do Nível ${activePortal.portalLevel}`;
+      missionPill.className = isGateLocked
+        ? "font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-warning/20 text-warning font-semibold"
+        : "font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container";
+    }
+    if (missionBadgePrev) missionBadgePrev.textContent = `Insígnia: ${activePortal.badgeEmoji} ${activePortal.badgeTitle}`;
+    if (missionTitle) missionTitle.textContent = activePortal.title;
+    if (missionDesc) missionDesc.textContent = activePortal.desc;
+    if (missionReqsEl) {
+      missionReqsEl.innerHTML = activePortal.reqs
+        .map((r) => {
+          const ok = r.cur >= r.target;
+          const pct = Math.min(100, Math.round((r.cur / Math.max(1, r.target)) * 100));
+          return `<div class="p-2.5 rounded-lg border ${
+            ok
+              ? "bg-success/10 border-success/35"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+          } flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2 text-[12px]">
+              <span class="inline-flex items-center gap-1.5 font-medium">
+                <span class="material-symbols-outlined text-[16px] ${ok ? "text-success" : "text-light-on-surface-variant"}">${ok ? "check_circle" : "radio_button_unchecked"}</span>
+                <span>${escapeHtml(r.label)}</span>
+              </span>
+              <span class="font-mono text-[11px] font-semibold ${ok ? "text-success" : "text-light-primary dark:text-soft-neon-pink"}">${Math.min(r.cur, r.target)}/${r.target}</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
+              <div class="h-full rounded-full ${ok ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
+    if (missionGateNote) {
+      missionGateNote.textContent = isGateLocked
+        ? allReqsMet
+          ? "Todos os requisitos concluídos! Clique para resgatar sua insígnia e liberar seu XP."
+          : `Complete os requisitos acima para voltar a ganhar XP acima de ${activePortal.capXp.toLocaleString("pt-BR")} XP.`
+        : `Você já pode adiantar os requisitos! Ao chegar em ${activePortal.capXp.toLocaleString("pt-BR")} XP, esta missão destrava o Nível ${activePortal.portalLevel + 1}.`;
+    }
+    if (claimMissionBtn) {
+      const canClaim = allReqsMet && xpTotal >= xpRequiredForLevel(activePortal.portalLevel);
+      claimMissionBtn.disabled = !canClaim;
+      claimMissionBtn.textContent = canClaim
+        ? `🏅 Concluir Missão & Ganhar ${activePortal.badgeEmoji}`
+        : !allReqsMet
+        ? "Cumpra os requisitos acima"
+        : `Chegue ao Nível ${activePortal.portalLevel} (${xpRequiredForLevel(activePortal.portalLevel).toLocaleString("pt-BR")} XP)`;
+      claimMissionBtn.onclick = () => {
+        if (!canClaim) return;
+        if (!Array.isArray(state.xpCompletedMissions)) state.xpCompletedMissions = [];
+        const exists = state.xpCompletedMissions.some((x) => (typeof x === "string" ? x : x.id) === activePortal.id);
+        if (!exists) {
+          state.xpCompletedMissions.push({
+            id: activePortal.id,
+            portalLevel: activePortal.portalLevel,
+            badgeEmoji: activePortal.badgeEmoji,
+            badgeTitle: activePortal.badgeTitle,
+            completedAt: todayKey()
+          });
+        }
+        // Bonus celebration XP for completing the ascension mission!
+        state.xp = (state.xp || 0) + 100;
+        if (!Array.isArray(state.xpLog)) state.xpLog = [];
+        state.xpLog.unshift({
+          id: "xpl_" + uid(),
+          points: 100,
+          reason: `Missão de Ascensão: ${activePortal.badgeEmoji} ${activePortal.badgeTitle}`,
+          date: todayKey(),
+          time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+        });
+        scheduleSave();
+        renderHeaderAndDashboard();
+        renderXPView();
+        showToast(`🏅 Insígnia "${activePortal.badgeEmoji} ${activePortal.badgeTitle}" conquistada! Próximo nível destravado (+100 XP)!`);
+      };
+    }
+
+    // Badges Wall (Mural de Insígnias)
+    const badgesGrid = document.getElementById("xp-badges-grid");
+    const badgesCountEl = document.getElementById("xp-badges-count");
+    const earnedMap = new Map();
+    (state.xpCompletedMissions || []).forEach((b) => {
+      if (typeof b === "string") earnedMap.set(b, { id: b });
+      else if (b && b.id) earnedMap.set(b.id, b);
+    });
+    if (badgesCountEl) badgesCountEl.textContent = `${earnedMap.size} conquistada(s)`;
+    if (badgesGrid) {
+      const showcaseLevels = [...FIXED_PORTAL_LEVELS, 15];
+      if (activePortal.portalLevel > 15 && !showcaseLevels.includes(activePortal.portalLevel)) {
+        showcaseLevels.push(activePortal.portalLevel);
+      }
+      badgesGrid.innerHTML = showcaseLevels
+        .map((lv) => {
+          const m = buildAscensionMission(lv);
+          const earned = earnedMap.get(m.id);
+          return `<div class="p-2.5 rounded-lg border flex items-center gap-2 ${
+            earned
+              ? "bg-light-primary-container/50 dark:bg-dark-primary-container/50 border-vibrant-rose/50"
+              : "bg-light-surface-container/50 dark:bg-dark-surface-container/50 border-light-outline-variant dark:border-dark-outline-variant opacity-55"
+          }">
+            <span class="text-xl shrink-0 ${earned ? "" : "grayscale"}">${m.badgeEmoji}</span>
+            <div class="min-w-0">
+              <p class="font-label text-[11px] font-semibold truncate">${escapeHtml(m.badgeTitle)}</p>
+              <p class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${earned ? "Conquistada ✓" : `Portal Nível ${lv}`}</p>
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
 
     // 1. Rewards Grid
     const gridEl = document.getElementById("xp-rewards-grid");
@@ -15834,25 +16333,28 @@
       });
     }
 
-    // 2. Levels Track (1 .. max(12, level + 3))
+    // 2. Levels Track (1 .. max(15, level + 4) — progressive curve & infinite Elo Estrela 13+)
     const trackEl = document.getElementById("xp-levels-track");
     if (trackEl) {
-      const maxLvl = Math.max(12, level + 3);
+      const maxLvl = Math.max(15, level + 4);
+      const isPortalLvl = (lv) => FIXED_PORTAL_LEVELS.includes(lv) || (lv >= 15 && lv % 5 === 0);
       let html = "";
       for (let l = 1; l <= maxLvl; l++) {
-        const req = (l - 1) * 200;
-        const reached = xpTotal >= req;
+        const req = xpRequiredForLevel(l);
+        const reached = l <= level;
         const isCurrent = l === level;
+        const portal = isPortalLvl(l);
+        const portalDone = portal && earnedMap.has(`portal_${l}`);
         html += `<div class="p-3 rounded-lg border flex flex-col gap-1 ${
           isCurrent
             ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose text-light-on-primary-container dark:text-dark-on-primary-container"
             : reached
             ? "bg-light-surface-container dark:bg-dark-surface-container border-success/40"
-            : "bg-light-surface-container/50 dark:bg-dark-surface-container/50 border-light-outline-variant dark:border-dark-outline-variant opacity-70"
+            : "bg-light-surface-container/50 dark:bg-dark-surface-container/50 border-light-outline-variant dark:border-dark-outline-variant opacity-75"
         }">
           <div class="flex items-center justify-between gap-1">
             <span class="font-label text-label-sm font-bold">Nível ${l}</span>
-            <span class="font-mono text-[10px]">${isCurrent ? "★ Atual" : reached ? "✓" : "🔒"}</span>
+            <span class="font-mono text-[10px]">${isCurrent ? "★ Atual" : portalDone ? "🏅" : reached ? "✓" : portal ? "🔒 Portal" : "🔒"}</span>
           </div>
           <span class="font-body text-[12px] font-medium truncate">${escapeHtml(getLevelTitle(l))}</span>
           <span class="font-mono text-[11px] opacity-80">${req.toLocaleString("pt-BR")} XP</span>
