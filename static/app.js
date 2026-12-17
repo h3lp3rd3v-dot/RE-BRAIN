@@ -9229,20 +9229,22 @@
       }
       if (gameId === "letroso" && palavraState && palavraState.answerDisplay) {
         const rowsHtml = (palavraState.rows || [])
-          .map(
-            (r) => `<div class="flex justify-center gap-1">${(r.letters || [])
+          .map((r) => {
+            const letters = Array.isArray(r.letters) ? r.letters : String(r.guess || "").split("");
+            const statuses = Array.isArray(r.statuses) ? r.statuses : Array.isArray(r.states) ? r.states : [];
+            return `<div class="flex justify-center gap-1.5">${letters
               .map((ch, idx) => {
-                const st = (r.states || [])[idx] || "absent";
+                const st = statuses[idx] || "absent";
                 const cls =
                   st === "correct"
                     ? "bg-emerald-600 text-white border-emerald-600"
                     : st === "present"
                     ? "bg-amber-500 text-white border-amber-500"
-                    : "bg-light-surface dark:bg-dark-surface text-light-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant";
-                return `<span class="w-8 h-8 rounded flex items-center justify-center font-mono font-bold text-sm border ${cls}">${escapeHtml(ch)}</span>`;
+                    : "bg-zinc-500/80 text-white border-zinc-500/80";
+                return `<span class="w-9 h-9 rounded-md flex items-center justify-center font-headline font-bold text-sm border ${cls}">${escapeHtml(ch)}</span>`;
               })
-              .join("")}</div>`
-          )
+              .join("")}</div>`;
+          })
           .join("");
         return {
           snapshotHtml: rowsHtml
@@ -9252,21 +9254,29 @@
         };
       }
       if (gameId === "conexo" && conexoesState && conexoesState.groups && conexoesState.groups.length) {
-        const solvedHtml = (conexoesState.solvedGroups || [])
-          .map(
-            (g) => `<div class="p-2.5 rounded-md bg-light-primary-container/60 dark:bg-dark-primary-container/60 border border-vibrant-rose/30">
-              <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">${escapeHtml(g.theme)}</p>
-              <p class="font-mono text-[12px]">${g.words.map((w) => escapeHtml(w)).join(" · ")}</p>
-            </div>`
-          )
+        const solvedIndices = Array.isArray(conexoesState.solvedGroups) ? conexoesState.solvedGroups : [];
+        const solvedSet = new Set(solvedIndices);
+        const solvedHtml = solvedIndices
+          .map((gRef) => {
+            const g = typeof gRef === "object" && gRef ? gRef : conexoesState.groups[gRef];
+            if (!g) return "";
+            const words = Array.isArray(g.words) ? g.words : [];
+            return `<div class="p-2.5 rounded-md bg-light-primary-container/60 dark:bg-dark-primary-container/60 border border-vibrant-rose/30">
+              <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">${escapeHtml(g.theme || "Grupo")}</p>
+              <p class="font-mono text-[12px] mt-0.5">${words.map((w) => escapeHtml(w)).join(" · ")}</p>
+            </div>`;
+          })
+          .filter(Boolean)
           .join("");
-        const rem = (conexoesState.cards || []).filter((c) => !c.solved).map((c) => c.word);
+        const rem = (conexoesState.cards || [])
+          .filter((c) => c && !c.solved && !solvedSet.has(c.groupIdx))
+          .map((c) => c.word);
         const remHtml = rem.length
           ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">Restantes: ${escapeHtml(rem.join(", "))}</p>`
           : "";
         return {
           snapshotHtml: `<div class="flex flex-col gap-2">${solvedHtml || `<p class="font-body text-label-sm">Nenhum grupo concluído.</p>`}${remHtml}</div>`,
-          solutionReveal: conexoesState.groups.map((g) => `${g.theme}: ${g.words.join(", ")}`).join(" | ")
+          solutionReveal: conexoesState.groups.map((g) => `${g.theme}: ${(g.words || []).join(", ")}`).join(" | ")
         };
       }
       if (gameId === "coquetel" && cwState && cwState.puzzle) {
@@ -9291,7 +9301,7 @@
         }
         return {
           snapshotHtml: `<div class="flex flex-col items-center gap-2"><p class="font-label text-label-sm">${escapeHtml(p.title)}</p><div class="grid gap-1 w-full max-w-[260px]" style="grid-template-columns:repeat(${p.cols},minmax(0,1fr))">${cells.join("")}</div></div>`,
-          solutionReveal: `${p.title} — ` + p.words.map((w) => `${w.num}. ${w.word}`).join(" · ")
+          solutionReveal: `${p.title} — ` + p.words.map((w) => `${w.num}. ${w.answer || w.word || ""}`).join(" · ")
         };
       }
       if (gameId === "expresso" && expressoState && expressoState.queue && expressoState.queue.length) {
@@ -9924,6 +9934,11 @@
         const baseLbl = btn.dataset.baseLabel || btn.textContent.replace(/\s*✓$/, "");
         btn.dataset.baseLabel = baseLbl;
         btn.textContent = getTodayGameRecord(m.gameId) ? `${baseLbl} ✓` : baseLbl;
+      } else if (t === "murdoku") {
+        const baseLbl = btn.dataset.baseLabel || btn.textContent.replace(/\s*✓$/, "");
+        btn.dataset.baseLabel = baseLbl;
+        const doneMurdoku = (state.gamesCompletedByDate[todayKey()] || []).includes("murdoku");
+        btn.textContent = doneMurdoku ? `${baseLbl} ✓` : baseLbl;
       }
     });
 
@@ -9932,6 +9947,7 @@
       if (ifr && !ifr.src) {
         ifr.src = "https://murdoku.com/play/?lang=pt";
       }
+      syncMurdokuDoneUI();
     }
     if (tab === "hub") {
       renderGamesRanking();
@@ -9940,22 +9956,43 @@
     updateGameLiveBarUI();
   }
 
+  function syncMurdokuDoneUI() {
+    const done = (state.gamesCompletedByDate[todayKey()] || []).includes("murdoku");
+    const btn = document.getElementById("murdoku-done-btn");
+    if (btn) {
+      btn.textContent = done ? "✓ Concluído hoje" : "Concluí hoje (+45 XP)";
+      btn.setAttribute("aria-pressed", done ? "true" : "false");
+      btn.title = done ? "Murdoku concluído hoje! Clique para desmarcar." : "Marcar Murdoku como concluído hoje (+45 XP)";
+      btn.className = done
+        ? "px-4 py-1.5 rounded-md bg-emerald-600 text-white font-label text-label-sm cursor-pointer transition-colors hover:bg-emerald-700 inline-flex items-center gap-1"
+        : "px-4 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer transition-colors hover:opacity-90";
+    }
+    const tabBtn = document.querySelector('.game-subtab-btn[data-game-subtab="murdoku"]');
+    if (tabBtn) {
+      const baseLbl = tabBtn.dataset.baseLabel || tabBtn.textContent.replace(/\s*✓$/, "");
+      tabBtn.dataset.baseLabel = baseLbl;
+      tabBtn.textContent = done ? `${baseLbl} ✓` : baseLbl;
+    }
+  }
+
   function toggleGameDoneToday(gameId, xp = 35) {
     const key = todayKey();
     state.gamesCompletedByDate[key] = state.gamesCompletedByDate[key] || [];
     const arr = state.gamesCompletedByDate[key];
     const idx = arr.indexOf(gameId);
+    const gName = window.REBRAIN_GAMES.find((x) => x.id === gameId)?.name || gameId;
     if (idx >= 0) {
       arr.splice(idx, 1);
+      showToast(`${gName} desmarcado para hoje.`);
     } else {
       arr.push(gameId);
       state.sessionsCompleted = (state.sessionsCompleted || 0) + 1;
-      addXP(xp, 5);
-      showToast(`Jogo concluído! +${xp} XP cognitivos.`);
-      const gName = window.REBRAIN_GAMES.find((x) => x.id === gameId)?.name || gameId;
+      addXP(xp, 5, `Jogo concluído: ${gName}`);
+      showToast(`${gName} concluído! +${xp} XP cognitivos ✓`);
       completeHabitAuto("jogos", `Jogo concluído: ${gName}`);
     }
     scheduleSave();
+    syncMurdokuDoneUI();
     renderGamesHub();
     renderGamesRanking();
     renderHeaderAndDashboard();
@@ -9965,6 +10002,7 @@
   function renderGamesHub() {
     const doneToday = state.gamesCompletedByDate[todayKey()] || [];
     document.getElementById("games-daily-counter").textContent = `${doneToday.length} jogo(s) concluído(s) hoje`;
+    syncMurdokuDoneUI();
     renderGamesRanking();
 
     // Sidebar compact pills for external games
@@ -10644,7 +10682,7 @@
   }
 
   // ==================== NATIVE GAME: PALAVRA SECRETA (Fácil 4, Médio 5, Difícil 6 letras) ====================
-  let palavraState = { answerDisplay: "", answerNorm: "", wordLen: 5, rows: [], current: "", over: false, keyColors: {} };
+  let palavraState = { answerDisplay: "", answerNorm: "", wordLen: 5, rows: [], current: ["", "", "", "", ""], cursor: 0, over: false, keyColors: {} };
 
   function initPalavra() {
     if (!document.getElementById("palavra-board")) return;
@@ -10654,9 +10692,38 @@
     const loadWord = () => {
       const diff = (diffSel && diffSel.value) || "medium";
       const bank = (window.REBRAIN_PALAVRA_BY_DIFF && window.REBRAIN_PALAVRA_BY_DIFF[diff]) || window.REBRAIN_PALAVRA_WORDS || ["MENTE"];
-      const pick = bank[Math.floor(Math.random() * bank.length)];
+      const gsDaily = (state.gameStats && state.gameStats.daily) || {};
+      const recentDaily = Object.keys(gsDaily)
+        .sort()
+        .reverse()
+        .slice(0, 25)
+        .map((dk) => gsDaily[dk] && gsDaily[dk].letroso)
+        .filter(Boolean);
+      const recentHist = ((state.gameStats && state.gameStats.history) || [])
+        .filter((h) => h && h.gameId === "letroso")
+        .slice(0, 25);
+      const recentUsed = new Set(
+        [...recentDaily, ...recentHist]
+          .map((h) => {
+            const m = String(h.solutionReveal || h.scoreLabel || "").match(/Palavra secreta:\s*([A-ZÀ-Ü]+)/i) || String(h.scoreLabel || "").match(/^([A-ZÀ-Ü]+)/i);
+            return m ? norm(m[1]) : "";
+          })
+          .filter(Boolean)
+      );
+      const freshPool = bank.filter((w) => !recentUsed.has(norm(w)));
+      const pool = freshPool.length ? freshPool : bank;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
       const ansNorm = norm(pick);
-      palavraState = { answerDisplay: pick, answerNorm: ansNorm, wordLen: ansNorm.length, rows: [], current: "", over: false, keyColors: {} };
+      palavraState = {
+        answerDisplay: pick,
+        answerNorm: ansNorm,
+        wordLen: ansNorm.length,
+        rows: [],
+        current: Array(ansNorm.length).fill(""),
+        cursor: 0,
+        over: false,
+        keyColors: {}
+      };
       const titleEl = document.getElementById("palavra-title");
       if (titleEl) titleEl.textContent = `Palavra Secreta (${ansNorm.length} letras)`;
       const fb = document.getElementById("palavra-feedback");
@@ -10691,17 +10758,43 @@
       if (palavraState.over) return;
       const fb = document.getElementById("palavra-feedback");
       const len = palavraState.wordLen || 5;
+      if (!Array.isArray(palavraState.current) || palavraState.current.length !== len) {
+        palavraState.current = Array(len).fill("");
+      }
+      let cur = Math.max(0, Math.min(len - 1, Number(palavraState.cursor) || 0));
+
+      if (key === "LEFT") {
+        palavraState.cursor = Math.max(0, cur - 1);
+        renderPalavra();
+        return;
+      }
+      if (key === "RIGHT") {
+        palavraState.cursor = Math.min(len - 1, cur + 1);
+        renderPalavra();
+        return;
+      }
       if (key === "BACKSPACE") {
-        palavraState.current = palavraState.current.slice(0, -1);
+        if (palavraState.current[cur]) {
+          palavraState.current[cur] = "";
+        } else if (cur > 0) {
+          cur--;
+          palavraState.current[cur] = "";
+        }
+        palavraState.cursor = cur;
         renderPalavra();
         return;
       }
       if (key === "ENTER") {
-        if (palavraState.current.length < len) {
-          if (fb) fb.textContent = `Digite ${len} letras antes de enviar.`;
+        if (palavraState.current.some((ch) => !ch)) {
+          if (fb) fb.textContent = `Preencha todas as ${len} letras antes de enviar.`;
+          const firstEmpty = palavraState.current.findIndex((ch) => !ch);
+          if (firstEmpty >= 0) {
+            palavraState.cursor = firstEmpty;
+            renderPalavra();
+          }
           return;
         }
-        const guess = norm(palavraState.current);
+        const guess = norm(palavraState.current.join(""));
         const statuses = scoreGuess(guess, palavraState.answerNorm);
         palavraState.rows.push({ guess, statuses });
         const rank = { absent: 1, present: 2, correct: 3 };
@@ -10711,7 +10804,8 @@
             palavraState.keyColors[ch] = statuses[i];
           }
         });
-        palavraState.current = "";
+        palavraState.current = Array(len).fill("");
+        palavraState.cursor = 0;
 
         if (guess === palavraState.answerNorm) {
           palavraState.over = true;
@@ -10750,8 +10844,21 @@
         renderPalavra();
         return;
       }
-      if (/^[A-Z]$/.test(key) && palavraState.current.length < len) {
-        palavraState.current += key;
+      if (/^[A-Z]$/.test(key)) {
+        palavraState.current[cur] = key;
+        // Advance to next empty slot to the right, or next slot, or first empty slot
+        let next = -1;
+        for (let i = cur + 1; i < len; i++) {
+          if (!palavraState.current[i]) {
+            next = i;
+            break;
+          }
+        }
+        if (next === -1) {
+          const anyEmpty = palavraState.current.findIndex((ch) => !ch);
+          next = anyEmpty >= 0 ? anyEmpty : Math.min(len - 1, cur + 1);
+        }
+        palavraState.cursor = next;
         renderPalavra();
       }
     };
@@ -10761,6 +10868,7 @@
       const kb = document.getElementById("palavra-keyboard");
       if (!board || !kb) return;
       const len = palavraState.wordLen || 5;
+      const activeCursor = Math.max(0, Math.min(len - 1, Number(palavraState.cursor) || 0));
 
       const cellStyle = {
         correct: "bg-emerald-600 text-white border-emerald-600",
@@ -10780,14 +10888,33 @@
             ch = submitted.guess[c] || "";
             cls = cellStyle[submitted.statuses[c]] || cls;
           } else if (isCurrent) {
-            ch = palavraState.current[c] || "";
-            if (ch) cls = "bg-light-surface dark:bg-dark-surface border-vibrant-rose dark:border-soft-neon-pink";
+            ch = (Array.isArray(palavraState.current) ? palavraState.current[c] : palavraState.current[c]) || "";
+            const isSel = c === activeCursor;
+            if (isSel) {
+              cls = "bg-light-surface dark:bg-dark-surface border-vibrant-rose dark:border-soft-neon-pink ring-2 ring-vibrant-rose/45 dark:ring-soft-neon-pink/45 shadow-sm";
+            } else if (ch) {
+              cls = "bg-light-surface dark:bg-dark-surface border-vibrant-rose/60 dark:border-soft-neon-pink/60";
+            }
           }
-          rowsHtml += `<div class="aspect-square rounded-md border-2 flex items-center justify-center font-headline text-lg font-bold select-none ${cls}">${escapeHtml(ch)}</div>`;
+          if (isCurrent) {
+            rowsHtml += `<button type="button" data-pcell="${c}" title="Clique para selecionar esta posição" class="aspect-square rounded-md border-2 flex items-center justify-center font-headline text-lg font-bold select-none cursor-pointer transition-all relative ${cls}">${escapeHtml(ch)}${
+              c === activeCursor ? `<span class="absolute bottom-1 left-2 right-2 h-0.5 rounded-full bg-vibrant-rose dark:bg-soft-neon-pink"></span>` : ""
+            }</button>`;
+          } else {
+            rowsHtml += `<div class="aspect-square rounded-md border-2 flex items-center justify-center font-headline text-lg font-bold select-none ${cls}">${escapeHtml(ch)}</div>`;
+          }
         }
         rowsHtml += `</div>`;
       }
       board.innerHTML = rowsHtml;
+
+      board.querySelectorAll("[data-pcell]").forEach((cellBtn) => {
+        cellBtn.addEventListener("click", () => {
+          if (palavraState.over) return;
+          palavraState.cursor = Number(cellBtn.dataset.pcell) || 0;
+          renderPalavra();
+        });
+      });
 
       const kbRows = [
         ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
@@ -10823,7 +10950,13 @@
       if (activeView !== "jogos" || activeGameSubtab !== "palavra") return;
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (e.key === "Backspace") {
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        handleKey("LEFT");
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        handleKey("RIGHT");
+      } else if (e.key === "Backspace") {
         e.preventDefault();
         handleKey("BACKSPACE");
       } else if (e.key === "Enter") {
@@ -11493,12 +11626,32 @@
 
     const startMatch = () => {
       const diff = (diffSel && diffSel.value) || "medium";
-      const bank = [...((window.REBRAIN_EXPRESSO_BY_DIFF && window.REBRAIN_EXPRESSO_BY_DIFF[diff]) || [])];
-      for (let i = bank.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [bank[i], bank[j]] = [bank[j], bank[i]];
-      }
-      expressoState = { queue: bank.slice(0, 3), roundIdx: 0, target: null, tiles: [], picked: [], score: 0, over: false };
+      const fullBank = [...((window.REBRAIN_EXPRESSO_BY_DIFF && window.REBRAIN_EXPRESSO_BY_DIFF[diff]) || [])];
+      const gsDaily = (state.gameStats && state.gameStats.daily) || {};
+      const recentDailyExp = Object.keys(gsDaily)
+        .sort()
+        .reverse()
+        .slice(0, 10)
+        .map((dk) => gsDaily[dk] && gsDaily[dk].expresso)
+        .filter(Boolean);
+      const recentText = [
+        ...recentDailyExp,
+        ...((state.gameStats && state.gameStats.history) || []).filter((h) => h && h.gameId === "expresso").slice(0, 10)
+      ]
+        .map((h) => `${h.solutionReveal || ""} ${h.snapshotHtml || ""}`.toUpperCase())
+        .join(" ");
+      const shuffle = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+      const fresh = shuffle(fullBank.filter((item) => !recentText.includes(String(item.word || "").toUpperCase())));
+      const older = shuffle(fullBank.filter((item) => recentText.includes(String(item.word || "").toUpperCase())));
+      const combined = [...fresh, ...older];
+      expressoState = { queue: combined.slice(0, 3), roundIdx: 0, target: null, tiles: [], picked: [], score: 0, over: false };
       resetGameTimer("expresso");
       loadCurrentWord();
     };
