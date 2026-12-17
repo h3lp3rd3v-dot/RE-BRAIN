@@ -114,7 +114,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=15">
+  <link rel="stylesheet" href="/static/styles.css?v=16">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -2693,13 +2693,13 @@
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <input id="skin-name-input" type="text" required placeholder="Nome do produto (ex.: Sérum Niacinamida 10%)..." class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
                 <input id="skin-brand-input" type="text" placeholder="Marca" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
-                <select id="skin-status-select" aria-label="Status do produto" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
+                <select id="skin-status-select" data-themed-select="1" aria-label="Status do produto" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
                   <option value="em_uso">🧴 Em uso</option>
                   <option value="a_repor">⚠️ A repor</option>
                   <option value="a_tirar">🚫 A tirar do uso</option>
                   <option value="desejos">✨ Lista de Desejos</option>
                 </select>
-                <select id="skin-step-select" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
+                <select id="skin-step-select" data-themed-select="1" aria-label="Etapa / descrição do produto" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
                   <option value="Limpeza">1. Limpeza</option>
                   <option value="Tônico / Essência">2. Tônico</option>
                   <option value="Sérum / Tratamento">3. Sérum / Ativo</option>
@@ -2707,12 +2707,20 @@
                   <option value="Protetor Solar">5. Protetor Solar</option>
                   <option value="Olhos / Lábios">Olhos / Lábios</option>
                   <option value="Máscara / Esfoliante">Máscara / Extra</option>
+                  <option value="__add_custom__">＋ Adicionar outra descrição...</option>
                 </select>
-                <select id="skin-time-select" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
+                <select id="skin-time-select" data-themed-select="1" aria-label="Horário de uso" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2 py-2">
                   <option value="manha">☀️ Manhã</option>
                   <option value="noite">🌙 Noite</option>
                   <option value="ambos">☀️🌙 Manhã &amp; Noite</option>
                 </select>
+              </div>
+
+              <div id="skin-custom-step-wrap" hidden class="flex flex-wrap items-center gap-2 p-2.5 rounded-lg bg-light-surface dark:bg-dark-surface border border-vibrant-rose/40">
+                <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink shrink-0">Nova etapa / descrição:</span>
+                <input id="skin-custom-step-input" type="text" placeholder="Ex.: Esfoliante, Óleo de limpeza, Bruma, Ácido..." class="flex-1 min-w-[180px] rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-2.5 py-1.5">
+                <button id="skin-custom-step-save-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer">Adicionar</button>
+                <button id="skin-custom-step-cancel-btn" type="button" class="px-2.5 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-[12px] hover:border-vibrant-rose cursor-pointer">Cancelar</button>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
@@ -4186,8 +4194,12 @@
     </div>
   </div>
 
+  <div id="rebrain-select-popover" role="listbox" aria-label="Selecionar opção" hidden class="rebrain-picker-popover" style="width: auto; min-width: 210px; max-width: 310px; padding: 6px;">
+    <div id="rb-sp-list" class="max-h-64 overflow-y-auto flex flex-col gap-0.5"></div>
+  </div>
+
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=6"></script>
-  <script src="/static/app.js?v=36"></script>
+  <script src="/static/app.js?v=37"></script>
 </body>
 </html>

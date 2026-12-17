@@ -58,6 +58,56 @@
     return "0m 00s";
   }
 
+  function getLast7DaysMinutes(byDateMap) {
+    const days = lastNDaysKeys(7);
+    const map = byDateMap && typeof byDateMap === "object" ? byDateMap : {};
+    return days.map((d) => ({
+      ...d,
+      letter: d.shortDay.charAt(0).toUpperCase(),
+      minutes: +(Number(map[d.key]) || 0).toFixed(4)
+    }));
+  }
+
+  function addMinutesToDateMap(byDateMap, mins, dateKey = todayKey()) {
+    const val = +(Number(mins) || 0).toFixed(4);
+    if (!byDateMap || typeof byDateMap !== "object" || !dateKey || val === 0) return;
+    byDateMap[dateKey] = Math.max(0, +(Number(byDateMap[dateKey] || 0) + val).toFixed(4));
+  }
+
+  function syncWeeklyArrayFromDateMap(targetArr, byDateMap) {
+    const series = getLast7DaysMinutes(byDateMap);
+    if (Array.isArray(targetArr)) {
+      for (let i = 0; i < 7; i++) targetArr[i] = series[i].minutes;
+    }
+    return series;
+  }
+
+  function renderSevenDayBarsHtml(series, { minMax = 30, showValues = false } = {}) {
+    const maxM = Math.max(minMax, ...series.map((d) => d.minutes));
+    return series
+      .map((d) => {
+        const m = d.minutes;
+        const h = m > 0 ? Math.max(12, Math.round((m / maxM) * 100)) : 6;
+        const valLbl = showValues
+          ? `<span class="font-mono text-[10px] leading-tight text-center text-light-on-surface-variant dark:text-dark-on-surface-variant min-h-[14px]">${m > 0 ? escapeHtml(formatMinutesExact(m)) : ""}</span>`
+          : "";
+        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${escapeHtml(d.shortDay)} ${escapeHtml(d.dayNum)}: ${escapeHtml(formatMinutesExact(m, true))}">
+          ${valLbl}
+          <div class="flex-1 w-full flex items-end justify-center min-h-0">
+            <div class="w-full max-w-[28px] rounded-t-sm transition-all ${
+              m === 0
+                ? "bg-light-outline-variant dark:bg-dark-outline-variant"
+                : d.isToday
+                ? "bg-vibrant-rose dark:bg-soft-neon-pink"
+                : "bg-rose-soft dark:bg-dark-primary-container"
+            }" style="height:${h}%"></div>
+          </div>
+          <span class="font-label text-[11px] leading-none ${d.isToday ? "font-semibold text-light-primary dark:text-soft-neon-pink" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}">${escapeHtml(d.shortDay)}</span>
+        </div>`;
+      })
+      .join("");
+  }
+
   function formatDateBR(iso) {
     try {
       return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
@@ -167,6 +217,7 @@
       dailyGoalMinutes: 20,
       weeklyStudyGoalMinutes: 210,
       todayMinutes: 0,
+      studyMinutesByDate: {},
       weeklyMinutes: [0, 0, 0, 0, 0, 0, 0],
       weeklyCognitivePct: [0, 0, 0, 0, 0, 0, 0],
       routine: [
@@ -540,8 +591,9 @@
       });
     }
     if (!state.workouts || !Array.isArray(state.workouts.entries)) state.workouts = { entries: [] };
-    if (!state.skincare || !Array.isArray(state.skincare.products)) state.skincare = { products: [], logsByDate: {} };
+    if (!state.skincare || !Array.isArray(state.skincare.products)) state.skincare = { products: [], logsByDate: {}, customSteps: [] };
     if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+    if (!Array.isArray(state.skincare.customSteps)) state.skincare.customSteps = [];
     if (!state.hobbies || !Array.isArray(state.hobbies.items) || !state.hobbies.items.length) {
       state.hobbies = createDefaultState().hobbies;
     }
@@ -583,6 +635,102 @@
     if (!Array.isArray(state.xpLog)) state.xpLog = [];
     if (!Array.isArray(state.xpCompletedMissions)) state.xpCompletedMissions = [];
     if (state.reading && !Array.isArray(state.reading.sessions)) state.reading.sessions = [];
+    // Migrate & sync rolling date-keyed minutes for Languages, Reading, Bible, and General Study
+    const tKeyNow = todayKey();
+    (state.languages.profiles || []).forEach((lang) => {
+      if (!lang) return;
+      if (!Array.isArray(lang.weeklyMinutes) || lang.weeklyMinutes.length !== 7) {
+        lang.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+      }
+      if (!Array.isArray(lang.sessionHistory)) lang.sessionHistory = [];
+      if (!lang.minutesByDate || typeof lang.minutesByDate !== "object") {
+        lang.minutesByDate = {};
+        lang.sessionHistory.forEach((s) => {
+          if (s && s.date && Number(s.minutes) > 0) {
+            addMinutesToDateMap(lang.minutesByDate, Number(s.minutes), s.date);
+          }
+        });
+        const legacySum = lang.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0);
+        const histLast7 = getLast7DaysMinutes(lang.minutesByDate).reduce((a, d) => a + d.minutes, 0);
+        if (legacySum > histLast7 + 0.01) {
+          addMinutesToDateMap(lang.minutesByDate, +(legacySum - histLast7).toFixed(4), tKeyNow);
+        }
+      }
+      syncWeeklyArrayFromDateMap(lang.weeklyMinutes, lang.minutesByDate);
+    });
+    if (state.reading) {
+      if (!Array.isArray(state.reading.weeklyMinutes) || state.reading.weeklyMinutes.length !== 7) {
+        state.reading.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+      }
+      if (!state.reading.minutesByDate || typeof state.reading.minutesByDate !== "object") {
+        state.reading.minutesByDate = {};
+        (state.reading.sessions || []).forEach((s) => {
+          if (s && s.date && Number(s.minutes) > 0) {
+            addMinutesToDateMap(state.reading.minutesByDate, Number(s.minutes), s.date);
+          }
+        });
+        const legacyRead = state.reading.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0);
+        const histRead7 = getLast7DaysMinutes(state.reading.minutesByDate).reduce((a, d) => a + d.minutes, 0);
+        if (legacyRead > histRead7 + 0.01) {
+          addMinutesToDateMap(state.reading.minutesByDate, +(legacyRead - histRead7).toFixed(4), tKeyNow);
+        }
+      }
+      syncWeeklyArrayFromDateMap(state.reading.weeklyMinutes, state.reading.minutesByDate);
+    }
+    if (state.bible) {
+      if (!state.bible.minutesByDate || typeof state.bible.minutesByDate !== "object") {
+        state.bible.minutesByDate = {};
+        (state.bible.sessions || []).forEach((s) => {
+          if (s && s.date && Number(s.minutes) > 0) {
+            addMinutesToDateMap(state.bible.minutesByDate, Number(s.minutes), s.date);
+          }
+        });
+        (state.bible.entries || []).forEach((e) => {
+          if (e && e.date && Number(e.durationMinutes) > 0) {
+            addMinutesToDateMap(state.bible.minutesByDate, Number(e.durationMinutes), e.date);
+          }
+        });
+        const legacyBib = (state.bible.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0);
+        const histBib7 = getLast7DaysMinutes(state.bible.minutesByDate).reduce((a, d) => a + d.minutes, 0);
+        if (legacyBib > histBib7 + 0.01) {
+          addMinutesToDateMap(state.bible.minutesByDate, +(legacyBib - histBib7).toFixed(4), tKeyNow);
+        }
+      }
+      syncWeeklyArrayFromDateMap(state.bible.weeklyMinutes, state.bible.minutesByDate);
+    }
+    if (!Array.isArray(state.weeklyMinutes) || state.weeklyMinutes.length !== 7) {
+      state.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+    }
+    if (!state.studyMinutesByDate || typeof state.studyMinutesByDate !== "object") {
+      state.studyMinutesByDate = {};
+      (state.languages.profiles || []).forEach((lang) => {
+        Object.entries(lang.minutesByDate || {}).forEach(([dk, m]) => {
+          if (Number(m) > 0) addMinutesToDateMap(state.studyMinutesByDate, Number(m), dk);
+        });
+      });
+      if (state.reading && state.reading.minutesByDate) {
+        Object.entries(state.reading.minutesByDate).forEach(([dk, m]) => {
+          if (Number(m) > 0) addMinutesToDateMap(state.studyMinutesByDate, Number(m), dk);
+        });
+      }
+      if (state.bible && state.bible.minutesByDate) {
+        Object.entries(state.bible.minutesByDate).forEach(([dk, m]) => {
+          if (Number(m) > 0) addMinutesToDateMap(state.studyMinutesByDate, Number(m), dk);
+        });
+      }
+      ((state.workouts && state.workouts.entries) || []).forEach((w) => {
+        if (w && w.date && Number(w.duration) > 0) {
+          addMinutesToDateMap(state.studyMinutesByDate, Number(w.duration), w.date);
+        }
+      });
+      const legacyStudy = state.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0);
+      const reconLast7 = getLast7DaysMinutes(state.studyMinutesByDate).reduce((a, d) => a + d.minutes, 0);
+      if (legacyStudy > reconLast7 + 0.01) {
+        addMinutesToDateMap(state.studyMinutesByDate, +(legacyStudy - reconLast7).toFixed(4), tKeyNow);
+      }
+    }
+    syncWeeklyArrayFromDateMap(state.weeklyMinutes, state.studyMinutesByDate);
+    state.todayMinutes = +(Number(state.studyMinutesByDate[tKeyNow]) || 0).toFixed(4);
     if (!state.gameStats || typeof state.gameStats !== "object") state.gameStats = { daily: {}, history: [] };
     if (!state.gameStats.daily || typeof state.gameStats.daily !== "object") state.gameStats.daily = {};
     if (!Array.isArray(state.gameStats.history)) state.gameStats.history = [];
@@ -1487,8 +1635,10 @@
       }
     }
     if (mins > 0) {
-      state.todayMinutes = +(Number(state.todayMinutes || 0) + mins).toFixed(4);
-      state.weeklyMinutes[6] = +(Number(state.weeklyMinutes[6] || 0) + mins).toFixed(4);
+      if (!state.studyMinutesByDate || typeof state.studyMinutesByDate !== "object") state.studyMinutesByDate = {};
+      addMinutesToDateMap(state.studyMinutesByDate, mins, todayKey());
+      syncWeeklyArrayFromDateMap(state.weeklyMinutes, state.studyMinutesByDate);
+      state.todayMinutes = +(Number(state.studyMinutesByDate[todayKey()]) || 0).toFixed(4);
     }
     scheduleSave();
     renderHeaderAndDashboard();
@@ -1654,7 +1804,9 @@
     const lvlInfo = computeLevelProgress(xpTotal);
     const level = lvlInfo.level;
     const levelLabel = lvlInfo.isGateLocked ? `Nível ${level} 🔒` : `Nível ${level}`;
-    const totalWeekMins = (state.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const studySeries = syncWeeklyArrayFromDateMap(state.weeklyMinutes, state.studyMinutesByDate || {});
+    state.todayMinutes = +(Number((state.studyMinutesByDate || {})[todayKey()]) || 0).toFixed(4);
+    const totalWeekMins = studySeries.reduce((a, d) => a + d.minutes, 0);
     const todayGames = (state.gamesCompletedByDate[todayKey()] || []).length;
     const realStreak = computeHabitStreak();
 
@@ -1787,26 +1939,11 @@
       )
       .join("");
 
-    // 7-day study bar chart
-    const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-    const dayLetters = ["S", "T", "Q", "Q", "S", "S", "D"];
-    const maxMin = Math.max(45, ...state.weeklyMinutes);
-    document.getElementById("seven-day-bars").innerHTML = state.weeklyMinutes
-      .map((m, i) => {
-        const h = m > 0 ? Math.max(12, Math.round((m / maxMin) * 100)) : 6;
-        const isToday = i === 6;
-        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${m} min">
-          <div class="w-full max-w-[28px] rounded-t-sm ${
-            m === 0
-              ? "bg-light-outline-variant dark:bg-dark-outline-variant"
-              : isToday
-              ? "bg-vibrant-rose dark:bg-soft-neon-pink"
-              : "bg-rose-soft dark:bg-dark-primary-container"
-          }" style="height:${h}%"></div>
-          <span class="font-label text-label-sm ${isToday ? "font-semibold" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}">${dayLetters[i]}</span>
-        </div>`;
-      })
-      .join("");
+    // 7-day study bar chart (rolling real last 7 days)
+    const sevenBarsEl = document.getElementById("seven-day-bars");
+    if (sevenBarsEl) {
+      sevenBarsEl.innerHTML = renderSevenDayBarsHtml(studySeries, { minMax: 45, showValues: false });
+    }
 
     // Keep reading summary, agenda preview & weekly habits overview synced on Visão Geral
     renderReading();
@@ -2687,7 +2824,10 @@
     if (val <= 0) return;
     if (!state.reading) state.reading = createDefaultState().reading;
     if (!Array.isArray(state.reading.sessions)) state.reading.sessions = [];
-    state.reading.weeklyMinutes[6] = +(Number(state.reading.weeklyMinutes[6] || 0) + val).toFixed(4);
+    if (!state.reading.minutesByDate || typeof state.reading.minutesByDate !== "object") state.reading.minutesByDate = {};
+    const dk = (opts && opts.date) || todayKey();
+    addMinutesToDateMap(state.reading.minutesByDate, val, dk);
+    syncWeeklyArrayFromDateMap(state.reading.weeklyMinutes, state.reading.minutesByDate);
     const books = state.reading.books || [];
     const activeBook = books.find((b) => (b.status || "lendo") === "lendo") || books[0];
     const bookTitle = (opts && opts.bookTitle) || (activeBook ? activeBook.title : "Leitura livre");
@@ -2717,9 +2857,21 @@
     const item = state.reading.sessions[idx];
     state.reading.sessions.splice(idx, 1);
     const mins = Number(item.minutes) || 0;
-    if (item.date === todayKey() && mins > 0) {
-      state.reading.weeklyMinutes[6] = Math.max(0, +(Number(state.reading.weeklyMinutes[6] || 0) - mins).toFixed(4));
-      state.todayMinutes = Math.max(0, +(Number(state.todayMinutes || 0) - mins).toFixed(4));
+    if (mins > 0) {
+      const dk = item.date || todayKey();
+      if (state.reading.minutesByDate && typeof state.reading.minutesByDate === "object") {
+        addMinutesToDateMap(state.reading.minutesByDate, -mins, dk);
+        syncWeeklyArrayFromDateMap(state.reading.weeklyMinutes, state.reading.minutesByDate);
+      } else if (dk === todayKey()) {
+        state.reading.weeklyMinutes[6] = Math.max(0, +(Number(state.reading.weeklyMinutes[6] || 0) - mins).toFixed(4));
+      }
+      if (state.studyMinutesByDate && typeof state.studyMinutesByDate === "object") {
+        addMinutesToDateMap(state.studyMinutesByDate, -mins, dk);
+        syncWeeklyArrayFromDateMap(state.weeklyMinutes, state.studyMinutesByDate);
+        state.todayMinutes = +(Number(state.studyMinutesByDate[todayKey()]) || 0).toFixed(4);
+      } else if (dk === todayKey()) {
+        state.todayMinutes = Math.max(0, +(Number(state.todayMinutes || 0) - mins).toFixed(4));
+      }
     }
     scheduleSave();
     renderReading();
@@ -2759,8 +2911,11 @@
   function renderReading() {
     if (!state.reading) state.reading = createDefaultState().reading;
     const reading = state.reading;
-    const weekArr = reading.weeklyMinutes || [0, 0, 0, 0, 0, 0, 0];
-    const totalRead = weekArr.reduce((a, b) => a + (Number(b) || 0), 0);
+    if (!Array.isArray(reading.weeklyMinutes) || reading.weeklyMinutes.length !== 7) {
+      reading.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+    }
+    const readSeries = syncWeeklyArrayFromDateMap(reading.weeklyMinutes, reading.minutesByDate || {});
+    const totalRead = readSeries.reduce((a, d) => a + d.minutes, 0);
     const goal = Math.max(15, Number(reading.weeklyGoalMinutes) || 150);
     const pct = Math.min(100, Math.round((totalRead / goal) * 100));
     const totalReadFmt = formatMinutesExact(totalRead, true);
@@ -2807,27 +2962,11 @@
       }
     }
 
-    // 7-day bars (shared renderer for both Visão Geral & Leitura view)
-    const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-    const dayLetters = ["S", "T", "Q", "Q", "S", "S", "D"];
-    const maxR = Math.max(30, ...weekArr);
-    const barsHtml = weekArr
-      .map((m, i) => {
-        const h = Math.max(10, Math.round((m / maxR) * 100));
-        const isToday = i === 6;
-        return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${formatMinutesExact(m, true)}">
-          <div class="w-full max-w-[28px] rounded-t-sm ${
-            isToday ? "bg-vibrant-rose dark:bg-soft-neon-pink" : "bg-rose-soft dark:bg-dark-primary-container"
-          }" style="height:${h}%"></div>
-          <span class="font-label text-label-sm ${isToday ? "font-semibold" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}">${dayLetters[i]}</span>
-        </div>`;
-      })
-      .join("");
-
+    // 7-day bars (rolling real last 7 days — Visão Geral & Leitura view)
     const homeBars = document.getElementById("reading-seven-day-bars");
     const viewBars = document.getElementById("reading-view-bars");
-    if (homeBars) homeBars.innerHTML = barsHtml;
-    if (viewBars) viewBars.innerHTML = barsHtml;
+    if (homeBars) homeBars.innerHTML = renderSevenDayBarsHtml(readSeries, { minMax: 30, showValues: false });
+    if (viewBars) viewBars.innerHTML = renderSevenDayBarsHtml(readSeries, { minMax: 30, showValues: true });
 
     // Dedicated Leitura View header & shelf
     const goalInp = document.getElementById("reading-goal-input");
@@ -6192,7 +6331,9 @@
       state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
     }
     if (!Array.isArray(state.bible.sessions)) state.bible.sessions = [];
-    state.bible.weeklyMinutes[6] = +(Number(state.bible.weeklyMinutes[6] || 0) + val).toFixed(4);
+    if (!state.bible.minutesByDate || typeof state.bible.minutesByDate !== "object") state.bible.minutesByDate = {};
+    addMinutesToDateMap(state.bible.minutesByDate, val, todayKey());
+    syncWeeklyArrayFromDateMap(state.bible.weeklyMinutes, state.bible.minutesByDate);
     state.bible.sessions.unshift({
       id: "bs_" + uid(),
       date: todayKey(),
@@ -6254,7 +6395,8 @@
       state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
     }
 
-    const weekBibleMins = state.bible.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0);
+    const bibleSeries = syncWeeklyArrayFromDateMap(state.bible.weeklyMinutes, state.bible.minutesByDate || {});
+    const weekBibleMins = bibleSeries.reduce((a, d) => a + d.minutes, 0);
     const weekTotalEl = document.getElementById("bible-week-total");
     if (weekTotalEl) weekTotalEl.textContent = `Semana: ${formatMinutesExact(weekBibleMins, true)}`;
 
@@ -6437,15 +6579,16 @@
   }
 
   // ==================== SKINCARE (MANHÃ & NOITE + FOTO + COMPOSIÇÃO) ====================
-  const SKINCARE_STEP_ORDER = [
-    "Limpeza",
-    "Tônico / Essência",
-    "Sérum / Tratamento",
-    "Hidratante",
-    "Protetor Solar",
-    "Olhos / Lábios",
-    "Máscara / Esfoliante"
+  const SKINCARE_DEFAULT_STEPS = [
+    { value: "Limpeza", label: "1. Limpeza" },
+    { value: "Tônico / Essência", label: "2. Tônico" },
+    { value: "Sérum / Tratamento", label: "3. Sérum / Ativo" },
+    { value: "Hidratante", label: "4. Hidratante" },
+    { value: "Protetor Solar", label: "5. Protetor Solar" },
+    { value: "Olhos / Lábios", label: "Olhos / Lábios" },
+    { value: "Máscara / Esfoliante", label: "Máscara / Extra" }
   ];
+  const SKINCARE_STEP_ORDER = SKINCARE_DEFAULT_STEPS.map((s) => s.value);
 
   const SKINCARE_STATUS_META = {
     em_uso: { label: "Em uso", emoji: "🧴", pillClass: "bg-success/12 text-success border-success/30" },
@@ -6454,13 +6597,49 @@
     desejos: { label: "Lista de Desejos", emoji: "✨", pillClass: "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container border-vibrant-rose/35" }
   };
   let activeSkinStatusTab = "em_uso";
+  let lastValidSkinStep = "Limpeza";
+  let enhanceThemedSelect = () => {};
+
+  function syncSkincareStepSelect(selectValue = null) {
+    const sel = document.getElementById("skin-step-select");
+    if (!sel) return;
+    if (!state.skincare) state.skincare = { products: [], logsByDate: {}, customSteps: [] };
+    if (!Array.isArray(state.skincare.customSteps)) state.skincare.customSteps = [];
+    const customSteps = state.skincare.customSteps
+      .map((s) => String(s || "").trim())
+      .filter((s) => s && !SKINCARE_STEP_ORDER.some((d) => d.toLowerCase() === s.toLowerCase()));
+    const prev = selectValue || (sel.value && sel.value !== "__add_custom__" ? sel.value : lastValidSkinStep) || "Limpeza";
+
+    const opts = [
+      ...SKINCARE_DEFAULT_STEPS.map((s) => `<option value="${escapeHtml(s.value)}">${escapeHtml(s.label)}</option>`),
+      ...customSteps.map((s) => `<option value="${escapeHtml(s)}" data-custom-skin-step="1">✨ ${escapeHtml(s)}</option>`),
+      `<option value="__add_custom__">＋ Adicionar outra descrição...</option>`
+    ];
+    sel.innerHTML = opts.join("");
+
+    const validValues = new Set([...SKINCARE_STEP_ORDER, ...customSteps]);
+    const target = validValues.has(prev) ? prev : "Limpeza";
+    sel.value = target;
+    lastValidSkinStep = target;
+    if (typeof sel._rbSyncLabel === "function") sel._rbSyncLabel();
+  }
+
+  function removeCustomSkinStep(stepName) {
+    if (!state.skincare || !Array.isArray(state.skincare.customSteps)) return;
+    state.skincare.customSteps = state.skincare.customSteps.filter((s) => s !== stepName);
+    scheduleSave();
+    syncSkincareStepSelect(lastValidSkinStep === stepName ? "Limpeza" : lastValidSkinStep);
+    showToast(`Descrição "${stepName}" removida da lista.`);
+  }
 
   function renderSkincare() {
     if (!state.skincare || typeof state.skincare !== "object") {
-      state.skincare = { products: [], logsByDate: {} };
+      state.skincare = { products: [], logsByDate: {}, customSteps: [] };
     }
     if (!Array.isArray(state.skincare.products)) state.skincare.products = [];
     if (!state.skincare.logsByDate) state.skincare.logsByDate = {};
+    if (!Array.isArray(state.skincare.customSteps)) state.skincare.customSteps = [];
+    syncSkincareStepSelect();
 
     const today = todayKey();
     const todayLog = state.skincare.logsByDate[today] || { manha: false, noite: false };
@@ -6610,6 +6789,7 @@
       : `<p class="md:col-span-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant py-6 text-center">Nenhum produto nesta lista ainda. Use o formulário acima para adicionar.</p>`;
 
     grid.querySelectorAll("[data-skin-status-change]").forEach((sel) => {
+      enhanceThemedSelect(sel, { compact: true });
       sel.addEventListener("change", () => {
         const prod = state.skincare.products.find((x) => x.id === sel.dataset.skinStatusChange);
         if (!prod) return;
@@ -6971,14 +7151,29 @@
     if (!Array.isArray(lang.sessionHistory)) {
       lang.sessionHistory = [];
     }
+    if (!lang.minutesByDate || typeof lang.minutesByDate !== "object") {
+      lang.minutesByDate = {};
+      lang.sessionHistory.forEach((s) => {
+        if (s && s.date && Number(s.minutes) > 0) {
+          addMinutesToDateMap(lang.minutesByDate, Number(s.minutes), s.date);
+        }
+      });
+      const legacySum = lang.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0);
+      const histLast7 = getLast7DaysMinutes(lang.minutesByDate).reduce((a, d) => a + d.minutes, 0);
+      if (legacySum > histLast7 + 0.01) {
+        addMinutesToDateMap(lang.minutesByDate, +(legacySum - histLast7).toFixed(4), todayKey());
+      }
+    }
+    syncWeeklyArrayFromDateMap(lang.weeklyMinutes, lang.minutesByDate);
   }
 
-  function addLanguageMinutes(mins, detail = null) {
+  function addLanguageMinutes(mins, detail = null, dateKey = todayKey()) {
     const val = +(Number(mins) || 0).toFixed(4);
     if (val <= 0) return;
     const lang = getActiveLanguage();
     ensureLanguageTracking(lang);
-    lang.weeklyMinutes[6] = +(Number(lang.weeklyMinutes[6] || 0) + val).toFixed(4);
+    addMinutesToDateMap(lang.minutesByDate, val, dateKey);
+    syncWeeklyArrayFromDateMap(lang.weeklyMinutes, lang.minutesByDate);
     const xpGain = val >= 0.25 ? Math.max(1, Math.round(val * 2)) : 0;
     const prettyDur = formatMinutesExact(val);
     addXP(xpGain, val, detail || `${lang.name} (${prettyDur})`);
@@ -7048,8 +7243,15 @@
         fc.minutes = Math.max(0, (fc.minutes || 0) - mins);
       }
     }
-    if (item.date === todayKey() && mins > 0) {
-      lang.weeklyMinutes[6] = Math.max(0, (lang.weeklyMinutes[6] || 0) - mins);
+    if (mins > 0) {
+      const dk = item.date || todayKey();
+      addMinutesToDateMap(lang.minutesByDate, -mins, dk);
+      syncWeeklyArrayFromDateMap(lang.weeklyMinutes, lang.minutesByDate);
+      if (state.studyMinutesByDate && typeof state.studyMinutesByDate === "object") {
+        addMinutesToDateMap(state.studyMinutesByDate, -mins, dk);
+        syncWeeklyArrayFromDateMap(state.weeklyMinutes, state.studyMinutesByDate);
+        state.todayMinutes = +(Number(state.studyMinutesByDate[todayKey()]) || 0).toFixed(4);
+      }
     }
     scheduleSave();
     renderLanguagesView();
@@ -7100,13 +7302,16 @@
       }
     }
 
-    // Update weekly minutes delta for today's sessions (or restore if today was cleared)
-    if (item.date === todayKey()) {
-      const delta = newMins - oldMins;
-      if (lang.weeklyMinutes[6] === 0 && newMins > 0) {
-        lang.weeklyMinutes[6] = newMins;
-      } else {
-        lang.weeklyMinutes[6] = Math.max(0, (lang.weeklyMinutes[6] || 0) + delta);
+    // Update date-keyed minutes delta for this session's actual date (works for today & previous days)
+    const dk = item.date || todayKey();
+    const delta = newMins - oldMins;
+    if (delta !== 0) {
+      addMinutesToDateMap(lang.minutesByDate, delta, dk);
+      syncWeeklyArrayFromDateMap(lang.weeklyMinutes, lang.minutesByDate);
+      if (state.studyMinutesByDate && typeof state.studyMinutesByDate === "object") {
+        addMinutesToDateMap(state.studyMinutesByDate, delta, dk);
+        syncWeeklyArrayFromDateMap(state.weeklyMinutes, state.studyMinutesByDate);
+        state.todayMinutes = +(Number(state.studyMinutesByDate[todayKey()]) || 0).toFixed(4);
       }
     }
 
@@ -7242,10 +7447,10 @@
     ensureLanguageTracking(activeLang);
     const profiles = state.languages.profiles || [];
 
-    // Meta Semanal de Idiomas + 7-day bars
+    // Meta Semanal de Idiomas + 7-day bars (rolling real last 7 days)
     const langGoal = activeLang.weeklyGoalMinutes || 120;
-    const langMinsArr = activeLang.weeklyMinutes || [0, 0, 0, 0, 0, 0, 0];
-    const langWeekTotal = langMinsArr.reduce((a, b) => a + (Number(b) || 0), 0);
+    const langSeries = syncWeeklyArrayFromDateMap(activeLang.weeklyMinutes, activeLang.minutesByDate || {});
+    const langWeekTotal = langSeries.reduce((a, d) => a + d.minutes, 0);
     const langPct = Math.min(100, Math.round((langWeekTotal / langGoal) * 100));
     const langWeekFmt = formatMinutesExact(langWeekTotal, true);
 
@@ -7266,26 +7471,7 @@
 
     const langBarsEl = document.getElementById("lang-view-bars");
     if (langBarsEl) {
-      const days = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
-      const dayLetters = ["S", "T", "Q", "Q", "S", "S", "D"];
-      const maxM = Math.max(30, ...langMinsArr);
-      langBarsEl.innerHTML = langMinsArr
-        .map((m, i) => {
-          const h = m > 0 ? Math.max(12, Math.round((m / maxM) * 100)) : 6;
-          const isToday = i === 6;
-          return `<div class="flex flex-col items-center justify-end gap-1 h-full" title="${days[i]}: ${formatMinutesExact(m, true)}">
-            <span class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${m > 0 ? formatMinutesExact(m) : ""}</span>
-            <div class="w-full max-w-[28px] rounded-t-sm ${
-              m === 0
-                ? "bg-light-outline-variant dark:bg-dark-outline-variant"
-                : isToday
-                ? "bg-vibrant-rose dark:bg-soft-neon-pink"
-                : "bg-rose-soft dark:bg-dark-primary-container"
-            }" style="height:${h}%"></div>
-            <span class="font-label text-label-sm ${isToday ? "font-semibold" : "text-light-on-surface-variant dark:text-dark-on-surface-variant"}">${dayLetters[i]}</span>
-          </div>`;
-        })
-        .join("");
+      langBarsEl.innerHTML = renderSevenDayBarsHtml(langSeries, { minMax: 30, showValues: true });
     }
 
     // Language selector tabs
@@ -13450,28 +13636,34 @@
     const closeAdjustBtn = document.getElementById("close-adjust-modal-btn");
     let adjustTargetKind = "study"; // "study" | "reading" | "language"
 
-    const getTimeArrayForKind = (kind) => {
+    const getTimeTargetForKind = (kind) => {
       if (kind === "reading") {
         if (!state.reading) state.reading = createDefaultState().reading;
-        return state.reading.weeklyMinutes;
+        if (!state.reading.minutesByDate || typeof state.reading.minutesByDate !== "object") state.reading.minutesByDate = {};
+        if (!Array.isArray(state.reading.weeklyMinutes) || state.reading.weeklyMinutes.length !== 7) {
+          state.reading.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
+        }
+        return { map: state.reading.minutesByDate, arr: state.reading.weeklyMinutes };
       }
       if (kind === "language") {
         const lang = getActiveLanguage();
         ensureLanguageTracking(lang);
-        return lang.weeklyMinutes;
+        return { map: lang.minutesByDate, arr: lang.weeklyMinutes };
       }
+      if (!state.studyMinutesByDate || typeof state.studyMinutesByDate !== "object") state.studyMinutesByDate = {};
       if (!Array.isArray(state.weeklyMinutes) || state.weeklyMinutes.length !== 7) {
         state.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
       }
-      return state.weeklyMinutes;
+      return { map: state.studyMinutesByDate, arr: state.weeklyMinutes };
     };
 
     const openAdjustTimeModal = (kind) => {
       if (!adjustModal) return;
       adjustTargetKind = kind;
-      const arr = getTimeArrayForKind(kind);
-      const todayM = arr[6] || 0;
-      const weekM = arr.reduce((a, b) => a + b, 0);
+      const { map, arr } = getTimeTargetForKind(kind);
+      const series = syncWeeklyArrayFromDateMap(arr, map);
+      const todayM = series[6]?.minutes || 0;
+      const weekM = series.reduce((a, d) => a + d.minutes, 0);
       const label =
         kind === "reading"
           ? "Leitura"
@@ -13485,6 +13677,9 @@
     };
 
     const refreshAfterTimeAdjust = () => {
+      if (state.studyMinutesByDate) {
+        state.todayMinutes = +(Number(state.studyMinutesByDate[todayKey()]) || 0).toFixed(4);
+      }
       scheduleSave();
       renderHeaderAndDashboard();
       renderReading();
@@ -13499,40 +13694,42 @@
         e.preventDefault();
         let rem = Math.max(1, parseInt(adjustRemoveInp?.value || "15", 10) || 15);
         const orig = rem;
-        const arr = getTimeArrayForKind(adjustTargetKind);
+        const { map, arr } = getTimeTargetForKind(adjustTargetKind);
+        const days7 = lastNDaysKeys(7);
         for (let i = 6; i >= 0 && rem > 0; i--) {
-          const take = Math.min(arr[i] || 0, rem);
-          arr[i] = Math.max(0, (arr[i] || 0) - take);
-          rem -= take;
+          const dk = days7[i].key;
+          const cur = Number(map[dk]) || 0;
+          const take = Math.min(cur, rem);
+          if (take > 0) {
+            map[dk] = Math.max(0, +(cur - take).toFixed(4));
+            rem = +(rem - take).toFixed(4);
+          }
         }
-        if (adjustTargetKind === "study") {
-          state.todayMinutes = Math.max(0, (state.todayMinutes || 0) - orig);
-        }
+        syncWeeklyArrayFromDateMap(arr, map);
         if (adjustModal) adjustModal.hidden = true;
         refreshAfterTimeAdjust();
-        showToast(`${orig - rem} min removidos!`);
+        showToast(`${formatMinutesExact(orig - rem)} removidos!`);
       });
     }
     if (adjustClearTodayBtn) {
       adjustClearTodayBtn.addEventListener("click", () => {
-        const arr = getTimeArrayForKind(adjustTargetKind);
-        const removed = arr[6] || 0;
-        arr[6] = 0;
-        if (adjustTargetKind === "study") {
-          state.todayMinutes = 0;
-        }
+        const { map, arr } = getTimeTargetForKind(adjustTargetKind);
+        const tk = todayKey();
+        const removed = Number(map[tk]) || 0;
+        map[tk] = 0;
+        syncWeeklyArrayFromDateMap(arr, map);
         if (adjustModal) adjustModal.hidden = true;
         refreshAfterTimeAdjust();
-        showToast(removed > 0 ? `Tempo de hoje zerado (-${removed} min).` : "O tempo de hoje já está zerado.");
+        showToast(removed > 0 ? `Tempo de hoje zerado (-${formatMinutesExact(removed, true)}).` : "O tempo de hoje já está zerado.");
       });
     }
     if (adjustClearWeekBtn) {
       adjustClearWeekBtn.addEventListener("click", () => {
-        const arr = getTimeArrayForKind(adjustTargetKind);
-        for (let i = 0; i < 7; i++) arr[i] = 0;
-        if (adjustTargetKind === "study") {
-          state.todayMinutes = 0;
-        }
+        const { map, arr } = getTimeTargetForKind(adjustTargetKind);
+        lastNDaysKeys(7).forEach((d) => {
+          map[d.key] = 0;
+        });
+        syncWeeklyArrayFromDateMap(arr, map);
         if (adjustModal) adjustModal.hidden = true;
         refreshAfterTimeAdjust();
         showToast("Minutos da semana inteira zerados.");
@@ -14654,7 +14851,9 @@
           if (!Array.isArray(state.bible.weeklyMinutes) || state.bible.weeklyMinutes.length !== 7) {
             state.bible.weeklyMinutes = [0, 0, 0, 0, 0, 0, 0];
           }
-          state.bible.weeklyMinutes[6] = +(Number(state.bible.weeklyMinutes[6] || 0) + durationMinutes).toFixed(4);
+          if (!state.bible.minutesByDate || typeof state.bible.minutesByDate !== "object") state.bible.minutesByDate = {};
+          addMinutesToDateMap(state.bible.minutesByDate, durationMinutes, date);
+          syncWeeklyArrayFromDateMap(state.bible.weeklyMinutes, state.bible.minutesByDate);
         }
 
         state.bible.entries.unshift({
@@ -14804,17 +15003,75 @@
       });
     });
 
+    const skinStepSel = document.getElementById("skin-step-select");
+    const skinCustomWrap = document.getElementById("skin-custom-step-wrap");
+    const skinCustomInput = document.getElementById("skin-custom-step-input");
+    const skinCustomSaveBtn = document.getElementById("skin-custom-step-save-btn");
+    const skinCustomCancelBtn = document.getElementById("skin-custom-step-cancel-btn");
+
+    const addCustomSkinStepNow = () => {
+      const val = (skinCustomInput?.value || "").trim();
+      if (!val) {
+        skinCustomInput?.focus();
+        return;
+      }
+      if (!state.skincare) state.skincare = { products: [], logsByDate: {}, customSteps: [] };
+      if (!Array.isArray(state.skincare.customSteps)) state.skincare.customSteps = [];
+      const existingDefault = SKINCARE_STEP_ORDER.find((d) => d.toLowerCase() === val.toLowerCase());
+      const existingCustom = state.skincare.customSteps.find((c) => c.toLowerCase() === val.toLowerCase());
+      const finalStep = existingDefault || existingCustom || val;
+      if (!existingDefault && !existingCustom) {
+        state.skincare.customSteps.push(finalStep);
+        scheduleSave();
+      }
+      syncSkincareStepSelect(finalStep);
+      if (skinCustomInput) skinCustomInput.value = "";
+      if (skinCustomWrap) skinCustomWrap.hidden = true;
+      showToast(`Descrição "${finalStep}" selecionada!`);
+    };
+
+    if (skinStepSel) {
+      skinStepSel.addEventListener("change", () => {
+        if (skinStepSel.value === "__add_custom__") {
+          skinStepSel.value = lastValidSkinStep || "Limpeza";
+          if (skinCustomWrap) skinCustomWrap.hidden = false;
+          setTimeout(() => skinCustomInput?.focus(), 30);
+        } else {
+          lastValidSkinStep = skinStepSel.value || "Limpeza";
+        }
+      });
+    }
+    if (skinCustomSaveBtn) skinCustomSaveBtn.addEventListener("click", addCustomSkinStepNow);
+    if (skinCustomInput) {
+      skinCustomInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          addCustomSkinStepNow();
+        } else if (e.key === "Escape" && skinCustomWrap) {
+          skinCustomWrap.hidden = true;
+          skinCustomInput.value = "";
+        }
+      });
+    }
+    if (skinCustomCancelBtn) {
+      skinCustomCancelBtn.addEventListener("click", () => {
+        if (skinCustomWrap) skinCustomWrap.hidden = true;
+        if (skinCustomInput) skinCustomInput.value = "";
+      });
+    }
+
     const skincareForm = document.getElementById("skincare-form");
     if (skincareForm) {
       skincareForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        if (!state.skincare) state.skincare = { products: [], logsByDate: {} };
+        if (!state.skincare) state.skincare = { products: [], logsByDate: {}, customSteps: [] };
         if (!Array.isArray(state.skincare.products)) state.skincare.products = [];
 
         const name = (document.getElementById("skin-name-input")?.value || "").trim();
         const brand = (document.getElementById("skin-brand-input")?.value || "").trim();
         const status = document.getElementById("skin-status-select")?.value || "em_uso";
-        const step = document.getElementById("skin-step-select")?.value || "Limpeza";
+        const rawStep = document.getElementById("skin-step-select")?.value || "Limpeza";
+        const step = rawStep === "__add_custom__" ? (lastValidSkinStep || "Limpeza") : rawStep;
         const timing = document.getElementById("skin-time-select")?.value || "manha";
         const composition = (document.getElementById("skin-composition-input")?.value || "").trim();
         const price = (document.getElementById("skin-price-input")?.value || "").trim();
@@ -15825,6 +16082,8 @@
   function initGlobalThemedPickers() {
     const datePop = document.getElementById("rebrain-date-popover");
     const timePop = document.getElementById("rebrain-time-popover");
+    const selectPop = document.getElementById("rebrain-select-popover");
+    const spList = document.getElementById("rb-sp-list");
     if (!datePop || !timePop) return;
 
     const dpPrev = document.getElementById("rb-dp-prev");
@@ -15870,13 +16129,19 @@
     let tpSelH = "09";
     let tpSelM = "00";
 
+    let activeSelectEl = null;
+    let activeSelectTrigger = null;
+
     const closeAllPopovers = () => {
       datePop.hidden = true;
       timePop.hidden = true;
+      if (selectPop) selectPop.hidden = true;
       activeDateInput = null;
       activeDateTrigger = null;
       activeTimeInput = null;
       activeTimeTrigger = null;
+      activeSelectEl = null;
+      activeSelectTrigger = null;
     };
 
     const positionPopover = (pop, anchorEl) => {
@@ -16126,11 +16391,136 @@
         timePop.hidden = true;
         activeTimeInput = null;
       }
+      if (selectPop && !selectPop.hidden && !selectPop.contains(e.target) && e.target !== activeSelectTrigger && !activeSelectTrigger?.contains(e.target)) {
+        selectPop.hidden = true;
+        activeSelectEl = null;
+        activeSelectTrigger = null;
+      }
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && (!datePop.hidden || !timePop.hidden)) closeAllPopovers();
+      if (e.key === "Escape" && (!datePop.hidden || !timePop.hidden || (selectPop && !selectPop.hidden))) closeAllPopovers();
     });
     window.addEventListener("resize", closeAllPopovers);
+
+    // Themed rounded custom dropdown popover for selects (Skincare & dynamic cards)
+    const nativeSelectValDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+
+    const openSelectPopover = (sel, triggerBtn) => {
+      if (!selectPop || !spList) return;
+      const wasSame = !selectPop.hidden && activeSelectEl === sel;
+      closeAllPopovers();
+      if (wasSame) return;
+      activeSelectEl = sel;
+      activeSelectTrigger = triggerBtn;
+
+      const curVal = nativeSelectValDesc ? nativeSelectValDesc.get.call(sel) : sel.value;
+      const opts = Array.from(sel.options);
+      spList.innerHTML = "";
+
+      opts.forEach((opt) => {
+        const isAction = opt.value === "__add_custom__";
+        const isSel = !isAction && opt.value === curVal;
+        const isCustomSkin = opt.dataset && opt.dataset.customSkinStep === "1";
+
+        const row = document.createElement("div");
+        row.className = "flex items-center gap-1";
+
+        const itemBtn = document.createElement("button");
+        itemBtn.type = "button";
+        itemBtn.className = `rebrain-select-option ${isSel ? "is-selected" : ""} ${isAction ? "is-action" : ""}`;
+        itemBtn.innerHTML = `<span class="truncate">${escapeHtml(opt.textContent || opt.label || opt.value)}</span>${
+          isSel ? `<span class="material-symbols-outlined text-[15px] shrink-0">check</span>` : ""
+        }`;
+        itemBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+          closeAllPopovers();
+        });
+        row.appendChild(itemBtn);
+
+        if (isCustomSkin) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.title = "Remover descrição personalizada";
+          delBtn.className = "p-1.5 rounded-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-error cursor-pointer shrink-0";
+          delBtn.innerHTML = `<span class="material-symbols-outlined text-[14px]">close</span>`;
+          delBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            removeCustomSkinStep(opt.value);
+            closeAllPopovers();
+          });
+          row.appendChild(delBtn);
+        }
+
+        spList.appendChild(row);
+      });
+
+      const rect = triggerBtn.getBoundingClientRect();
+      selectPop.style.minWidth = `${Math.max(190, Math.round(rect.width))}px`;
+      positionPopover(selectPop, triggerBtn);
+    };
+
+    enhanceThemedSelect = (sel, opts = {}) => {
+      if (!sel || sel.dataset.rbSelectBound || !selectPop) return;
+      sel.dataset.rbSelectBound = "1";
+      const origClass = sel.className || "";
+      const layoutClasses = origClass
+        .split(/\s+/)
+        .filter((c) => /^(col-span-|sm:col-span-|md:col-span-|lg:col-span-|w-|flex-|min-w-)/.test(c))
+        .join(" ");
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const padClass = opts.compact ? "text-[11px] px-2.5 py-1" : "text-label-sm px-2.5 py-2";
+      btn.className = `${layoutClasses} inline-flex items-center justify-between gap-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose text-left ${padClass} transition-colors cursor-pointer`.trim();
+      btn.setAttribute("aria-haspopup", "listbox");
+      if (sel.getAttribute("aria-label")) btn.setAttribute("aria-label", sel.getAttribute("aria-label"));
+
+      const lblSpan = document.createElement("span");
+      lblSpan.className = "truncate";
+      const icoSpan = document.createElement("span");
+      icoSpan.className = "material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0";
+      icoSpan.textContent = "expand_more";
+      btn.appendChild(lblSpan);
+      btn.appendChild(icoSpan);
+
+      const syncLabel = () => {
+        const curVal = nativeSelectValDesc ? nativeSelectValDesc.get.call(sel) : sel.value;
+        const chosen = Array.from(sel.options).find((o) => o.value === curVal) || sel.options[0];
+        lblSpan.textContent = chosen ? chosen.textContent : "";
+      };
+
+      sel._rbSyncLabel = syncLabel;
+
+      if (nativeSelectValDesc) {
+        Object.defineProperty(sel, "value", {
+          configurable: true,
+          get() {
+            return nativeSelectValDesc.get.call(this);
+          },
+          set(v) {
+            nativeSelectValDesc.set.call(this, v);
+            syncLabel();
+          }
+        });
+      }
+
+      sel.classList.add("hidden");
+      sel.insertAdjacentElement("afterend", btn);
+      syncLabel();
+
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openSelectPopover(sel, btn);
+      });
+    };
+
+    document.querySelectorAll("select[data-themed-select]").forEach((sel) => enhanceThemedSelect(sel));
+    document.querySelectorAll("select[data-skin-status-change]").forEach((sel) => enhanceThemedSelect(sel, { compact: true }));
 
     // Enhance every native <input type="date"> and <input type="time"> in the app
     const nativeValDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
