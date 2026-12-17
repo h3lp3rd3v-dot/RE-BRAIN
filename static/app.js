@@ -5740,6 +5740,17 @@
         .map(([id, c]) => `<option value="${escapeHtml(id)}">${escapeHtml(c.emoji)} ${escapeHtml(c.label)}</option>`)
         .join("");
       formSel.value = allCats[prev] ? prev : "casa";
+      if (typeof formSel._rbSyncLabel === "function") formSel._rbSyncLabel();
+    }
+
+    const editSel = document.getElementById("edit-task-cat");
+    if (editSel) {
+      const prevEdit = editSel.value || "outros";
+      editSel.innerHTML = entries
+        .map(([id, c]) => `<option value="${escapeHtml(id)}">${escapeHtml(c.emoji)} ${escapeHtml(c.label)}</option>`)
+        .join("");
+      editSel.value = allCats[prevEdit] ? prevEdit : "outros";
+      if (typeof editSel._rbSyncLabel === "function") editSel._rbSyncLabel();
     }
 
     const filterSel = document.getElementById("agenda-task-filter-cat");
@@ -6008,6 +6019,100 @@
     showToast("Tarefa removida.");
   }
 
+  let editingTaskRef = null; // { id, isGoogle }
+  let editingTaskPriority = 3;
+
+  function syncEditTaskPriorityPicker() {
+    const picker = document.getElementById("edit-task-priority-picker");
+    const lbl = document.getElementById("edit-task-priority-label");
+    if (picker) {
+      picker.dataset.level = String(editingTaskPriority);
+      picker.querySelectorAll("[data-edit-prio]").forEach((dot) => {
+        dot.classList.toggle("is-filled", Number(dot.dataset.editPrio) <= editingTaskPriority);
+      });
+    }
+    if (lbl) lbl.textContent = `${editingTaskPriority}/5`;
+  }
+
+  function openEditTaskModal(taskObj) {
+    if (!taskObj) return;
+    const modal = document.getElementById("edit-task-modal");
+    if (!modal) return;
+    renderTaskCategorySelects();
+    editingTaskRef = { id: taskObj.id, isGoogle: !!taskObj.isGoogle };
+    editingTaskPriority = Math.min(5, Math.max(1, Number(taskObj.priority) || 3));
+
+    const titleEl = document.getElementById("edit-task-title");
+    const catEl = document.getElementById("edit-task-cat");
+    const dueEl = document.getElementById("edit-task-due");
+    const timeEl = document.getElementById("edit-task-time");
+    const notesEl = document.getElementById("edit-task-notes");
+
+    if (titleEl) titleEl.value = taskObj.title || "";
+    if (catEl) {
+      const allCats = getAllTaskCategories();
+      catEl.value = allCats[taskObj.category] ? taskObj.category : "outros";
+      if (typeof catEl._rbSyncLabel === "function") catEl._rbSyncLabel();
+    }
+    if (dueEl) dueEl.value = taskObj.due || "";
+    if (timeEl) timeEl.value = taskObj.dueTime || "";
+    if (notesEl) notesEl.value = taskObj.notes || "";
+    syncEditTaskPriorityPicker();
+
+    modal.hidden = false;
+    setTimeout(() => titleEl?.focus(), 30);
+  }
+
+  async function updateAgendaTask(id, isGoogle, { title, due, dueTime, notes, priority, category }) {
+    const cleanTitle = (title || "").trim();
+    if (!cleanTitle) return;
+    const prio = Math.min(5, Math.max(1, Number(priority) || 3));
+    const allCats = getAllTaskCategories();
+    const cat = allCats[category] ? category : "outros";
+    const dueVal = (due || "").trim();
+    const timeVal = (dueTime || "").trim();
+    const cleanNotes = (notes || "").trim();
+
+    if (isGoogle && gtasksEnabled) {
+      const payload = {
+        id,
+        title: cleanTitle,
+        notes: cleanNotes,
+        due: dueVal && /^\d{4}-\d{2}-\d{2}$/.test(dueVal) ? `${dueVal}T00:00:00.000Z` : null
+      };
+      const res = await gtasksApiFetch(
+        `/lists/${encodeURIComponent(gtasksActiveListId)}/tasks/${encodeURIComponent(id)}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload)
+        }
+      );
+      if (res.ok) {
+        setTaskMeta(id, { priority: prio, category: cat, dueTime: timeVal });
+        scheduleSave();
+        await fetchGoogleTasks();
+        showToast(`Tarefa "${cleanTitle}" atualizada no Google Tarefas ✓`);
+      } else {
+        showToast("Não foi possível atualizar a tarefa no Google Tarefas.");
+      }
+      return;
+    }
+
+    if (!Array.isArray(state.agendaTasks)) state.agendaTasks = [];
+    const t = state.agendaTasks.find((x) => x.id === id);
+    if (!t) return;
+    t.title = cleanTitle;
+    t.due = dueVal;
+    t.dueTime = timeVal;
+    t.notes = cleanNotes;
+    t.priority = prio;
+    t.category = cat;
+    setTaskMeta(id, { priority: prio, category: cat, dueTime: timeVal });
+    scheduleSave();
+    renderAgendaTasks();
+    showToast(`Tarefa "${cleanTitle}" atualizada ✓`);
+  }
+
   function renderAgendaTasks() {
     const listEl = document.getElementById("agenda-tasks-list");
     if (!listEl) return;
@@ -6125,9 +6230,14 @@
                   ${t.notes ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(t.notes)}</p>` : ""}
                 </div>
               </div>
-              <button type="button" data-del-task="${escapeHtml(t.id)}" data-task-google="${t.isGoogle ? "1" : "0"}" title="Excluir tarefa" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
-                <span class="material-symbols-outlined text-[16px]">delete</span>
-              </button>
+              <div class="flex items-center gap-0.5 shrink-0">
+                <button type="button" data-edit-task="${escapeHtml(t.id)}" title="Editar tarefa" class="p-1 text-light-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">edit</span>
+                </button>
+                <button type="button" data-del-task="${escapeHtml(t.id)}" data-task-google="${t.isGoogle ? "1" : "0"}" title="Excluir tarefa" class="p-1 text-light-on-surface-variant hover:text-error cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">delete</span>
+                </button>
+              </div>
             </div>`;
           })
           .join("")
@@ -6141,6 +6251,12 @@
 
     listEl.querySelectorAll("[data-toggle-task]").forEach((btn) => {
       btn.addEventListener("click", () => toggleAgendaTask(btn.dataset.toggleTask, btn.dataset.taskGoogle === "1"));
+    });
+    listEl.querySelectorAll("[data-edit-task]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = unified.find((x) => x.id === btn.dataset.editTask);
+        if (target) openEditTaskModal(target);
+      });
     });
     listEl.querySelectorAll("[data-del-task]").forEach((btn) => {
       btn.addEventListener("click", () => deleteAgendaTask(btn.dataset.delTask, btn.dataset.taskGoogle === "1"));
@@ -6284,6 +6400,54 @@
     }
     const refBtn = document.getElementById("gtasks-refresh-btn");
     if (refBtn) refBtn.addEventListener("click", fetchGoogleTasks);
+
+    // Edit Task Modal events
+    const editModal = document.getElementById("edit-task-modal");
+    const editForm = document.getElementById("edit-task-form");
+    const closeEditBtn = document.getElementById("close-edit-task-modal-btn");
+    const cancelEditBtn = document.getElementById("cancel-edit-task-btn");
+    const editPrioPicker = document.getElementById("edit-task-priority-picker");
+
+    const closeEditTaskModal = () => {
+      if (editModal) editModal.hidden = true;
+      editingTaskRef = null;
+    };
+    if (closeEditBtn) closeEditBtn.addEventListener("click", closeEditTaskModal);
+    if (cancelEditBtn) cancelEditBtn.addEventListener("click", closeEditTaskModal);
+    if (editModal) {
+      editModal.addEventListener("click", (e) => {
+        if (e.target === editModal) closeEditTaskModal();
+      });
+    }
+    if (editPrioPicker) {
+      editPrioPicker.querySelectorAll("[data-edit-prio]").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          editingTaskPriority = Math.min(5, Math.max(1, Number(dot.dataset.editPrio) || 3));
+          syncEditTaskPriorityPicker();
+        });
+      });
+    }
+    if (editForm) {
+      editForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!editingTaskRef) return;
+        const saveBtn = document.getElementById("save-edit-task-btn");
+        if (saveBtn) saveBtn.disabled = true;
+        try {
+          await updateAgendaTask(editingTaskRef.id, editingTaskRef.isGoogle, {
+            title: document.getElementById("edit-task-title")?.value || "",
+            category: document.getElementById("edit-task-cat")?.value || "outros",
+            due: document.getElementById("edit-task-due")?.value || "",
+            dueTime: document.getElementById("edit-task-time")?.value || "",
+            notes: document.getElementById("edit-task-notes")?.value || "",
+            priority: editingTaskPriority
+          });
+          closeEditTaskModal();
+        } finally {
+          if (saveBtn) saveBtn.disabled = false;
+        }
+      });
+    }
   }
 
   function renderAgendaView() {

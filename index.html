@@ -4099,6 +4099,69 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: EDITAR TAREFA (TÍTULO, CATEGORIA, DATA, HORÁRIO, PRIORIDADE)    -->
+  <!-- ====================================================================== -->
+  <div id="edit-task-modal" role="dialog" aria-modal="true" aria-label="Editar tarefa" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-headline text-headline-md">Editar Tarefa</h2>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Altere título, categoria, data, horário, prioridade ou observação.</p>
+        </div>
+        <button id="close-edit-task-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form id="edit-task-form" class="flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">Título da tarefa</span>
+          <input id="edit-task-title" type="text" required placeholder="O que precisa fazer?" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+        </label>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <label class="sm:col-span-6 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Categoria</span>
+            <select id="edit-task-cat" data-themed-select="1" aria-label="Categoria da tarefa" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[13px] px-2.5 py-2"></select>
+          </label>
+          <label class="sm:col-span-3 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Data</span>
+            <input id="edit-task-due" type="date" title="Data limite (opcional)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2 py-2">
+          </label>
+          <label class="sm:col-span-3 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Horário</span>
+            <input id="edit-task-time" type="time" title="Horário (opcional)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2 py-2">
+          </label>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Prioridade (1 a 5):</span>
+          <div class="inline-flex items-center gap-2">
+            <div id="edit-task-priority-picker" class="prio-dots inline-flex items-center gap-1" data-level="3" role="radiogroup" aria-label="Prioridade da tarefa">
+              <button type="button" data-edit-prio="1" title="Prioridade 1 (Baixa)" class="prio-dot is-filled"></button>
+              <button type="button" data-edit-prio="2" title="Prioridade 2" class="prio-dot is-filled"></button>
+              <button type="button" data-edit-prio="3" title="Prioridade 3 (Média)" class="prio-dot is-filled"></button>
+              <button type="button" data-edit-prio="4" title="Prioridade 4 (Alta)" class="prio-dot"></button>
+              <button type="button" data-edit-prio="5" title="Prioridade 5 (Urgente)" class="prio-dot"></button>
+            </div>
+            <span id="edit-task-priority-label" class="font-mono text-[11px] text-light-primary dark:text-soft-neon-pink">3/5</span>
+          </div>
+        </div>
+
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">Observação (opcional)</span>
+          <textarea id="edit-task-notes" rows="2" placeholder="Detalhes, links ou notas..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2"></textarea>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-edit-task-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Cancelar</button>
+          <button id="save-edit-task-btn" type="submit" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL: GUIA RÁPIDO DE INSTALAÇÃO DO APP NO CELULAR (PWA)               -->
   <!-- ====================================================================== -->
   <div id="pwa-install-guide-modal" role="dialog" aria-modal="true" aria-label="Como instalar o Re-Brain no celular" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -4200,6 +4263,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=7"></script>
-  <script src="/static/app.js?v=38"></script>
+  <script src="/static/app.js?v=39"></script>
 </body>
 </html>
