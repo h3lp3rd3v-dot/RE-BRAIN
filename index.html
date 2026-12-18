@@ -114,7 +114,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=17">
+  <link rel="stylesheet" href="/static/styles.css?v=18">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -438,39 +438,6 @@
                   <span class="material-symbols-outlined text-[16px]">open_in_full</span>
                   <span>Tela cheia</span>
                 </button>
-              </div>
-            </article>
-          </section>
-
-          <!-- Foco Principal do Dia & Ritual Noturno (Issue #20) -->
-          <section aria-label="Foco principal do dia e planejamento de amanhã">
-            <article class="p-gutter-md sm:p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-gutter-sm">
-                  <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined text-[20px]">wb_twilight</span>
-                  </span>
-                  <div>
-                    <h2 class="font-headline text-headline-md">Foco do Dia &amp; Ritual da Noite</h2>
-                    <p id="home-daily-focus-sub" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Defina sua prioridade principal hoje e planeje amanhã antes de dormir.</p>
-                  </div>
-                </div>
-                <button id="reopen-welcome-splash-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
-                  <span class="material-symbols-outlined text-[15px] text-light-primary dark:text-soft-neon-pink">auto_awesome</span>
-                  <span>Tela de boas-vindas</span>
-                </button>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                <form id="home-today-focus-form" class="flex items-center gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-                  <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink shrink-0">🎯 Hoje:</span>
-                  <input id="home-today-focus-input" type="text" placeholder="Qual é a principal atividade de hoje?" class="flex-1 min-w-0 bg-transparent border-0 text-[13px] px-1 py-0.5 focus:ring-0">
-                  <button type="submit" class="px-2.5 py-1 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer shrink-0">Salvar</button>
-                </form>
-                <form id="home-tomorrow-focus-form" class="flex items-center gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-                  <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink shrink-0">🌙 Amanhã:</span>
-                  <input id="home-tomorrow-focus-input" type="text" placeholder="Planeje à noite o foco principal de amanhã..." class="flex-1 min-w-0 bg-transparent border-0 text-[13px] px-1 py-0.5 focus:ring-0">
-                  <button type="submit" class="px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] hover:opacity-90 cursor-pointer shrink-0">Planejar ✓</button>
-                </form>
               </div>
             </article>
           </section>
@@ -1989,20 +1956,28 @@
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <input id="book-title-input" type="text" required placeholder="Título do livro..." class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
                 <input id="book-author-input" type="text" placeholder="Autor(a)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <select id="book-unit-input" data-themed-select="1" aria-label="Unidade de rastreio" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
-                  <option value="pages">📖 Páginas</option>
-                  <option value="location">📱 Posição (Kindle)</option>
-                  <option value="percent">📊 Porcentagem (%)</option>
+                <select id="book-format-input" data-themed-select="1" aria-label="Formato / onde está lendo" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
+                  <option value="fisico">📖 Livro físico</option>
+                  <option value="kindle">📱 E-book · Kindle</option>
+                  <option value="celular">📲 E-book · Celular</option>
+                  <option value="computador">💻 E-book · Notebook/PC</option>
+                  <option value="audiobook">🎧 Audiobook</option>
+                  <option value="outro">📚 Outro</option>
+                </select>
+                <select id="book-unit-input" data-themed-select="1" aria-label="Unidade de progresso" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
+                  <option value="pages">Páginas</option>
+                  <option value="location">Posição (loc)</option>
+                  <option value="percent">Porcentagem (%)</option>
                 </select>
                 <input id="book-pages-input" type="number" min="1" placeholder="Total pág." class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <select id="book-status-input" data-themed-select="1" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                <select id="book-status-input" data-themed-select="1" aria-label="Status de leitura" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-1.5">
                   <option value="lendo">Lendo agora</option>
                   <option value="concluido">Já li (Biblioteca)</option>
                   <option value="fila">Quero ler</option>
                 </select>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <input id="book-cover-url" type="url" placeholder="URL da imagem de capa (opcional)..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+                <input id="book-cover-url" type="url" placeholder="URL da imagem de capa (opcional)..." class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
                 <button id="book-fetch-cover-btn" type="button" class="sm:col-span-2 inline-flex items-center justify-center gap-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-label-sm px-2.5 py-1.5 cursor-pointer">
                   <span class="material-symbols-outlined text-[16px]">image_search</span>
                   <span>Buscar capa</span>
@@ -4209,58 +4184,71 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- OVERLAY: TELA DE ABERTURA IMERSIVA (CÉREBRO + SAUDAÇÃO + CLIMA + FOCO) -->
+  <!-- OVERLAY: TELA DE ABERTURA IMERSIVA (SEM CARD · CÉREBRO CONTÍNUO)       -->
   <!-- ====================================================================== -->
-  <div id="welcome-splash-overlay" role="dialog" aria-modal="true" aria-label="Boas-vindas ao Re-Brain" hidden class="focus-overlay-bg welcome-splash-overlay fixed inset-0 z-[65] flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto">
-    <div class="w-full max-w-xl flex flex-col items-center gap-4 my-auto">
-      <!-- Expanding Theme-Colored Re-Brain -->
-      <div class="welcome-brain-stage" aria-hidden="true">
-        <img src="/static/focus-brain-clean.webp?v=1" alt="" class="focus-brain-art">
+  <div id="welcome-splash-overlay" role="dialog" aria-modal="true" aria-label="Boas-vindas ao Re-Brain" hidden class="focus-overlay-bg welcome-splash-overlay fixed inset-0 z-[65] flex flex-col items-center justify-center px-6 py-8 gap-5 text-center overflow-y-auto">
+    <!-- Seamless Theme-Colored Re-Brain (ZERO stacking context so mix-blend-mode erases edges completely!) -->
+    <div class="welcome-brain-stage" aria-hidden="true">
+      <img src="/static/focus-brain-clean.webp?v=1" alt="" class="focus-brain-art">
+    </div>
+
+    <!-- Borderless floating typography -->
+    <div class="welcome-content-flow w-full max-w-lg flex flex-col items-center gap-4">
+      <div class="flex flex-wrap items-center justify-center gap-2.5 text-[12px] font-mono opacity-80">
+        <span id="welcome-date-pill"></span>
+        <span aria-hidden="true">·</span>
+        <button id="welcome-weather-btn" type="button" title="Clique para atualizar o clima da sua região" class="inline-flex items-center gap-1 hover:opacity-100 underline decoration-dotted underline-offset-4 cursor-pointer">
+          <span id="welcome-weather-text">🌤️ Ativar clima</span>
+        </button>
       </div>
 
-      <!-- Greeting, Quote, Weather & Daily Focus Card -->
-      <div class="welcome-splash-card w-full rounded-2xl p-5 sm:p-6 flex flex-col items-center text-center gap-4">
-        <div class="flex flex-wrap items-center justify-center gap-2">
-          <span id="welcome-date-pill" class="font-mono text-[11px] px-3 py-1 rounded-full bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container"></span>
-          <button id="welcome-weather-btn" type="button" title="Clique para atualizar o clima da sua região" class="inline-flex items-center gap-1.5 font-mono text-[11px] px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/70 dark:bg-dark-surface/70 hover:border-vibrant-rose cursor-pointer transition-colors">
-            <span id="welcome-weather-text">🌤️ Ativar clima</span>
-          </button>
-        </div>
+      <h1 id="welcome-greeting-title" class="font-headline text-3xl sm:text-4xl font-bold tracking-tight">Bom dia!</h1>
 
-        <div class="flex flex-col gap-1.5">
-          <h1 id="welcome-greeting-title" class="font-headline text-2xl sm:text-3xl font-bold tracking-tight">Bom dia!</h1>
-          <p id="welcome-quote-text" class="font-body text-body-md italic text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed max-w-md mx-auto"></p>
-          <span id="welcome-quote-author" class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink"></span>
-        </div>
-
-        <!-- Principal Atividade / Foco do Dia -->
-        <div class="w-full text-left p-3.5 rounded-xl bg-light-surface-container/80 dark:bg-dark-surface-container/80 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
-          <div class="flex items-center justify-between gap-2">
-            <span id="welcome-focus-kicker" class="font-label text-[11px] uppercase tracking-wider text-light-primary dark:text-soft-neon-pink">🎯 Foco principal de hoje</span>
-            <span id="welcome-focus-source" class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
-          </div>
-          <div class="flex items-center gap-2">
-            <input id="welcome-focus-input" type="text" placeholder="Escreva sua principal prioridade para hoje..." class="flex-1 min-w-0 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
-            <button id="welcome-focus-save-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[12px] hover:opacity-90 cursor-pointer shrink-0">Salvar</button>
-          </div>
-        </div>
-
-        <!-- Evening prompt: Plan tomorrow's focus -->
-        <div id="welcome-evening-plan-box" hidden class="w-full text-left p-3 rounded-xl bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/30 flex flex-col gap-1.5">
-          <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink">🌙 Ritual da noite · Planejar amanhã (conta como hábito!)</span>
-          <div class="flex items-center gap-2">
-            <input id="welcome-tomorrow-input" type="text" placeholder="Qual será sua prioridade nº 1 amanhã?" class="flex-1 min-w-0 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[13px] px-3 py-1.5">
-            <button id="welcome-tomorrow-save-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer shrink-0">Definir ✓</button>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-center gap-2 pt-1 w-full">
-          <button id="welcome-enter-btn" type="button" class="w-full sm:w-auto px-7 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shadow-md hover:opacity-90 cursor-pointer inline-flex items-center justify-center gap-1.5">
-            <span>Entrar no Re-Brain</span>
-            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-          </button>
-        </div>
+      <div class="flex flex-col gap-1 max-w-md">
+        <p id="welcome-quote-text" class="font-body text-body-lg italic opacity-80 leading-relaxed"></p>
+        <span id="welcome-quote-author" class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink tracking-wide"></span>
       </div>
+
+      <!-- Read-only Daily Focus (defined the night before via the evening habit) -->
+      <div class="flex flex-col items-center gap-1 pt-2">
+        <span class="font-mono text-[10px] uppercase tracking-[0.2em] opacity-60">Foco principal de hoje</span>
+        <p id="welcome-focus-display" class="font-headline text-lg sm:text-xl font-semibold text-light-primary dark:text-soft-neon-pink"></p>
+        <span id="welcome-focus-hint" class="font-body text-[12px] opacity-60"></span>
+      </div>
+
+      <div class="pt-3">
+        <button id="welcome-enter-btn" type="button" class="px-8 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shadow-md hover:opacity-90 cursor-pointer inline-flex items-center justify-center gap-1.5">
+          <span>Entrar no Re-Brain</span>
+          <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: HÁBITO NOTURNO — DEFINIR FOCO PRINCIPAL DE AMANHÃ               -->
+  <!-- ====================================================================== -->
+  <div id="plan-tomorrow-modal" role="dialog" aria-modal="true" aria-label="Planejar foco de amanhã" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-headline text-headline-md">🌙 Planejar Foco de Amanhã</h2>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Esse foco aparecerá automaticamente na sua tela inicial amanhã ao abrir o Re-Brain.</p>
+        </div>
+        <button id="close-plan-tomorrow-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <form id="plan-tomorrow-form" class="flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">Principal atividade / prioridade de amanhã</span>
+          <input id="plan-tomorrow-input" type="text" required placeholder="Ex.: Finalizar módulo de inglês, Revisar capítulo 3..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+        </label>
+        <div class="flex items-center justify-end gap-2">
+          <button id="cancel-plan-tomorrow-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar &amp; concluir hábito ✓</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -4428,7 +4416,7 @@
   </div>
 
   <script src="/static/topics.js?v=6"></script>
-  <script src="/static/games.js?v=7"></script>
-  <script src="/static/app.js?v=40"></script>
+  <script src="/static/games.js?v=8"></script>
+  <script src="/static/app.js?v=41"></script>
 </body>
 </html>

@@ -618,7 +618,7 @@ window.REBRAIN_EXPRESSO_BY_DIFF = {
   ]
 };
 
-// ==================== CRUZADINHA NATIVA (Fácil / Médio / Difícil) ====================
+// ==================== CRUZADINHA NATIVA (Fácil / Médio / Difícil — 18 grades verificadas) ====================
 window.REBRAIN_CROSSWORDS_BY_DIFF = {
   easy: [
     {
@@ -641,6 +641,50 @@ window.REBRAIN_CROSSWORDS_BY_DIFF = {
         { num: 2, dir: "V", r: 0, c: 0, answer: "LUAR", clue: "Brilho suave da lua à noite" },
         { num: 3, dir: "H", r: 3, c: 0, answer: "RAIO", clue: "Feixe de luz ou descarga elétrica" },
         { num: 4, dir: "V", r: 0, c: 3, answer: "RIO", clue: "Curso natural de água doce" }
+      ]
+    },
+    {
+      title: "Manhã Serena",
+      rows: 5,
+      cols: 6,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "SOLAR", clue: "Relativo ao Sol ou protetor da pele" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "SONHO", clue: "Desejo grande ou visão dormindo" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "NOTAS", clue: "Pequenos registros no caderno" },
+        { num: 4, dir: "V", r: 0, c: 4, answer: "ROSA", clue: "Flor aromática e cor clássica" }
+      ]
+    },
+    {
+      title: "Brisa & Mar",
+      rows: 5,
+      cols: 6,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "BRISA", clue: "Vento leve e fresco" },
+        { num: 2, dir: "V", r: 0, c: 1, answer: "RIO", clue: "Água doce que corre para o mar" },
+        { num: 3, dir: "H", r: 2, c: 1, answer: "ONDA", clue: "Movimento da água no oceano" },
+        { num: 4, dir: "V", r: 0, c: 4, answer: "ARARA", clue: "Ave colorida da fauna brasileira" }
+      ]
+    },
+    {
+      title: "Som & Poesia",
+      rows: 5,
+      cols: 6,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "CANTO", clue: "Arte de expressar melodia com a voz" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "CORAL", clue: "Grupo de vozes cantando juntas" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "RIMA", clue: "Combinação sonora no fim dos versos" },
+        { num: 4, dir: "V", r: 0, c: 3, answer: "TRAMA", clue: "Enredo de um livro ou filme" }
+      ]
+    },
+    {
+      title: "Jardim Vivo",
+      rows: 5,
+      cols: 6,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "TERRA", clue: "Solo fértil ou nosso planeta" },
+        { num: 2, dir: "V", r: 0, c: 2, answer: "RAIZ", clue: "Base que sustenta a planta" },
+        { num: 3, dir: "H", r: 2, c: 1, answer: "VIDA", clue: "Existência e energia vital" },
+        { num: 4, dir: "V", r: 0, c: 4, answer: "AMADA", clue: "Querida, muito estimada" }
       ]
     }
   ],
@@ -669,6 +713,54 @@ window.REBRAIN_CROSSWORDS_BY_DIFF = {
         { num: 5, dir: "H", r: 3, c: 1, answer: "AMORA", clue: "Fruta roxa doce e antioxidante" },
         { num: 6, dir: "H", r: 4, c: 1, answer: "RITMO", clue: "Cadência musical ou constância" }
       ]
+    },
+    {
+      title: "Estante & Sabedoria",
+      rows: 6,
+      cols: 7,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "LIVROS", clue: "Obras guardadas na biblioteca" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "LEITOR", clue: "Quem aprecia boas histórias" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "IDEIA", clue: "Pensamento criativo ou insight" },
+        { num: 4, dir: "V", r: 0, c: 4, answer: "ORAR", clue: "Conversar com Deus em silêncio" },
+        { num: 5, dir: "H", r: 5, c: 0, answer: "ROTA", clue: "Caminho planejado até a meta" }
+      ]
+    },
+    {
+      title: "Céu & Horizonte",
+      rows: 6,
+      cols: 7,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "AURORA", clue: "Primeira luz do amanhecer" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "ASTRO", clue: "Corpo celeste brilhante no céu" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "TEMPO", clue: "Recurso precioso medido em horas" },
+        { num: 4, dir: "V", r: 0, c: 2, answer: "RIMA", clue: "Harmonia sonora no final dos versos" },
+        { num: 5, dir: "H", r: 4, c: 0, answer: "ORBE", clue: "Esfera ou globo celeste" }
+      ]
+    },
+    {
+      title: "Diário & Equilíbrio",
+      rows: 6,
+      cols: 7,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "DIARIO", clue: "Caderno de memórias e gratidão" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "DORMIR", clue: "Descanso essencial da mente" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "RITMO", clue: "Compassos constantes da semana" },
+        { num: 4, dir: "V", r: 0, c: 3, answer: "REMAR", clue: "Impulsionar um barco na água" },
+        { num: 5, dir: "H", r: 5, c: 0, answer: "RUMO", clue: "Direção escolhida para seguir" }
+      ]
+    },
+    {
+      title: "Voz & Harmonia",
+      rows: 7,
+      cols: 7,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "MUSICA", clue: "Arte que combina ritmo e melodia" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "MELODIA", clue: "Sequência cantável de notas" },
+        { num: 3, dir: "H", r: 2, c: 0, answer: "LETRA", clue: "Texto cantado em uma canção" },
+        { num: 4, dir: "V", r: 0, c: 4, answer: "CLARA", clue: "Nítida, luminosa ou fácil de ouvir" },
+        { num: 5, dir: "H", r: 4, c: 0, answer: "DANCA", clue: "Movimento corporal seguindo o compasso" }
+      ]
     }
   ],
   hard: [
@@ -683,6 +775,71 @@ window.REBRAIN_CROSSWORDS_BY_DIFF = {
         { num: 4, dir: "V", r: 0, c: 6, answer: "ORDEM", clue: "Organização sequencial" },
         { num: 5, dir: "H", r: 2, c: 3, answer: "IDADE", clue: "Tempo de vida em anos" },
         { num: 6, dir: "H", r: 4, c: 0, answer: "OBRAS", clue: "Livros ou criações artísticas" }
+      ]
+    },
+    {
+      title: "Mente & Alquimia",
+      rows: 6,
+      cols: 8,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "MEMORIA", clue: "Arquivo vivo das nossas lembranças" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "MAGIA", clue: "Encanto presente em histórias" },
+        { num: 3, dir: "V", r: 0, c: 3, answer: "ORDEM", clue: "Organização clara das ideias" },
+        { num: 4, dir: "H", r: 2, c: 0, answer: "GRADE", clue: "Tabuleiro de linhas e colunas" },
+        { num: 5, dir: "H", r: 4, c: 0, answer: "AROMA", clue: "Cheiro suave de café ou flor" },
+        { num: 6, dir: "V", r: 0, c: 6, answer: "ARTE", clue: "Criação estética e sensível" }
+      ]
+    },
+    {
+      title: "Idiomas & Fluência",
+      rows: 6,
+      cols: 8,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "PALAVRA", clue: "Unidade essencial de toda língua" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "PROSA", clue: "Escrita corrida, oposto de verso" },
+        { num: 3, dir: "V", r: 0, c: 3, answer: "ATIVO", clue: "Praticante participativo ou ingrediente" },
+        { num: 4, dir: "H", r: 2, c: 0, answer: "OUVIR", clue: "Treinar a escuta ativa" },
+        { num: 5, dir: "V", r: 0, c: 6, answer: "AULAS", clue: "Encontros para aprender algo novo" },
+        { num: 6, dir: "H", r: 4, c: 0, answer: "ANJO", clue: "Ser celestial mensageiro" }
+      ]
+    },
+    {
+      title: "Foco & Estratégia",
+      rows: 6,
+      cols: 8,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "CLAREZA", clue: "Nitidez nas ideias e escolhas" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "CALMA", clue: "Serenidade diante de desafios" },
+        { num: 3, dir: "V", r: 0, c: 3, answer: "RITMO", clue: "Pulso regular de hábitos ou música" },
+        { num: 4, dir: "H", r: 2, c: 0, answer: "LISTA", clue: "Sequência organizada de tarefas" },
+        { num: 5, dir: "V", r: 0, c: 6, answer: "AGIR", clue: "Transformar plano em prática" },
+        { num: 6, dir: "H", r: 4, c: 0, answer: "ALVOS", clue: "Metas claras que queremos atingir" }
+      ]
+    },
+    {
+      title: "Leitura & Mistério",
+      rows: 6,
+      cols: 8,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "LEITURA", clue: "Viagem mental através das páginas" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "LENDA", clue: "Narrativa antiga cheia de fantasia" },
+        { num: 3, dir: "V", r: 0, c: 3, answer: "TRAMA", clue: "Enredo que prende a atenção" },
+        { num: 4, dir: "H", r: 2, c: 0, answer: "NOTAS", clue: "Anotações feitas durante a leitura" },
+        { num: 5, dir: "V", r: 0, c: 6, answer: "AUTOR", clue: "Quem escreve a obra" },
+        { num: 6, dir: "H", r: 4, c: 0, answer: "ATUAL", clue: "Do tempo presente" }
+      ]
+    },
+    {
+      title: "Saúde & Constância",
+      rows: 6,
+      cols: 8,
+      words: [
+        { num: 1, dir: "H", r: 0, c: 0, answer: "ENERGIA", clue: "Disposição física e mental" },
+        { num: 2, dir: "V", r: 0, c: 0, answer: "ETAPA", clue: "Cada passo de uma jornada" },
+        { num: 3, dir: "V", r: 0, c: 3, answer: "RITMO", clue: "Cadência diária de treinos" },
+        { num: 4, dir: "H", r: 2, c: 0, answer: "AFETO", clue: "Carinho e cuidado genuíno" },
+        { num: 5, dir: "V", r: 0, c: 6, answer: "ATIVO", clue: "Em movimento ou princípio de skincare" },
+        { num: 6, dir: "H", r: 4, c: 0, answer: "ARCO", clue: "Curva luminosa no céu após a chuva" }
       ]
     }
   ]

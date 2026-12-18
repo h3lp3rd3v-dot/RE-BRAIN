@@ -1194,6 +1194,7 @@
     }
     updateWhisperBadge();
     renderAll();
+    refreshFreshDailyGames();
     hydrateCloudAudioUrls();
     openWelcomeSplash(false);
   }
@@ -2204,23 +2205,33 @@
               : "border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant hover:text-warning hover:border-warning/60"
           }"><span class="material-symbols-outlined text-[14px]">event_busy</span><span>${todaySkip ? "Justificado" : "Não fiz"}</span></button>`;
 
-          const navOrDelHtml = h.nav
-            ? `<button type="button" data-habit-go="${h.nav}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline whitespace-nowrap cursor-pointer">Ir fazer →</button>`
-            : `<button type="button" data-habit-del="${h.id}" title="Remover hábito" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>`;
+          const navOrDelHtml =
+            h.autoKey === "planejar_noite"
+              ? `<button type="button" data-habit-plan-tomorrow="1" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline whitespace-nowrap cursor-pointer">Definir foco 🌙</button>`
+              : h.nav
+              ? `<button type="button" data-habit-go="${h.nav}" class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline whitespace-nowrap cursor-pointer">Ir fazer →</button>`
+              : `<button type="button" data-habit-del="${h.id}" title="Remover hábito" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>`;
 
           const actionHtml = `<div class="inline-flex items-center justify-end gap-2">${skipBtnHtml}${navOrDelHtml}</div>`;
+          const tomorrowPlannedTxt =
+            h.autoKey === "planejar_noite" && state.dailyFocusByDate && state.dailyFocusByDate[tomorrowKey()]
+              ? state.dailyFocusByDate[tomorrowKey()]
+              : "";
 
           return `<tr>
             <td class="py-3 pr-4">
               <div class="flex items-center gap-2.5">
                 <span class="material-symbols-outlined text-[18px] text-vibrant-rose dark:text-soft-neon-pink">${h.icon || "check_circle"}</span>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="font-body text-body-md font-semibold">${escapeHtml(h.name)}</span>
-                  ${
-                    h.autoKey
-                      ? `<span class="px-1.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-[10px]">Auto</span>`
-                      : ""
-                  }
+                <div class="flex flex-col gap-0.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-body text-body-md font-semibold">${escapeHtml(h.name)}</span>
+                    ${
+                      h.autoKey
+                        ? `<span class="px-1.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-mono text-[10px]">Auto</span>`
+                        : ""
+                    }
+                  </div>
+                  ${tomorrowPlannedTxt ? `<span class="font-body text-[11px] text-light-primary dark:text-soft-neon-pink">Amanhã: "${escapeHtml(tomorrowPlannedTxt)}"</span>` : ""}
                 </div>
               </div>
             </td>
@@ -2249,8 +2260,17 @@
             });
             return;
           }
+          const habitObj = items.find((x) => x.id === habitId);
+          const alreadyDone = (completions[dateKey] || []).includes(habitId);
+          if (habitObj && habitObj.autoKey === "planejar_noite" && dateKey === today && !alreadyDone) {
+            openPlanTomorrowModal();
+            return;
+          }
           toggleHabitDay(habitId, dateKey);
         });
+      });
+      tbody.querySelectorAll("[data-habit-plan-tomorrow]").forEach((btn) => {
+        btn.addEventListener("click", () => openPlanTomorrowModal());
       });
       tbody.querySelectorAll("[data-habit-skip]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -2972,6 +2992,21 @@
     }
   }
 
+  const BOOK_FORMATS = {
+    fisico: { emoji: "📖", label: "Livro físico" },
+    kindle: { emoji: "📱", label: "E-book · Kindle" },
+    celular: { emoji: "📲", label: "E-book · Celular" },
+    computador: { emoji: "💻", label: "E-book · Notebook/PC" },
+    audiobook: { emoji: "🎧", label: "Audiobook" },
+    outro: { emoji: "📚", label: "Outro" }
+  };
+
+  function getBookFormatMeta(b) {
+    const raw = (b && b.format) || ((b && b.unit === "location") ? "kindle" : "fisico");
+    const key = BOOK_FORMATS[raw] ? raw : "fisico";
+    return { key, ...BOOK_FORMATS[key] };
+  }
+
   function getBookUnitMeta(b) {
     const unit = (b && b.unit) || "pages";
     if (unit === "location") {
@@ -3196,6 +3231,7 @@
         ? sortedBooks
             .map((b, idx) => {
               const u = getBookUnitMeta(b);
+              const fmt = getBookFormatMeta(b);
               const bpct = computeBookPct(b);
               const starsVal = Number(b.stars) || 0;
               const scoreVal = b.score10 !== undefined && b.score10 !== "" && b.score10 !== null ? b.score10 : "";
@@ -3203,12 +3239,7 @@
                 activeBooksSort === "rating"
                   ? `<span class="px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-[11px]">#${idx + 1}</span>`
                   : "";
-              const unitBadge =
-                u.unit === "location"
-                  ? `<span class="px-1.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[10px]">📱 Kindle</span>`
-                  : u.unit === "percent"
-                  ? `<span class="px-1.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[10px]">📊 %</span>`
-                  : "";
+              const unitBadge = `<span class="px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-[10px]">${fmt.emoji} ${escapeHtml(fmt.label)}</span>`;
               const coverHtml = b.coverUrl
                 ? `<div class="relative w-20 h-28 shrink-0 group">
                     <img src="${escapeHtml(b.coverUrl)}" alt="Capa de ${escapeHtml(b.title)}" class="w-20 h-28 object-cover rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface">
@@ -3326,10 +3357,15 @@
                     b.status !== "concluido"
                       ? `<form data-book-custom-form="${b.id}" hidden class="flex flex-col gap-2 p-2.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
                            <div class="flex flex-wrap items-center gap-1.5">
-                             <select data-book-unit-switch="${b.id}" title="Tipo de acompanhamento" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[11px] px-2 py-1">
-                               <option value="pages" ${u.unit === "pages" ? "selected" : ""}>📖 Páginas</option>
-                               <option value="location" ${u.unit === "location" ? "selected" : ""}>📱 Posição (Kindle)</option>
-                               <option value="percent" ${u.unit === "percent" ? "selected" : ""}>📊 Porcentagem (%)</option>
+                             <select data-book-format-switch="${b.id}" title="Formato / onde está lendo" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[11px] px-2 py-1">
+                               ${Object.entries(BOOK_FORMATS)
+                                 .map(([fk, fv]) => `<option value="${fk}" ${fmt.key === fk ? "selected" : ""}>${fv.emoji} ${escapeHtml(fv.label)}</option>`)
+                                 .join("")}
+                             </select>
+                             <select data-book-unit-switch="${b.id}" title="Tipo de marcação do progresso" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[11px] px-2 py-1">
+                               <option value="pages" ${u.unit === "pages" ? "selected" : ""}>Páginas</option>
+                               <option value="location" ${u.unit === "location" ? "selected" : ""}>Posição (loc)</option>
+                               <option value="percent" ${u.unit === "percent" ? "selected" : ""}>Porcentagem (%)</option>
                              </select>
                              ${
                                u.unit !== "percent"
@@ -3416,6 +3452,21 @@
           scheduleSave();
           renderReading();
           showToast(`Capa removida de "${bk.title}".`);
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-format-switch]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const id = sel.dataset.bookFormatSwitch;
+          const bk = state.reading.books.find((x) => x.id === id);
+          if (!bk) return;
+          bk.format = sel.value || "fisico";
+          scheduleSave();
+          renderReading();
+          const formAfter = document.querySelector(`[data-book-custom-form="${id}"]`);
+          if (formAfter) formAfter.hidden = false;
+          const fMeta = getBookFormatMeta(bk);
+          showToast(`Formato alterado para ${fMeta.emoji} ${fMeta.label}.`);
         });
       });
 
@@ -10487,7 +10538,11 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
           ${
             g.embeddable
-              ? `<button type="button" data-open-embed="murdoku" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm cursor-pointer">Jogar aqui</button>`
+              ? `<button type="button" data-open-embed="murdoku" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md ${
+                  isDone
+                    ? "bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container"
+                    : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                } font-label text-label-sm cursor-pointer">${isDone ? "Ver partida" : "Jogar aqui"}</button>`
               : g.hasNative
               ? `<div class="flex gap-1.5">
                    <button type="button" data-open-embed="${escapeHtml(g.nativeTab || "sudoku-nativo")}" class="px-3 py-1.5 rounded-md ${
@@ -11194,8 +11249,66 @@
       return res;
     };
 
-    const handleKey = (key) => {
-      if (palavraState.over) return;
+    const palavraWordCache = new Map();
+    const buildLocalKnownWords = () => {
+      const set = new Set();
+      const addW = (w) => {
+        const n = norm(w).replace(/[^A-Z]/g, "");
+        if (n.length >= 3) set.add(n);
+      };
+      if (window.REBRAIN_PALAVRA_BY_DIFF) {
+        Object.values(window.REBRAIN_PALAVRA_BY_DIFF).forEach((arr) => (arr || []).forEach(addW));
+      }
+      if (window.REBRAIN_EXPRESSO_BY_DIFF) {
+        Object.values(window.REBRAIN_EXPRESSO_BY_DIFF).forEach((arr) => (arr || []).forEach((x) => addW(x.word)));
+      }
+      if (window.REBRAIN_CROSSWORDS_BY_DIFF) {
+        Object.values(window.REBRAIN_CROSSWORDS_BY_DIFF).forEach((arr) =>
+          (arr || []).forEach((p) => (p.words || []).forEach((w) => addW(w.answer)))
+        );
+      }
+      if (window.REBRAIN_CONTEXTO_PUZZLES) {
+        window.REBRAIN_CONTEXTO_PUZZLES.forEach((p) => {
+          addW(p.secret);
+          (p.close || []).forEach(addW);
+          (p.medium || []).forEach(addW);
+          (p.far || []).forEach(addW);
+        });
+      }
+      return set;
+    };
+    const localKnownWords = buildLocalKnownWords();
+    let palavraChecking = false;
+
+    const verifyPortugueseWord = async (guessNorm) => {
+      if (!guessNorm) return false;
+      if (guessNorm === palavraState.answerNorm || localKnownWords.has(guessNorm)) return true;
+      if (!/[AEIOU]/.test(guessNorm) || /(.)\1{3}/.test(guessNorm)) return false;
+      if (palavraWordCache.has(guessNorm)) return palavraWordCache.get(guessNorm);
+      try {
+        const res = await fetch(`/api/check-word?word=${encodeURIComponent(guessNorm)}`);
+        if (!res.ok) return true; // offline fallback
+        const data = await res.json();
+        const isValid = data && typeof data.valid === "boolean" ? data.valid : true;
+        palavraWordCache.set(guessNorm, isValid);
+        return isValid;
+      } catch {
+        return true; // offline fallback
+      }
+    };
+
+    const shakeCurrentPalavraRow = () => {
+      const board = document.getElementById("palavra-board");
+      if (!board) return;
+      const rowEl = board.children[palavraState.rows.length];
+      if (!rowEl) return;
+      rowEl.classList.remove("palavra-row-shake");
+      void rowEl.offsetWidth;
+      rowEl.classList.add("palavra-row-shake");
+    };
+
+    const handleKey = async (key) => {
+      if (palavraState.over || palavraChecking) return;
       const fb = document.getElementById("palavra-feedback");
       const len = palavraState.wordLen || 5;
       if (!Array.isArray(palavraState.current) || palavraState.current.length !== len) {
@@ -11227,6 +11340,7 @@
       if (key === "ENTER") {
         if (palavraState.current.some((ch) => !ch)) {
           if (fb) fb.textContent = `Preencha todas as ${len} letras antes de enviar.`;
+          shakeCurrentPalavraRow();
           const firstEmpty = palavraState.current.findIndex((ch) => !ch);
           if (firstEmpty >= 0) {
             palavraState.cursor = firstEmpty;
@@ -11235,6 +11349,16 @@
           return;
         }
         const guess = norm(palavraState.current.join(""));
+        palavraChecking = true;
+        if (fb) fb.textContent = "Verificando palavra...";
+        const isRealWord = await verifyPortugueseWord(guess);
+        palavraChecking = false;
+        if (!isRealWord) {
+          if (fb) fb.textContent = `⚠️ "${guess}" não é uma palavra válida em português. Tente outra!`;
+          shakeCurrentPalavraRow();
+          showToast(`"${guess}" não encontrada no dicionário.`);
+          return;
+        }
         const statuses = scoreGuess(guess, palavraState.answerNorm);
         palavraState.rows.push({ guess, statuses });
         const rank = { absent: 1, present: 2, correct: 3 };
@@ -11560,8 +11684,23 @@
     const loadChallenge = (next = false) => {
       const bank = window.REBRAIN_ORDENA_CHALLENGES || [];
       if (!bank.length) return;
-      if (next) ordenaState.idx = (ordenaState.idx + 1) % bank.length;
-      else ordenaState.idx = Math.floor(Math.random() * bank.length);
+      if (next) {
+        ordenaState.idx = (ordenaState.idx + 1) % bank.length;
+      } else {
+        const gsDaily = (state.gameStats && state.gameStats.daily) || {};
+        const recentTitles = new Set(
+          Object.keys(gsDaily)
+            .sort()
+            .reverse()
+            .slice(0, 6)
+            .map((dk) => gsDaily[dk] && gsDaily[dk].ordeno && String(gsDaily[dk].ordeno.solutionReveal || "").split(":")[0].trim())
+            .filter(Boolean)
+        );
+        const freshIdxs = bank.map((c, i) => (!recentTitles.has(c.title) ? i : -1)).filter((i) => i >= 0);
+        const pool = freshIdxs.length ? freshIdxs : bank.map((_, i) => i);
+        const daySeed = Number(todayKey().replace(/-/g, "")) || 1;
+        ordenaState.idx = pool[daySeed % pool.length];
+      }
       const ch = bank[ordenaState.idx];
       const diff = (diffSel && diffSel.value) || "medium";
       const count = diff === "easy" ? 4 : diff === "hard" ? 6 : 5;
@@ -11684,7 +11823,26 @@
       const diff = (diffSel && diffSel.value) || "medium";
       const list = (window.REBRAIN_CROSSWORDS_BY_DIFF && window.REBRAIN_CROSSWORDS_BY_DIFF[diff]) || [];
       if (!list.length) return;
-      cwState.idx = next ? (cwState.idx + 1) % list.length : 0;
+      if (next) {
+        cwState.idx = (cwState.idx + 1) % list.length;
+      } else {
+        const gsDaily = (state.gameStats && state.gameStats.daily) || {};
+        const recentCwText = Object.keys(gsDaily)
+          .sort()
+          .reverse()
+          .slice(0, 6)
+          .map((dk) => {
+            const r = gsDaily[dk] && gsDaily[dk].coquetel;
+            return r ? `${r.scoreLabel || ""} ${r.solutionReveal || ""}` : "";
+          })
+          .join(" | ");
+        const freshIdxs = list
+          .map((p, i) => (!recentCwText.includes(p.title) ? i : -1))
+          .filter((i) => i >= 0);
+        const pool = freshIdxs.length ? freshIdxs : list.map((_, i) => i);
+        const daySeed = Number(todayKey().replace(/-/g, "")) || 1;
+        cwState.idx = pool[daySeed % pool.length];
+      }
       const puz = list[cwState.idx];
       const answers = {};
       const nums = {};
@@ -14468,6 +14626,7 @@
         e.preventDefault();
         const title = document.getElementById("book-title-input").value.trim();
         const author = document.getElementById("book-author-input").value.trim();
+        const format = document.getElementById("book-format-input")?.value || "fisico";
         const unit = document.getElementById("book-unit-input")?.value || "pages";
         const defaultTotal = unit === "location" ? 3500 : unit === "percent" ? 100 : 200;
         const totalPages = unit === "percent" ? 100 : Number(document.getElementById("book-pages-input").value) || defaultTotal;
@@ -14482,6 +14641,7 @@
           id: uid(),
           title,
           author,
+          format,
           unit,
           totalPages,
           currentPage: status === "concluido" ? totalPages : 0,
@@ -18213,48 +18373,19 @@
     );
   }
 
-  function resolveSuggestedTodayFocus() {
-    const today = todayKey();
-    const planned = state.dailyFocusByDate && state.dailyFocusByDate[today];
-    if (planned && String(planned).trim()) {
-      return { text: String(planned).trim(), source: "Planejado para hoje" };
-    }
-    const pendingTasks = (gtasksEnabled
-      ? gtasksCache.filter((t) => t.status !== "completed").map((t) => ({ id: t.id, title: t.title, due: t.due ? t.due.slice(0, 10) : "" }))
-      : (state.agendaTasks || []).filter((t) => !t.done)
-    ).map((t) => ({ ...t, priority: getTaskMeta(t.id, t).priority }));
-    pendingTasks.sort((a, b) => {
-      const aToday = a.due === today ? 1 : 0;
-      const bToday = b.due === today ? 1 : 0;
-      if (bToday !== aToday) return bToday - aToday;
-      return b.priority - a.priority;
-    });
-    if (pendingTasks.length) {
-      return { text: pendingTasks[0].title, source: "Sugerido das suas Tarefas" };
-    }
-    return { text: "", source: "Defina seu foco nº 1" };
-  }
-
   function renderHomeDailyFocus() {
-    const today = todayKey();
-    const tom = tomorrowKey();
-    const map = state.dailyFocusByDate || {};
-    const todayInp = document.getElementById("home-today-focus-input");
-    const tomInp = document.getElementById("home-tomorrow-focus-input");
-    const subEl = document.getElementById("home-daily-focus-sub");
-    if (todayInp && document.activeElement !== todayInp) {
-      todayInp.value = map[today] || "";
-    }
-    if (tomInp && document.activeElement !== tomInp) {
-      tomInp.value = map[tom] || "";
-    }
-    if (subEl) {
-      subEl.textContent = map[tom]
-        ? `✓ Amanhã já planejado: "${map[tom]}"`
-        : "Defina sua prioridade principal hoje e planeje amanhã antes de dormir (marca como hábito!).";
-    }
     const cfgToggle = document.getElementById("cfg-welcome-splash-toggle");
     if (cfgToggle) cfgToggle.checked = state.showWelcomeSplash !== false;
+  }
+
+  function openPlanTomorrowModal() {
+    const modal = document.getElementById("plan-tomorrow-modal");
+    const inp = document.getElementById("plan-tomorrow-input");
+    if (!modal) return;
+    const tom = tomorrowKey();
+    if (inp) inp.value = (state.dailyFocusByDate && state.dailyFocusByDate[tom]) || "";
+    modal.hidden = false;
+    setTimeout(() => inp?.focus(), 30);
   }
 
   function openWelcomeSplash(force = false) {
@@ -18276,12 +18407,10 @@
     const dateEl = document.getElementById("welcome-date-pill");
     const quoteTextEl = document.getElementById("welcome-quote-text");
     const quoteAuthorEl = document.getElementById("welcome-quote-author");
-    const focusInp = document.getElementById("welcome-focus-input");
-    const focusSrcEl = document.getElementById("welcome-focus-source");
-    const eveningBox = document.getElementById("welcome-evening-plan-box");
-    const tomInp = document.getElementById("welcome-tomorrow-input");
+    const focusDisplayEl = document.getElementById("welcome-focus-display");
+    const focusHintEl = document.getElementById("welcome-focus-hint");
 
-    if (greetEl) greetEl.textContent = name ? `${greetPart}, ${name}!` : `${greetPart}!`;
+    if (greetEl) greetEl.textContent = name ? `${greetPart}, ${name}` : greetPart;
     if (dateEl) {
       const formatted = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
       dateEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
@@ -18295,13 +18424,16 @@
     if (quoteTextEl) quoteTextEl.textContent = `"${q.text || q.quote || ""}"`;
     if (quoteAuthorEl) quoteAuthorEl.textContent = q.author ? `— ${q.author}` : "";
 
-    const suggested = resolveSuggestedTodayFocus();
-    if (focusInp) focusInp.value = suggested.text;
-    if (focusSrcEl) focusSrcEl.textContent = suggested.source;
-
-    if (eveningBox) {
-      eveningBox.hidden = h < 18;
-      if (tomInp) tomInp.value = (state.dailyFocusByDate && state.dailyFocusByDate[tomorrowKey()]) || "";
+    const plannedToday = String((state.dailyFocusByDate && state.dailyFocusByDate[todayKey()]) || "").trim();
+    if (focusDisplayEl) {
+      focusDisplayEl.textContent = plannedToday || "Dia sem foco principal definido";
+      focusDisplayEl.classList.toggle("opacity-60", !plannedToday);
+      focusDisplayEl.classList.toggle("italic", !plannedToday);
+    }
+    if (focusHintEl) {
+      focusHintEl.textContent = plannedToday
+        ? "Definido no seu ritual noturno."
+        : "Defina o próximo à noite pelo hábito Planejar foco de amanhã 🌙";
     }
 
     overlay.classList.remove("is-closing");
@@ -18323,55 +18455,33 @@
     }, 260);
   }
 
+  function refreshFreshDailyGames() {
+    // Re-pick daily puzzles using the synced cloud gameStats.daily history so consecutive days never repeat!
+    ["cw-diff-select", "ordena-diff-select", "expresso-diff-select", "palavra-diff-select"].forEach((id) => {
+      const sel = document.getElementById(id);
+      if (sel) sel.dispatchEvent(new Event("change"));
+    });
+  }
+
   function initWelcomeSplashAndDailyFocus() {
+    const overlay = document.getElementById("welcome-splash-overlay");
     const enterBtn = document.getElementById("welcome-enter-btn");
     const weatherBtn = document.getElementById("welcome-weather-btn");
-    const focusSaveBtn = document.getElementById("welcome-focus-save-btn");
-    const focusInp = document.getElementById("welcome-focus-input");
-    const tomSaveBtn = document.getElementById("welcome-tomorrow-save-btn");
-    const tomInp = document.getElementById("welcome-tomorrow-input");
-    const reopenBtn = document.getElementById("reopen-welcome-splash-btn");
     const cfgToggle = document.getElementById("cfg-welcome-splash-toggle");
     const cfgPreviewBtn = document.getElementById("cfg-preview-welcome-btn");
 
-    const saveTodayFocus = (val) => {
-      if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
-      state.dailyFocusByDate[todayKey()] = String(val || "").trim();
-      scheduleSave();
-      renderHomeDailyFocus();
-      showToast(val ? `Foco de hoje salvo: "${val}" 🎯` : "Foco de hoje limpo.");
-    };
-
-    const saveTomorrowFocus = (val) => {
-      const clean = String(val || "").trim();
-      if (!clean) {
-        showToast("Escreva a principal atividade de amanhã para planejar.");
-        return;
-      }
-      if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
-      state.dailyFocusByDate[tomorrowKey()] = clean;
-      scheduleSave();
-      renderHomeDailyFocus();
-      completeHabitAuto("planejar_noite", `Foco de amanhã: ${clean}`);
-      showToast(`Amanhã planejado: "${clean}" 🌙 (Hábito concluído!)`);
-    };
-
-    if (enterBtn) {
-      enterBtn.addEventListener("click", () => {
-        const cur = (focusInp?.value || "").trim();
-        if (cur && cur !== (state.dailyFocusByDate && state.dailyFocusByDate[todayKey()])) {
-          if (!state.dailyFocusByDate) state.dailyFocusByDate = {};
-          state.dailyFocusByDate[todayKey()] = cur;
-          scheduleSave();
-          renderHomeDailyFocus();
-        }
-        closeWelcomeSplash();
+    if (enterBtn) enterBtn.addEventListener("click", closeWelcomeSplash);
+    if (overlay) {
+      overlay.addEventListener("click", (e) => {
+        if (e.target === overlay) closeWelcomeSplash();
       });
     }
-    if (weatherBtn) weatherBtn.addEventListener("click", () => fetchWelcomeWeather(true));
-    if (focusSaveBtn) focusSaveBtn.addEventListener("click", () => saveTodayFocus(focusInp?.value || ""));
-    if (tomSaveBtn) tomSaveBtn.addEventListener("click", () => saveTomorrowFocus(tomInp?.value || ""));
-    if (reopenBtn) reopenBtn.addEventListener("click", () => openWelcomeSplash(true));
+    if (weatherBtn) {
+      weatherBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        fetchWelcomeWeather(true);
+      });
+    }
     if (cfgPreviewBtn) cfgPreviewBtn.addEventListener("click", () => openWelcomeSplash(true));
     if (cfgToggle) {
       cfgToggle.addEventListener("change", () => {
@@ -18381,24 +18491,44 @@
       });
     }
 
-    const homeTodayForm = document.getElementById("home-today-focus-form");
-    if (homeTodayForm) {
-      homeTodayForm.addEventListener("submit", (e) => {
-        e.preventDefault();
-        saveTodayFocus(document.getElementById("home-today-focus-input")?.value || "");
+    // Evening habit modal: Planejar foco de amanhã
+    const planModal = document.getElementById("plan-tomorrow-modal");
+    const planForm = document.getElementById("plan-tomorrow-form");
+    const planInp = document.getElementById("plan-tomorrow-input");
+    const closePlanBtn = document.getElementById("close-plan-tomorrow-modal-btn");
+    const cancelPlanBtn = document.getElementById("cancel-plan-tomorrow-btn");
+
+    const closePlanModal = () => {
+      if (planModal) planModal.hidden = true;
+    };
+    if (closePlanBtn) closePlanBtn.addEventListener("click", closePlanModal);
+    if (cancelPlanBtn) cancelPlanBtn.addEventListener("click", closePlanModal);
+    if (planModal) {
+      planModal.addEventListener("click", (e) => {
+        if (e.target === planModal) closePlanModal();
       });
     }
-    const homeTomForm = document.getElementById("home-tomorrow-focus-form");
-    if (homeTomForm) {
-      homeTomForm.addEventListener("submit", (e) => {
+    if (planForm) {
+      planForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        saveTomorrowFocus(document.getElementById("home-tomorrow-focus-input")?.value || "");
+        const clean = (planInp?.value || "").trim();
+        if (!clean) {
+          planInp?.focus();
+          return;
+        }
+        if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
+        state.dailyFocusByDate[tomorrowKey()] = clean;
+        scheduleSave();
+        completeHabitAuto("planejar_noite", `Foco de amanhã: ${clean}`);
+        renderHabits();
+        closePlanModal();
+        showToast(`Foco de amanhã definido: "${clean}" 🌙 (Hábito concluído!)`);
       });
     }
 
     document.addEventListener("keydown", (e) => {
-      const ov = document.getElementById("welcome-splash-overlay");
-      if (e.key === "Escape" && ov && !ov.hidden) closeWelcomeSplash();
+      if (e.key === "Escape" && overlay && !overlay.hidden) closeWelcomeSplash();
+      if (e.key === "Escape" && planModal && !planModal.hidden) closePlanModal();
     });
   }
 
