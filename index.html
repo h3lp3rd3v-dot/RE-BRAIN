@@ -4436,6 +4436,173 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: DESAFIO DA MISSÃO — 3 COISAS QUE VOCÊ APRENDEU (VOZ OU TEXTO)   -->
+  <!-- ====================================================================== -->
+  <div id="mission-learnings-modal" role="dialog" aria-modal="true" aria-label="3 coisas que você aprendeu" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="mission-learnings-portal-pill" class="inline-block font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container mb-1">Desafio de Missão</span>
+          <h2 class="font-headline text-headline-md">3 coisas que você aprendeu</h2>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Fale com o microfone ou escreva 3 aprendizados reais dos seus estudos, leituras ou reflexões recentes.</p>
+        </div>
+        <button id="close-mission-learnings-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="p-3 rounded-lg bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/30 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">Prefere falar em voz alta?</p>
+          <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Fale os 3 aprendizados de uma vez ou um por vez — nós transcrevemos nos campos abaixo.</p>
+        </div>
+        <button id="mission-learnings-record-btn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer shrink-0">
+          <span id="mission-learnings-record-icon" class="material-symbols-outlined text-[18px]">mic</span>
+          <span id="mission-learnings-record-label">Falar aprendizados</span>
+        </button>
+        <p id="mission-learnings-voice-status" hidden class="w-full font-mono text-[11px] text-light-primary dark:text-soft-neon-pink"></p>
+      </div>
+
+      <form id="mission-learnings-form" class="flex flex-col gap-3">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">1. Primeiro aprendizado</span>
+          <textarea id="mission-learning-1" rows="2" required placeholder="Ex.: Aprendi que revisar falando em voz alta fixa muito mais do que só reler..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 resize-none"></textarea>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">2. Segundo aprendizado</span>
+          <textarea id="mission-learning-2" rows="2" required placeholder="Ex.: Um conceito, palavra em outro idioma ou insight de um livro..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 resize-none"></textarea>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm">3. Terceiro aprendizado</span>
+          <textarea id="mission-learning-3" rows="2" required placeholder="Ex.: Algo prático que descobri hoje e quero aplicar na semana..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2 resize-none"></textarea>
+        </label>
+
+        <label class="inline-flex items-center gap-2 text-[13px] font-body text-light-on-surface-variant dark:text-dark-on-surface-variant cursor-pointer select-none">
+          <input id="mission-learning-save-diary" type="checkbox" checked class="rounded text-vibrant-rose focus:ring-vibrant-rose">
+          <span>Também registrar esses 3 aprendizados no meu Diário de hoje</span>
+        </label>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-mission-learnings-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Cancelar</button>
+          <button id="mission-learnings-submit-btn" type="submit" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Concluir desafio (+40 XP) ✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: DESAFIO DA MISSÃO — QUIZ RELÂMPAGO DOS CADERNOS (3 MINUTOS)     -->
+  <!-- ====================================================================== -->
+  <div id="mission-quiz-modal" role="dialog" aria-modal="true" aria-label="Quiz Relâmpago dos Cadernos" hidden class="fixed inset-0 z-50 bg-dark-background/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl max-h-[92vh] overflow-y-auto p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-2xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="mission-quiz-portal-pill" class="inline-block font-mono text-[10px] px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container mb-1">Quiz Relâmpago · 3 min</span>
+          <h2 class="font-headline text-headline-md">Quiz dos seus Cadernos</h2>
+        </div>
+        <button id="close-mission-quiz-btn" type="button" title="Fechar quiz" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- ETAPA 1: ESCOLHA DO CADERNO & REGRAS -->
+      <div id="mission-quiz-setup" class="flex flex-col gap-3">
+        <div class="p-3.5 rounded-xl bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/35 flex flex-col gap-1.5">
+          <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink">⚡ Regras do Desafio de 3 Minutos</p>
+          <ul class="font-body text-[13px] text-light-on-surface dark:text-dark-on-surface flex flex-col gap-1 list-disc pl-4">
+            <li>Serão elaboradas <strong>5 perguntas</strong> na hora com base no conteúdo do caderno escolhido.</li>
+            <li>Você terá exatamente <strong>3 minutos corridos</strong> (sem pausa!) para responder sem pesquisar.</li>
+            <li id="mission-quiz-target-label">Acerte pelo menos <strong>3 de 5 perguntas</strong> antes do tempo acabar para concluir a missão.</li>
+          </ul>
+        </div>
+
+        <div id="mission-quiz-nb-picker-wrap" class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="mission-quiz-notebook-select" class="font-label text-label-sm">Escolha um caderno com anotações</label>
+            <button id="mission-quiz-random-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[11px] cursor-pointer">
+              <span class="material-symbols-outlined text-[14px]">casino</span>
+              <span>Sortear surpresa</span>
+            </button>
+          </div>
+          <select id="mission-quiz-notebook-select" data-themed-select="1" aria-label="Caderno para o quiz" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2"></select>
+          <p id="mission-quiz-nb-meta" class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+        </div>
+
+        <div id="mission-quiz-empty-note" hidden class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant flex flex-col gap-2">
+          <p>Você ainda não tem anotações longas em nenhum caderno. Você pode criar um caderno agora ou fazer o <strong>Quiz Relâmpago de Aprendizagem &amp; Memória</strong> para testar seus conhecimentos!</p>
+          <div>
+            <button id="mission-quiz-go-notebooks-btn" type="button" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[12px] cursor-pointer">Ir para Cadernos →</button>
+          </div>
+        </div>
+
+        <div id="mission-quiz-loading" hidden class="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center gap-2.5 text-body-md">
+          <span class="material-symbols-outlined animate-spin text-light-primary dark:text-soft-neon-pink">progress_activity</span>
+          <span>Elaborando 5 perguntas personalizadas do seu caderno...</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-mission-quiz-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Agora não</button>
+          <button id="mission-quiz-start-btn" type="button" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">bolt</span>
+            <span>Começar Quiz (03:00)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ETAPA 2: QUIZ EM ANDAMENTO (CRONÔMETRO 03:00) -->
+      <div id="mission-quiz-active" hidden class="flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <div class="min-w-0">
+            <p id="mission-quiz-active-nb" class="font-label text-[12px] text-light-primary dark:text-soft-neon-pink truncate">Caderno</p>
+            <p id="mission-quiz-progress-label" class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Pergunta 1 de 5</p>
+          </div>
+          <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-surface dark:bg-dark-surface border border-vibrant-rose/40 shrink-0">
+            <span class="material-symbols-outlined text-[16px] text-light-primary dark:text-soft-neon-pink">timer</span>
+            <span id="mission-quiz-timer" class="font-mono text-title-md font-bold text-light-primary dark:text-soft-neon-pink">03:00</span>
+          </div>
+        </div>
+
+        <div class="w-full h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden">
+          <div id="mission-quiz-timer-bar" class="h-full rounded-full bg-light-primary dark:bg-dark-primary transition-all duration-500" style="width: 100%"></div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-light-surface-container/60 dark:bg-dark-surface-container/60 border border-light-outline-variant dark:border-dark-outline-variant">
+          <p id="mission-quiz-question" class="font-title text-title-md leading-snug whitespace-pre-line"></p>
+        </div>
+
+        <div id="mission-quiz-options" class="flex flex-col gap-2"></div>
+
+        <div id="mission-quiz-feedback" hidden class="p-3 rounded-lg border text-[13px] font-body"></div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span id="mission-quiz-live-score" class="font-mono text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Acertos: 0</span>
+          <button id="mission-quiz-next-btn" type="button" hidden class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Próxima pergunta →</button>
+        </div>
+      </div>
+
+      <!-- ETAPA 3: RESULTADO & REVISÃO -->
+      <div id="mission-quiz-result" hidden class="flex flex-col gap-3">
+        <div class="p-4 rounded-xl bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/35 text-center flex flex-col items-center gap-1.5">
+          <span id="mission-quiz-result-emoji" class="text-4xl leading-none">🏆</span>
+          <h3 id="mission-quiz-result-title" class="font-headline text-headline-md">Desafio Concluído!</h3>
+          <p id="mission-quiz-result-sub" class="font-body text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+          <div class="flex flex-wrap items-center justify-center gap-2 mt-1">
+            <span id="mission-quiz-result-score" class="font-mono text-[12px] font-semibold px-3 py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant"></span>
+            <span id="mission-quiz-result-time" class="font-mono text-[12px] px-3 py-1 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant"></span>
+          </div>
+        </div>
+
+        <div id="mission-quiz-review-list" class="flex flex-col gap-2 max-h-60 overflow-y-auto pr-1"></div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button id="mission-quiz-retry-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Novo Quiz 🔁</button>
+          <button id="mission-quiz-done-btn" type="button" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Concluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL: GUIA RÁPIDO DE INSTALAÇÃO DO APP NO CELULAR (PWA)               -->
   <!-- ====================================================================== -->
   <div id="pwa-install-guide-modal" role="dialog" aria-modal="true" aria-label="Como instalar o Re-Brain no celular" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -4537,6 +4704,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=8"></script>
-  <script src="/static/app.js?v=44"></script>
+  <script src="/static/app.js?v=45"></script>
 </body>
 </html>

@@ -643,6 +643,12 @@
     if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
     if (!Array.isArray(state.xpLog)) state.xpLog = [];
     if (!Array.isArray(state.xpCompletedMissions)) state.xpCompletedMissions = [];
+    if (!state.xpMissionProofs || typeof state.xpMissionProofs !== "object") {
+      state.xpMissionProofs = { learnings: [], quizzes: [], weeklyGoalsAchieved: [] };
+    }
+    if (!Array.isArray(state.xpMissionProofs.learnings)) state.xpMissionProofs.learnings = [];
+    if (!Array.isArray(state.xpMissionProofs.quizzes)) state.xpMissionProofs.quizzes = [];
+    if (!Array.isArray(state.xpMissionProofs.weeklyGoalsAchieved)) state.xpMissionProofs.weeklyGoalsAchieved = [];
     if (state.reading && !Array.isArray(state.reading.sessions)) state.reading.sessions = [];
     // Migrate & sync rolling date-keyed minutes for Languages, Reading, Bible, and General Study
     const tKeyNow = todayKey();
@@ -1474,6 +1480,126 @@
     return LEVEL_XP_TABLE[LEVEL_XP_TABLE.length - 1] + (n - LEVEL_XP_TABLE.length) * 3500;
   }
 
+  function getCurrentWeekStamp() {
+    const d = new Date();
+    const copy = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = copy.getUTCDay() || 7;
+    copy.setUTCDate(copy.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(copy.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil(((copy - yearStart) / 86400000 + 1) / 7);
+    return `${copy.getUTCFullYear()}-W${String(weekNo).padStart(2, "0")}`;
+  }
+
+  function getLast7DateKeysSet() {
+    const set = new Set();
+    const now = new Date();
+    for (let i = 0; i < 7; i++) {
+      const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      set.add(`${y}-${m}-${d}`);
+    }
+    return set;
+  }
+
+  function ensureMissionProofsObj() {
+    if (!state.xpMissionProofs || typeof state.xpMissionProofs !== "object") {
+      state.xpMissionProofs = { learnings: [], quizzes: [], weeklyGoalsAchieved: [] };
+    }
+    if (!Array.isArray(state.xpMissionProofs.learnings)) state.xpMissionProofs.learnings = [];
+    if (!Array.isArray(state.xpMissionProofs.quizzes)) state.xpMissionProofs.quizzes = [];
+    if (!Array.isArray(state.xpMissionProofs.weeklyGoalsAchieved)) state.xpMissionProofs.weeklyGoalsAchieved = [];
+    return state.xpMissionProofs;
+  }
+
+  function evaluateWeeklyGoalsProgress() {
+    const proofs = ensureMissionProofsObj();
+    const weekStamp = getCurrentWeekStamp();
+    const last7 = getLast7DateKeysSet();
+    const dg = state.dailyGoals || {};
+
+    const studyGoal = Math.max(15, Number(state.weeklyStudyGoalMinutes) || (Number(dg.estudos) || 30) * 7);
+    const studyCur = Math.round((state.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0));
+
+    const readGoal = Math.max(15, Number(state.reading && state.reading.weeklyGoalMinutes) || (Number(dg.leitura) || 20) * 7);
+    const readCur = Math.round(((state.reading && state.reading.weeklyMinutes) || []).reduce((a, b) => a + (Number(b) || 0), 0));
+
+    const langProfiles = (state.languages && state.languages.profiles) || [];
+    let bestLangCur = 0;
+    let bestLangGoal = Math.max(15, (Number(dg.idiomas) || 20) * 7);
+    let bestLangName = "Idiomas";
+    let anyLangHit = false;
+    langProfiles.forEach((p) => {
+      if (!p) return;
+      const g = Math.max(15, Number(p.weeklyGoalMinutes) || bestLangGoal);
+      const c = Math.round((Array.isArray(p.weeklyMinutes) ? p.weeklyMinutes : []).reduce((a, b) => a + (Number(b) || 0), 0));
+      if (c / g >= bestLangCur / Math.max(1, bestLangGoal)) {
+        bestLangCur = c;
+        bestLangGoal = g;
+        bestLangName = p.name ? `Idiomas (${p.name})` : "Idiomas";
+      }
+      if (c >= g) anyLangHit = true;
+    });
+
+    const workoutGoal = Math.max(15, (Number(dg.exercicios) || 30) * 7);
+    const workoutCur = Math.round(
+      ((state.workouts && state.workouts.entries) || [])
+        .filter((e) => e && last7.has(e.date))
+        .reduce((s, e) => s + (Number(e.durationMin) || 30), 0)
+    );
+
+    const gamesGoal = Math.max(15, (Number(dg.jogos) || 15) * 7);
+    const gamesSecWeek = ((state.gameStats && state.gameStats.history) || [])
+      .filter((g) => g && last7.has(g.date))
+      .reduce((s, g) => s + Math.max(30, Number(g.timeSec) || 60), 0);
+    const gamesCur = Math.round(gamesSecWeek / 60);
+
+    const areas = [
+      { id: "estudos", label: "Estudos", cur: studyCur, goal: studyGoal, hit: studyCur >= studyGoal },
+      { id: "leitura", label: "Leitura", cur: readCur, goal: readGoal, hit: readCur >= readGoal },
+      { id: "idiomas", label: bestLangName, cur: bestLangCur, goal: bestLangGoal, hit: anyLangHit || bestLangCur >= bestLangGoal },
+      { id: "exercicios", label: "Exercícios", cur: workoutCur, goal: workoutGoal, hit: workoutCur >= workoutGoal },
+      { id: "jogos", label: "Jogos Cognitivos", cur: gamesCur, goal: gamesGoal, hit: gamesCur >= gamesGoal }
+    ].map((a) => ({ ...a, pct: Math.min(100, Math.round((a.cur / Math.max(1, a.goal)) * 100)) }));
+
+    // Persist newly achieved weekly goals so Monday rollover never erases earned progress
+    let newlyRecorded = false;
+    areas.forEach((a) => {
+      if (a.hit) {
+        const key = `${weekStamp}:${a.id}`;
+        if (!proofs.weeklyGoalsAchieved.some((x) => x && x.key === key)) {
+          proofs.weeklyGoalsAchieved.push({ key, area: a.label, weekStamp, date: todayKey() });
+          newlyRecorded = true;
+        }
+      }
+    });
+    // Also check if any user-created yearly goal was completed
+    ((state.yearlyGoals && state.yearlyGoals.current) || []).forEach((yg) => {
+      if (yg && yg.done && yg.id) {
+        const key = `yearly:${yg.id}`;
+        if (!proofs.weeklyGoalsAchieved.some((x) => x && x.key === key)) {
+          proofs.weeklyGoalsAchieved.push({ key, area: yg.title || "Meta anual", weekStamp, date: todayKey() });
+          newlyRecorded = true;
+        }
+      }
+    });
+    if (newlyRecorded && typeof scheduleSave === "function") {
+      scheduleSave();
+    }
+
+    const sortedByPct = areas.slice().sort((a, b) => b.pct - a.pct);
+    const best = sortedByPct[0];
+    const hitCount = proofs.weeklyGoalsAchieved.length;
+    const hitHint = hitCount > 0
+      ? `Conquistada(s): ${proofs.weeklyGoalsAchieved.slice(-2).map((x) => x.area).join(", ")}`
+      : best
+      ? `Mais próxima agora: ${best.label} (${best.cur}/${best.goal} min · ${best.pct}%)`
+      : "Configure suas metas semanais em Perfil & Metas";
+
+    return { areas, hitCount, hitHint };
+  }
+
   function countActivityMetricsForMissions() {
     const habitDays = Object.entries((state.habits && state.habits.completions) || {}).filter(
       ([, arr]) => Array.isArray(arr) && arr.length > 0
@@ -1482,7 +1608,19 @@
       (s, arr) => s + (Array.isArray(arr) ? arr.length : 0),
       0
     );
-    const gamesWon = ((state.gameStats && state.gameStats.history) || []).filter((g) => g && g.won !== false).length;
+    const gameWinsList = ((state.gameStats && state.gameStats.history) || []).filter((g) => g && g.won !== false);
+    const gamesWon = gameWinsList.length;
+    const distinctGamesWon = new Set(gameWinsList.map((g) => g.gameId).filter(Boolean)).size;
+    const hardOrMedGamesWon = gameWinsList.filter((g) => {
+      const d = String(g.difficulty || "").toLowerCase();
+      return d.includes("méd") || d.includes("med") || d.includes("dif");
+    }).length;
+    const fastOrHardGamesWon = gameWinsList.filter((g) => {
+      const d = String(g.difficulty || "").toLowerCase();
+      const t = Number(g.timeSec) || 0;
+      return d.includes("dif") || (t > 0 && t <= 90);
+    }).length;
+
     const journalDays = Object.values((state.journal && state.journal.entries) || {}).filter(
       (e) => e && ((e.title || "").trim() || (e.body || "").trim() || (e.highlight || "").trim())
     ).length;
@@ -1500,10 +1638,16 @@
       (s, p) => s + ((p && Array.isArray(p.weeklyMinutes) ? p.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0) : 0)),
       0
     );
+    const weeklyGoals = evaluateWeeklyGoalsProgress();
+    const proofs = ensureMissionProofsObj();
+
     return {
       habitDays,
       totalHabitChecks,
       gamesWon,
+      distinctGamesWon,
+      hardOrMedGamesWon,
+      fastOrHardGamesWon,
       journalDays,
       notebooksCount,
       typingCount,
@@ -1512,13 +1656,59 @@
       studyMins,
       totalFocusMins: Math.round(readMins + studyMins + langMins),
       booksFinished,
-      langSessions
+      langSessions,
+      weeklyGoalsHit: weeklyGoals.hitCount,
+      weeklyGoalsHint: weeklyGoals.hitHint,
+      learningsProofs: proofs.learnings,
+      quizzesProofs: proofs.quizzes
     };
+  }
+
+  function getPortalLearningProof(m, portalLevel) {
+    const list = m.learningsProofs || [];
+    return list.find((x) => x && Number(x.portalLevel) === Number(portalLevel)) || null;
+  }
+
+  function getPortalQuizProof(m, portalLevel, minScore) {
+    const list = m.quizzesProofs || [];
+    return (
+      list.find((x) => x && Number(x.portalLevel) === Number(portalLevel) && x.passed && Number(x.score) >= minScore) ||
+      null
+    );
   }
 
   function buildAscensionMission(portalLevel) {
     const capXp = xpRequiredForLevel(portalLevel + 1);
     const m = countActivityMetricsForMissions();
+
+    const makeLearningsReq = (lv, labelText) => {
+      const proof = getPortalLearningProof(m, lv);
+      return {
+        label: labelText || "Falar ou escrever 3 coisas que você aprendeu",
+        cur: proof ? 1 : 0,
+        target: 1,
+        unit: "desafio",
+        sub: proof
+          ? `✓ Registrado em ${proof.date}: "${(proof.items && proof.items[0] ? proof.items[0] : "").slice(0, 55)}..."`
+          : "Use o microfone ou escreva 3 aprendizados reais — vale +40 XP!",
+        action: { type: "learnings", portalLevel: lv, label: proof ? "Rever / Editar" : "🎙️ Responder agora" }
+      };
+    };
+
+    const makeQuizReq = (lv, minScore = 3) => {
+      const proof = getPortalQuizProof(m, lv, minScore);
+      return {
+        label: `Quiz Relâmpago (3 min): acertar ${minScore}/5 perguntas de um Caderno seu`,
+        cur: proof ? 1 : 0,
+        target: 1,
+        unit: "quiz",
+        sub: proof
+          ? `✓ Aprovada (${proof.score}/${proof.total}) em "${proof.notebookTitle}" · ${fmtGameSec(proof.timeSec || 0)}`
+          : "5 perguntas geradas na hora do seu caderno, com cronômetro de 3 min sem pausa!",
+        action: { type: "quiz", portalLevel: lv, minScore, label: proof ? "Jogar outro Quiz" : "⏱️ Iniciar Quiz (3 min)" }
+      };
+    };
+
     if (portalLevel === 3) {
       return {
         id: "portal_3",
@@ -1527,11 +1717,32 @@
         badgeEmoji: "🔥",
         badgeTitle: "Chama da Constância",
         title: "Portal do Nível 3 · Chama da Constância",
-        desc: "Prove sua constância inicial para conquistar sua primeira insígnia e destravar do Nível 4 em diante!",
+        desc: "Desafie sua mente nos jogos, bata sua primeira meta semanal e conte 3 aprendizados para conquistar sua primeira insígnia!",
         reqs: [
-          { label: "Registrar hábitos em 2+ dias (ou 5 marcações)", cur: Math.max(m.habitDays >= 2 ? 2 : m.habitDays, m.totalHabitChecks >= 5 ? 2 : 0), target: 2, unit: "dias" },
-          { label: "Concluir 2 jogos cognitivos", cur: m.gamesWon, target: 2, unit: "jogos" },
-          { label: "Salvar 1 entrada no Diário", cur: m.journalDays, target: 1, unit: "entrada" }
+          {
+            label: "Vencer 3 partidas em Jogos Cognitivos",
+            cur: m.gamesWon,
+            target: 3,
+            unit: "vitórias",
+            sub: `${m.distinctGamesWon} jogo(s) diferente(s) vencido(s) até agora`,
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          makeLearningsReq(3, "Falar ou escrever 3 coisas que você aprendeu"),
+          {
+            label: "Atingir 1 meta semanal criada por você",
+            cur: m.weeklyGoalsHit,
+            target: 1,
+            unit: "meta",
+            sub: m.weeklyGoalsHint,
+            action: { type: "nav", target: "configuracoes", label: "🎯 Ver Metas" }
+          },
+          {
+            label: "Manter constância em 3 dias de hábitos",
+            cur: m.habitDays,
+            target: 3,
+            unit: "dias",
+            action: { type: "nav", target: "habitos", label: "Hábitos →" }
+          }
         ]
       };
     }
@@ -1543,12 +1754,26 @@
         badgeEmoji: "📚",
         badgeTitle: "Mente Polímata",
         title: "Portal do Nível 5 · Mente Polímata",
-        desc: "Explore diferentes pilares do Re-Brain para desbloquear o Nível 6+ e ganhar a insígnia Polímata!",
+        desc: "Mostre domínio real: vença jogos variados, atinja uma meta semanal, compartilhe 3 aprendizados e passe no Quiz Relâmpago de 3 minutos!",
         reqs: [
-          { label: "Criar 1 Caderno de estudo", cur: m.notebooksCount, target: 1, unit: "caderno" },
-          { label: "Registrar 1 sessão de Leitura (ou 15 min)", cur: m.readSessions > 0 || m.readMins >= 15 ? 1 : 0, target: 1, unit: "sessão" },
-          { label: "Registrar 1 sessão de Idiomas", cur: m.langSessions, target: 1, unit: "sessão" },
-          { label: "Completar 1 treino de Digitação", cur: m.typingCount, target: 1, unit: "treino" }
+          {
+            label: "Vencer 3 jogos cognitivos diferentes (Palavra, Conexões, Sudoku, Cruzadinha...)",
+            cur: m.distinctGamesWon,
+            target: 3,
+            unit: "jogos",
+            sub: `${m.gamesWon} vitória(s) totais · ${m.distinctGamesWon} tipo(s) diferente(s)`,
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          {
+            label: "Atingir 1 meta semanal que você criou",
+            cur: m.weeklyGoalsHit,
+            target: 1,
+            unit: "meta",
+            sub: m.weeklyGoalsHint,
+            action: { type: "nav", target: "configuracoes", label: "🎯 Ver Metas" }
+          },
+          makeLearningsReq(5, "Falar ou escrever 3 coisas que você aprendeu recentemente"),
+          makeQuizReq(5, 3)
         ]
       };
     }
@@ -1560,12 +1785,31 @@
         badgeEmoji: "⏳",
         badgeTitle: "Guardiã do Foco",
         title: "Portal do Nível 8 · Guardiã do Foco",
-        desc: "Consolide seu ritmo de foco profundo para subir ao Nível 9+ e conquistar esta insígnia!",
+        desc: "Eleve o nível nos jogos (Médio/Difícil), bata 2 metas semanais, registre novos aprendizados e vença mais um Quiz de 3 minutos!",
         reqs: [
-          { label: "5 dias com hábitos registrados", cur: m.habitDays, target: 5, unit: "dias" },
-          { label: "5 jogos cognitivos concluídos", cur: m.gamesWon, target: 5, unit: "jogos" },
-          { label: "3 entradas no Diário", cur: m.journalDays, target: 3, unit: "entradas" },
-          { label: "60 min acumulados de foco (estudo/leitura/idiomas)", cur: m.totalFocusMins, target: 60, unit: "min" }
+          {
+            label: "Vencer 3 partidas de jogos no nível Médio ou Difícil",
+            cur: m.hardOrMedGamesWon,
+            target: 3,
+            unit: "vitórias",
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          {
+            label: "Atingir 2 metas semanais criadas por você",
+            cur: m.weeklyGoalsHit,
+            target: 2,
+            unit: "metas",
+            sub: m.weeklyGoalsHint,
+            action: { type: "nav", target: "configuracoes", label: "🎯 Ver Metas" }
+          },
+          makeLearningsReq(8, "Falar ou escrever 3 novos aprendizados (Nível 8)"),
+          makeQuizReq(8, 3),
+          {
+            label: "Acumular 90 min de foco (estudos, leitura ou idiomas)",
+            cur: m.totalFocusMins,
+            target: 90,
+            unit: "min"
+          }
         ]
       };
     }
@@ -1577,12 +1821,32 @@
         badgeEmoji: "🔮",
         badgeTitle: "Alquimista Mental",
         title: "Portal do Nível 10 · Alquimista Mental",
-        desc: "Domine sua rotina cognitiva e destrave os níveis mais altos da trilha!",
+        desc: "Prove agilidade mental nos jogos, domine 3 metas semanais e tire nota alta (4/5) no Quiz Relâmpago dos seus cadernos!",
         reqs: [
-          { label: "7 dias com hábitos registrados", cur: m.habitDays, target: 7, unit: "dias" },
-          { label: "10 jogos cognitivos concluídos", cur: m.gamesWon, target: 10, unit: "jogos" },
-          { label: "5 entradas no Diário", cur: m.journalDays, target: 5, unit: "entradas" },
-          { label: "3 cadernos ou 1 livro concluído", cur: m.notebooksCount + m.booksFinished * 3, target: 3, unit: "metas" }
+          {
+            label: "Vencer 5 jogos cognitivos diferentes",
+            cur: m.distinctGamesWon,
+            target: 5,
+            unit: "jogos",
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          {
+            label: "Vencer 2 partidas rápidas (≤ 90s) ou na dificuldade Difícil",
+            cur: m.fastOrHardGamesWon,
+            target: 2,
+            unit: "desafios",
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          {
+            label: "Atingir 3 metas semanais criadas por você",
+            cur: m.weeklyGoalsHit,
+            target: 3,
+            unit: "metas",
+            sub: m.weeklyGoalsHint,
+            action: { type: "nav", target: "configuracoes", label: "🎯 Ver Metas" }
+          },
+          makeLearningsReq(10, "Falar ou escrever 3 aprendizados profundos (Nível 10)"),
+          makeQuizReq(10, 4)
         ]
       };
     }
@@ -1594,12 +1858,32 @@
         badgeEmoji: "👑",
         badgeTitle: "Coroa Lendária",
         title: "Portal do Nível 12 · Coroa Lendária",
-        desc: "Conquiste a Coroa Lendária para abrir os Níveis Infinitos (Elo Estrela 13+)!",
+        desc: "Conquiste a Coroa Lendária vencendo desafios cognitivos avançados, batendo suas metas e brilhando no Quiz de 3 minutos!",
         reqs: [
-          { label: "14 dias com hábitos registrados", cur: m.habitDays, target: 14, unit: "dias" },
-          { label: "15 jogos cognitivos concluídos", cur: m.gamesWon, target: 15, unit: "jogos" },
-          { label: "8 entradas no Diário", cur: m.journalDays, target: 8, unit: "entradas" },
-          { label: "120 min acumulados de foco", cur: m.totalFocusMins, target: 120, unit: "min" }
+          {
+            label: "Vencer 15 partidas de Jogos Cognitivos",
+            cur: m.gamesWon,
+            target: 15,
+            unit: "vitórias",
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          {
+            label: "Vencer 5 jogos no nível Médio ou Difícil",
+            cur: m.hardOrMedGamesWon,
+            target: 5,
+            unit: "vitórias",
+            action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+          },
+          {
+            label: "Atingir 4 metas semanais criadas por você",
+            cur: m.weeklyGoalsHit,
+            target: 4,
+            unit: "metas",
+            sub: m.weeklyGoalsHint,
+            action: { type: "nav", target: "configuracoes", label: "🎯 Ver Metas" }
+          },
+          makeLearningsReq(12, "Falar ou escrever 3 aprendizados marcantes (Nível 12)"),
+          makeQuizReq(12, 4)
         ]
       };
     }
@@ -1614,9 +1898,23 @@
       title: `Portal do Nível ${portalLevel} · Estrela Ascendente ${starTier}`,
       desc: `Desafio de prestígio para desbloquear o Nível ${portalLevel + 1}+ na trilha infinita!`,
       reqs: [
-        { label: `${14 + starTier * 5} dias com hábitos registrados`, cur: m.habitDays, target: 14 + starTier * 5, unit: "dias" },
-        { label: `${15 + starTier * 5} jogos cognitivos concluídos`, cur: m.gamesWon, target: 15 + starTier * 5, unit: "jogos" },
-        { label: `${8 + starTier * 3} entradas no Diário`, cur: m.journalDays, target: 8 + starTier * 3, unit: "entradas" }
+        {
+          label: `Vencer ${15 + starTier * 5} partidas de Jogos Cognitivos`,
+          cur: m.gamesWon,
+          target: 15 + starTier * 5,
+          unit: "vitórias",
+          action: { type: "nav", target: "jogos", label: "🎮 Ir aos Jogos" }
+        },
+        {
+          label: `Atingir ${4 + starTier} metas semanais criadas por você`,
+          cur: m.weeklyGoalsHit,
+          target: 4 + starTier,
+          unit: "metas",
+          sub: m.weeklyGoalsHint,
+          action: { type: "nav", target: "configuracoes", label: "🎯 Ver Metas" }
+        },
+        makeLearningsReq(portalLevel, `Falar ou escrever 3 novos aprendizados (Nível ${portalLevel})`),
+        makeQuizReq(portalLevel, 4)
       ]
     };
   }
@@ -4671,6 +4969,18 @@
         st.textContent = statusText || "";
         st.hidden = !statusText;
       }
+    } else if (target === "mission_learnings") {
+      const btn = document.getElementById("mission-learnings-record-btn");
+      const icon = document.getElementById("mission-learnings-record-icon");
+      const lbl = document.getElementById("mission-learnings-record-label");
+      const st = document.getElementById("mission-learnings-voice-status");
+      if (icon) icon.textContent = isRecording ? "stop" : "mic";
+      if (lbl) lbl.textContent = isRecording ? "Parar e transcrever" : "Falar aprendizados";
+      if (btn) btn.classList.toggle("mic-recording", isRecording);
+      if (st) {
+        st.textContent = statusText || "";
+        st.hidden = !statusText;
+      }
     }
   }
 
@@ -4678,7 +4988,8 @@
     const isJournal = target === "journal";
     const isBible = target === "bible";
     const isHobby = target === "hobby";
-    const isTextOnlyTarget = isJournal || isBible;
+    const isMissionLearnings = target === "mission_learnings";
+    const isTextOnlyTarget = isJournal || isBible || isMissionLearnings;
     const nbId = target === "modal" ? modalState.notebookId : isHobby ? activeHobbyNotebookId : activeNotebookId;
     const nb = isTextOnlyTarget ? null : state.notebooks.find((n) => n.id === nbId);
     if (!isTextOnlyTarget && !nb) return;
@@ -4794,6 +5105,50 @@
           }
           setRecordingUI("bible", false, `Transcrito em ${data.processingSeconds}s (${data.model}).`);
           showToast("Fala transcrita e adicionada às anotações do devocional!");
+          return;
+        }
+
+        if (isMissionLearnings) {
+          const raw = String(data.transcript || "").trim();
+          const fields = [
+            document.getElementById("mission-learning-1"),
+            document.getElementById("mission-learning-2"),
+            document.getElementById("mission-learning-3")
+          ].filter(Boolean);
+          if (raw && fields.length === 3) {
+            const allEmpty = fields.every((f) => !f.value.trim());
+            let parts = [];
+            if (allEmpty) {
+              // Try splitting spoken enumerations like "Primeiro..., segundo..., terceiro..." or "1... 2... 3..." or 3+ sentences
+              const enumParts = raw
+                .split(/(?:\b(?:primeiro|primeira|segundo|segunda|terceiro|terceira|por fim|e terceiro)\b[:,.\s-]+|(?:^|\s)[123][\.\)\-]\s+)/i)
+                .map((s) => s.trim())
+                .filter((s) => s.length >= 6);
+              if (enumParts.length >= 3) {
+                parts = [enumParts[0], enumParts[1], enumParts.slice(2).join(" ")];
+              } else {
+                const sentParts = raw
+                  .split(/(?<=[.!?])\s+/)
+                  .map((s) => s.trim())
+                  .filter((s) => s.length >= 6);
+                if (sentParts.length >= 3) {
+                  parts = [sentParts[0], sentParts[1], sentParts.slice(2).join(" ")];
+                }
+              }
+            }
+            if (parts.length === 3) {
+              fields.forEach((f, idx) => {
+                f.value = parts[idx];
+              });
+            } else {
+              const emptyField = fields.find((f) => !f.value.trim()) || fields[2];
+              const prefix = emptyField.value.trim() ? emptyField.value.trim() + " " : "";
+              emptyField.value = `${prefix}${raw}`;
+              emptyField.focus();
+            }
+          }
+          setRecordingUI("mission_learnings", false, "Fala transcrita! Revise os 3 aprendizados abaixo.");
+          showToast("Fala transcrita nos campos de aprendizado!");
           return;
         }
 
@@ -18003,27 +18358,55 @@
     if (missionDesc) missionDesc.textContent = activePortal.desc;
     if (missionReqsEl) {
       missionReqsEl.innerHTML = activePortal.reqs
-        .map((r) => {
+        .map((r, idx) => {
           const ok = r.cur >= r.target;
           const pct = Math.min(100, Math.round((r.cur / Math.max(1, r.target)) * 100));
-          return `<div class="p-2.5 rounded-lg border ${
+          const showActionBtn = r.action && (!ok || r.action.type === "quiz" || r.action.type === "learnings");
+          const isPrimaryAction = !ok && r.action && (r.action.type === "quiz" || r.action.type === "learnings");
+          return `<div class="p-3 rounded-lg border ${
             ok
               ? "bg-success/10 border-success/35"
               : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
-          } flex flex-col gap-1">
-            <div class="flex items-center justify-between gap-2 text-[12px]">
-              <span class="inline-flex items-center gap-1.5 font-medium">
-                <span class="material-symbols-outlined text-[16px] ${ok ? "text-success" : "text-light-on-surface-variant"}">${ok ? "check_circle" : "radio_button_unchecked"}</span>
+          } flex flex-col gap-1.5">
+            <div class="flex items-start justify-between gap-2 text-[12px]">
+              <span class="inline-flex items-start gap-1.5 font-medium">
+                <span class="material-symbols-outlined text-[16px] mt-0.5 shrink-0 ${ok ? "text-success" : "text-light-on-surface-variant"}">${ok ? "check_circle" : "radio_button_unchecked"}</span>
                 <span>${escapeHtml(r.label)}</span>
               </span>
-              <span class="font-mono text-[11px] font-semibold ${ok ? "text-success" : "text-light-primary dark:text-soft-neon-pink"}">${Math.min(r.cur, r.target)}/${r.target}</span>
+              <span class="font-mono text-[11px] font-semibold shrink-0 ${ok ? "text-success" : "text-light-primary dark:text-soft-neon-pink"}">${Math.min(r.cur, r.target)}/${r.target}</span>
             </div>
+            ${r.sub ? `<p class="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant pl-5">${escapeHtml(r.sub)}</p>` : ""}
             <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
               <div class="h-full rounded-full ${ok ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${pct}%"></div>
             </div>
+            ${
+              showActionBtn
+                ? `<div class="flex items-center justify-end pt-0.5">
+                    <button type="button" data-mission-action-idx="${idx}" class="px-3 py-1 rounded-full font-label text-[11px] transition-opacity cursor-pointer ${
+                      isPrimaryAction
+                        ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90"
+                        : "border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose"
+                    }">${escapeHtml(r.action.label)}</button>
+                  </div>`
+                : ""
+            }
           </div>`;
         })
         .join("");
+
+      missionReqsEl.querySelectorAll("[data-mission-action-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const req = activePortal.reqs[Number(btn.dataset.missionActionIdx)];
+          if (!req || !req.action) return;
+          if (req.action.type === "learnings") {
+            openMissionLearningsModal(req.action.portalLevel || activePortal.portalLevel);
+          } else if (req.action.type === "quiz") {
+            openMissionQuizModal(req.action.portalLevel || activePortal.portalLevel, req.action.minScore || 3);
+          } else if (req.action.type === "nav" && req.action.target) {
+            navigateTo(req.action.target);
+          }
+        });
+      });
     }
     if (missionGateNote) {
       missionGateNote.textContent = isGateLocked
@@ -19076,6 +19459,670 @@
     });
   }
 
+  // ==================== INTERACTIVE MISSION CHALLENGES (3 LEARNINGS + 3-MIN NOTEBOOK QUIZ) ====================
+  let missionLearningsPortalLevel = 5;
+  const MISSION_QUIZ_DURATION_SEC = 180; // 3 minutos exatos, sem pausa!
+  let missionQuizState = {
+    portalLevel: 5,
+    minScore: 3,
+    notebookId: null,
+    notebookTitle: "",
+    questions: [],
+    currentIndex: 0,
+    answers: [],
+    answeredCurrent: false,
+    score: 0,
+    startedAtMs: 0,
+    timerId: null,
+    finished: false
+  };
+
+  function extractNotebookQuizContent(nb) {
+    if (!nb) return "";
+    const parts = [];
+    if (nb.notes && nb.notes.trim()) parts.push(nb.notes.trim());
+    if (nb.aiSummary && nb.aiSummary.trim()) parts.push(nb.aiSummary.trim());
+    if (Array.isArray(nb.recordings)) {
+      nb.recordings.forEach((r) => {
+        if (r && r.transcript && r.transcript.trim()) parts.push(r.transcript.trim());
+      });
+    }
+    return parts.join("\n\n").trim();
+  }
+
+  function getNotebooksEligibleForQuiz() {
+    return (state.notebooks || [])
+      .map((nb) => {
+        const text = extractNotebookQuizContent(nb);
+        const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+        return { nb, text, words };
+      })
+      .filter((x) => x.text.length >= 40)
+      .sort((a, b) => b.words - a.words);
+  }
+
+  function buildClientFallbackQuiz(notebookTitle, content, count = 5) {
+    const general = [
+      {
+        question: "Qual técnica de estudo fortalece mais a memória de longo prazo?",
+        options: [
+          "Recordação ativa (tentar lembrar sem olhar as anotações)",
+          "Apenas reler o texto várias vezes seguidas",
+          "Estudar sem nenhuma pausa por 5 horas",
+          "Copiar o texto inteiro sem refletir"
+        ],
+        correctIndex: 0,
+        explanation: "A recordação ativa obriga o cérebro a buscar a informação, fortalecendo a fixação."
+      },
+      {
+        question: "Por que responder perguntas com tempo limitado ajuda no aprendizado?",
+        options: [
+          "Mostra o que realmente está consolidado na memória, sem depender de consulta",
+          "Serve apenas para causar pressa sem benefício cognitivo",
+          "Substitui completamente a necessidade de estudar",
+          "Apaga as memórias antigas para abrir espaço"
+        ],
+        correctIndex: 0,
+        explanation: "Testar a memória sob tempo revela rapidamente o que já está sólido e o que vale revisar."
+      },
+      {
+        question: "Na Técnica Feynman, qual é o melhor teste para saber se você dominou um assunto?",
+        options: [
+          "Explicá-lo em voz alta com palavras simples e claras",
+          "Decorar termos difíceis sem entender o significado",
+          "Apenas ler o resumo feito por outra pessoa",
+          "Deixar o caderno fechado sem nunca revisar"
+        ],
+        correctIndex: 0,
+        explanation: "Explicar de forma simples expõe exatamente onde ainda existem lacunas."
+      },
+      {
+        question: "Qual é a essência da repetição espaçada?",
+        options: [
+          "Revisar em intervalos crescentes ao longo dos dias",
+          "Repetir a mesma frase 40 vezes no mesmo minuto",
+          "Estudar somente na véspera",
+          "Nunca revisar um tema depois da primeira leitura"
+        ],
+        correctIndex: 0,
+        explanation: "Revisões espaçadas vencem a curva do esquecimento e economizam tempo de estudo."
+      },
+      {
+        question: "O que mais ajuda a consolidar o que você aprendeu ao longo do dia?",
+        options: [
+          "Sono de qualidade, quando o cérebro organiza e fixa memórias",
+          "Ficar no celular até tarde sem descansar",
+          "Pular todas as refeições",
+          "Trocar de aba a cada 10 segundos"
+        ],
+        correctIndex: 0,
+        explanation: "Durante o sono, o cérebro transfere aprendizados recentes para a memória de longo prazo."
+      }
+    ];
+    const clean = String(content || "").replace(/[#*_`>]/g, " ").replace(/\s+/g, " ").trim();
+    const sentences = clean.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter((s) => s.length >= 35 && s.length <= 240);
+    const wordsAll = Array.from(new Set((clean.match(/[A-Za-zÀ-ÖØ-öø-ÿ]{5,}/g) || []).map((w) => w.trim())));
+    const qs = [];
+    for (const s of sentences) {
+      if (qs.length >= count) break;
+      const ws = (s.match(/[A-Za-zÀ-ÖØ-öø-ÿ]{5,}/g) || []).sort((a, b) => b.length - a.length);
+      if (!ws.length) continue;
+      const target = ws[0];
+      const dist = wordsAll.filter((w) => w.toLowerCase() !== target.toLowerCase()).slice(0, 3);
+      if (dist.length < 3) continue;
+      const masked = s.replace(target, "_______");
+      const opts = [target, ...dist].sort(() => Math.random() - 0.5);
+      qs.push({
+        question: `No caderno "${notebookTitle}", qual termo completa esta anotação?\n"${masked}"`,
+        options: opts,
+        correctIndex: opts.indexOf(target),
+        explanation: `Trecho original: "${s}"`
+      });
+    }
+    while (qs.length < count && general.length) {
+      const g = general.shift();
+      const correctTxt = g.options[g.correctIndex];
+      const opts = g.options.slice().sort(() => Math.random() - 0.5);
+      qs.push({
+        question: g.question,
+        options: opts,
+        correctIndex: opts.indexOf(correctTxt),
+        explanation: g.explanation
+      });
+    }
+    return qs.slice(0, count);
+  }
+
+  function openMissionLearningsModal(portalLevel) {
+    const modal = document.getElementById("mission-learnings-modal");
+    if (!modal) return;
+    missionLearningsPortalLevel = Number(portalLevel) || 5;
+    const pill = document.getElementById("mission-learnings-portal-pill");
+    if (pill) pill.textContent = `Portal do Nível ${missionLearningsPortalLevel} · Reflexão Ativa`;
+
+    const proofs = ensureMissionProofsObj();
+    const existing = proofs.learnings.find((x) => x && Number(x.portalLevel) === missionLearningsPortalLevel);
+    const f1 = document.getElementById("mission-learning-1");
+    const f2 = document.getElementById("mission-learning-2");
+    const f3 = document.getElementById("mission-learning-3");
+    if (f1) f1.value = (existing && existing.items && existing.items[0]) || "";
+    if (f2) f2.value = (existing && existing.items && existing.items[1]) || "";
+    if (f3) f3.value = (existing && existing.items && existing.items[2]) || "";
+    const st = document.getElementById("mission-learnings-voice-status");
+    if (st) {
+      st.textContent = "";
+      st.hidden = true;
+    }
+    const submitBtn = document.getElementById("mission-learnings-submit-btn");
+    if (submitBtn) {
+      submitBtn.textContent = existing ? "Atualizar aprendizados ✓" : "Concluir desafio (+40 XP) ✓";
+    }
+    modal.hidden = false;
+    setTimeout(() => f1 && f1.focus(), 40);
+  }
+
+  function closeMissionLearningsModal() {
+    const modal = document.getElementById("mission-learnings-modal");
+    if (recordingTarget === "mission_learnings" && mediaRecorder && mediaRecorder.state === "recording") {
+      stopVoiceRecording();
+    }
+    if (modal) modal.hidden = true;
+  }
+
+  function stopMissionQuizTimer() {
+    if (missionQuizState.timerId) {
+      clearInterval(missionQuizState.timerId);
+      missionQuizState.timerId = null;
+    }
+  }
+
+  function openMissionQuizModal(portalLevel, minScore = 3) {
+    const modal = document.getElementById("mission-quiz-modal");
+    if (!modal) return;
+    stopMissionQuizTimer();
+    missionQuizState = {
+      portalLevel: Number(portalLevel) || 5,
+      minScore: Math.max(1, Math.min(5, Number(minScore) || 3)),
+      notebookId: null,
+      notebookTitle: "",
+      questions: [],
+      currentIndex: 0,
+      answers: [],
+      answeredCurrent: false,
+      score: 0,
+      startedAtMs: 0,
+      timerId: null,
+      finished: false
+    };
+
+    const pill = document.getElementById("mission-quiz-portal-pill");
+    if (pill) pill.textContent = `Portal do Nível ${missionQuizState.portalLevel} · Quiz Relâmpago (3 min)`;
+    const targetLbl = document.getElementById("mission-quiz-target-label");
+    if (targetLbl) {
+      targetLbl.innerHTML = `Acerte pelo menos <strong>${missionQuizState.minScore} de 5 perguntas</strong> antes do tempo acabar para concluir a missão.`;
+    }
+
+    const setupEl = document.getElementById("mission-quiz-setup");
+    const activeEl = document.getElementById("mission-quiz-active");
+    const resultEl = document.getElementById("mission-quiz-result");
+    const loadingEl = document.getElementById("mission-quiz-loading");
+    const startBtn = document.getElementById("mission-quiz-start-btn");
+    if (setupEl) setupEl.hidden = false;
+    if (activeEl) activeEl.hidden = true;
+    if (resultEl) resultEl.hidden = true;
+    if (loadingEl) loadingEl.hidden = true;
+    if (startBtn) startBtn.disabled = false;
+
+    const eligible = getNotebooksEligibleForQuiz();
+    const pickerWrap = document.getElementById("mission-quiz-nb-picker-wrap");
+    const emptyNote = document.getElementById("mission-quiz-empty-note");
+    const sel = document.getElementById("mission-quiz-notebook-select");
+    const metaEl = document.getElementById("mission-quiz-nb-meta");
+
+    const updateNbMeta = () => {
+      if (!sel || !metaEl) return;
+      const found = eligible.find((x) => x.nb.id === sel.value);
+      if (found) {
+        metaEl.textContent = `Área: ${found.nb.category || "Geral"} · ~${found.words} palavra(s) de conteúdo`;
+      } else {
+        metaEl.textContent = "";
+      }
+    };
+
+    if (eligible.length > 0 && sel) {
+      if (pickerWrap) pickerWrap.hidden = false;
+      if (emptyNote) emptyNote.hidden = true;
+      sel.innerHTML = eligible
+        .map((x) => `<option value="${escapeHtml(x.nb.id)}">${escapeHtml(x.nb.title)} (${x.words} palavras)</option>`)
+        .join("");
+      sel.value = eligible[0].nb.id;
+      if (typeof sel._rbSyncLabel === "function") sel._rbSyncLabel();
+      sel.onchange = updateNbMeta;
+      updateNbMeta();
+    } else {
+      if (pickerWrap) pickerWrap.hidden = true;
+      if (emptyNote) emptyNote.hidden = false;
+      if (sel) sel.innerHTML = "";
+    }
+
+    modal.hidden = false;
+  }
+
+  function closeMissionQuizModal() {
+    stopMissionQuizTimer();
+    const modal = document.getElementById("mission-quiz-modal");
+    if (modal) modal.hidden = true;
+  }
+
+  function updateMissionQuizClockUI() {
+    const elapsedSec = Math.floor((Date.now() - missionQuizState.startedAtMs) / 1000);
+    const remaining = Math.max(0, MISSION_QUIZ_DURATION_SEC - elapsedSec);
+    const timerEl = document.getElementById("mission-quiz-timer");
+    const barEl = document.getElementById("mission-quiz-timer-bar");
+    if (timerEl) {
+      timerEl.textContent = fmtGameSec(remaining);
+      timerEl.classList.toggle("text-error", remaining <= 30);
+      timerEl.classList.toggle("animate-pulse", remaining <= 20 && remaining > 0);
+    }
+    if (barEl) {
+      const pct = Math.max(0, Math.min(100, (remaining / MISSION_QUIZ_DURATION_SEC) * 100));
+      barEl.style.width = `${pct}%`;
+      barEl.classList.toggle("bg-error", remaining <= 30);
+    }
+    if (remaining <= 0 && !missionQuizState.finished) {
+      finishMissionQuiz(true);
+    }
+  }
+
+  function renderMissionQuizQuestion() {
+    const q = missionQuizState.questions[missionQuizState.currentIndex];
+    if (!q) {
+      finishMissionQuiz(false);
+      return;
+    }
+    missionQuizState.answeredCurrent = false;
+    const total = missionQuizState.questions.length;
+    const nbEl = document.getElementById("mission-quiz-active-nb");
+    const progEl = document.getElementById("mission-quiz-progress-label");
+    const qEl = document.getElementById("mission-quiz-question");
+    const optsEl = document.getElementById("mission-quiz-options");
+    const fbEl = document.getElementById("mission-quiz-feedback");
+    const nextBtn = document.getElementById("mission-quiz-next-btn");
+    const liveScoreEl = document.getElementById("mission-quiz-live-score");
+
+    if (nbEl) nbEl.textContent = `📓 ${missionQuizState.notebookTitle}`;
+    if (progEl) progEl.textContent = `Pergunta ${missionQuizState.currentIndex + 1} de ${total}`;
+    if (qEl) qEl.textContent = q.question;
+    if (liveScoreEl) liveScoreEl.textContent = `Acertos: ${missionQuizState.score}/${total}`;
+    if (fbEl) {
+      fbEl.hidden = true;
+      fbEl.textContent = "";
+    }
+    if (nextBtn) {
+      nextBtn.hidden = true;
+      nextBtn.textContent =
+        missionQuizState.currentIndex + 1 >= total ? "Ver resultado 🏆" : "Próxima pergunta →";
+    }
+
+    const letters = ["A", "B", "C", "D"];
+    if (optsEl) {
+      optsEl.innerHTML = q.options
+        .map(
+          (opt, idx) => `<button type="button" data-quiz-opt="${idx}" class="w-full text-left p-3 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose transition-colors flex items-start gap-2.5 cursor-pointer">
+            <span class="w-6 h-6 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-mono text-[11px] font-bold inline-flex items-center justify-center shrink-0">${letters[idx] || idx + 1}</span>
+            <span class="font-body text-[13px] leading-snug">${escapeHtml(opt)}</span>
+          </button>`
+        )
+        .join("");
+
+      optsEl.querySelectorAll("[data-quiz-opt]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (missionQuizState.answeredCurrent || missionQuizState.finished) return;
+          missionQuizState.answeredCurrent = true;
+          const picked = Number(btn.dataset.quizOpt);
+          const isCorrect = picked === q.correctIndex;
+          if (isCorrect) missionQuizState.score++;
+          missionQuizState.answers.push({
+            question: q.question,
+            options: q.options,
+            picked,
+            correctIndex: q.correctIndex,
+            isCorrect,
+            explanation: q.explanation || ""
+          });
+
+          optsEl.querySelectorAll("[data-quiz-opt]").forEach((b) => {
+            b.disabled = true;
+            b.classList.remove("cursor-pointer", "hover:border-vibrant-rose");
+            const i = Number(b.dataset.quizOpt);
+            if (i === q.correctIndex) {
+              b.classList.add("bg-success/15", "border-success", "text-light-on-surface", "dark:text-dark-on-surface");
+            } else if (i === picked && !isCorrect) {
+              b.classList.add("bg-error/15", "border-error");
+            } else {
+              b.classList.add("opacity-60");
+            }
+          });
+
+          if (fbEl) {
+            fbEl.hidden = false;
+            fbEl.className = `p-3 rounded-lg border text-[13px] font-body ${
+              isCorrect
+                ? "bg-success/10 border-success/40 text-light-on-surface dark:text-dark-on-surface"
+                : "bg-error/10 border-error/40 text-light-on-surface dark:text-dark-on-surface"
+            }`;
+            fbEl.innerHTML = `<strong>${isCorrect ? "✓ Resposta certa!" : "✕ Não foi dessa vez."}</strong> ${escapeHtml(q.explanation || "")}`;
+          }
+          if (liveScoreEl) liveScoreEl.textContent = `Acertos: ${missionQuizState.score}/${total}`;
+          if (nextBtn) nextBtn.hidden = false;
+        });
+      });
+    }
+  }
+
+  function finishMissionQuiz(timedOut = false) {
+    if (missionQuizState.finished) return;
+    missionQuizState.finished = true;
+    stopMissionQuizTimer();
+
+    const elapsedSec = Math.min(
+      MISSION_QUIZ_DURATION_SEC,
+      Math.max(1, Math.round((Date.now() - missionQuizState.startedAtMs) / 1000))
+    );
+    const total = missionQuizState.questions.length || 5;
+    // Fill unanswered questions if time ran out
+    for (let i = missionQuizState.answers.length; i < total; i++) {
+      const q = missionQuizState.questions[i];
+      if (q) {
+        missionQuizState.answers.push({
+          question: q.question,
+          options: q.options,
+          picked: -1,
+          correctIndex: q.correctIndex,
+          isCorrect: false,
+          explanation: q.explanation || ""
+        });
+      }
+    }
+
+    const passed = missionQuizState.score >= missionQuizState.minScore && !timedOut;
+    const passedEvenOnTimeout = missionQuizState.score >= missionQuizState.minScore;
+    const didPass = passed || passedEvenOnTimeout;
+
+    const activeEl = document.getElementById("mission-quiz-active");
+    const resultEl = document.getElementById("mission-quiz-result");
+    if (activeEl) activeEl.hidden = true;
+    if (resultEl) resultEl.hidden = false;
+
+    const emojiEl = document.getElementById("mission-quiz-result-emoji");
+    const titleEl = document.getElementById("mission-quiz-result-title");
+    const subEl = document.getElementById("mission-quiz-result-sub");
+    const scoreEl = document.getElementById("mission-quiz-result-score");
+    const timeEl = document.getElementById("mission-quiz-result-time");
+    const reviewEl = document.getElementById("mission-quiz-review-list");
+
+    if (emojiEl) emojiEl.textContent = didPass ? "🏆" : timedOut ? "⌛" : "💡";
+    if (titleEl) {
+      titleEl.textContent = didPass
+        ? "Desafio de Quiz Concluído!"
+        : timedOut
+        ? "Tempo esgotado!"
+        : "Quase lá — tente mais uma vez!";
+    }
+    if (subEl) {
+      subEl.textContent = didPass
+        ? `Você acertou ${missionQuizState.score} de ${total} perguntas sobre "${missionQuizState.notebookTitle}" dentro dos 3 minutos!`
+        : `Você precisava de ${missionQuizState.minScore}/${total} acertos. Revise rapidinho abaixo e tente de novo com novas perguntas!`;
+    }
+    if (scoreEl) scoreEl.textContent = `Acertos: ${missionQuizState.score} / ${total}`;
+    if (timeEl) timeEl.textContent = `Tempo: ${fmtGameSec(elapsedSec)} / 03:00`;
+
+    if (reviewEl) {
+      reviewEl.innerHTML = missionQuizState.answers
+        .map((a, idx) => {
+          const pickedText = a.picked >= 0 ? a.options[a.picked] : "(Sem resposta — tempo esgotado)";
+          const correctText = a.options[a.correctIndex] || "";
+          return `<div class="p-2.5 rounded-lg border ${
+            a.isCorrect ? "bg-success/10 border-success/35" : "bg-error/5 border-error/30"
+          } flex flex-col gap-1 text-[12px]">
+            <p class="font-medium">${idx + 1}. ${escapeHtml(a.question)}</p>
+            <p class="${a.isCorrect ? "text-success" : "text-error"}">Sua resposta: ${escapeHtml(pickedText)}</p>
+            ${!a.isCorrect ? `<p class="text-success font-medium">Correta: ${escapeHtml(correctText)}</p>` : ""}
+            ${a.explanation ? `<p class="text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(a.explanation)}</p>` : ""}
+          </div>`;
+        })
+        .join("");
+    }
+
+    if (didPass) {
+      const proofs = ensureMissionProofsObj();
+      const alreadyPassedPortal = proofs.quizzes.some(
+        (x) => x && Number(x.portalLevel) === missionQuizState.portalLevel && x.passed && Number(x.score) >= missionQuizState.minScore
+      );
+      proofs.quizzes.unshift({
+        id: "mq_" + uid(),
+        portalLevel: missionQuizState.portalLevel,
+        notebookId: missionQuizState.notebookId,
+        notebookTitle: missionQuizState.notebookTitle,
+        score: missionQuizState.score,
+        total,
+        timeSec: elapsedSec,
+        passed: true,
+        date: todayKey()
+      });
+      proofs.quizzes = proofs.quizzes.slice(0, 40);
+      addXP(alreadyPassedPortal ? 25 : 60, Math.max(1, Math.round(elapsedSec / 60)), `Quiz Relâmpago: ${missionQuizState.notebookTitle}`);
+      scheduleSave();
+      renderXPView();
+      renderHeaderAndDashboard();
+      showToast(`🏆 Quiz concluído (${missionQuizState.score}/${total})! Requisito da missão atualizado!`);
+    }
+  }
+
+  async function startMissionQuizRun() {
+    const startBtn = document.getElementById("mission-quiz-start-btn");
+    const loadingEl = document.getElementById("mission-quiz-loading");
+    const sel = document.getElementById("mission-quiz-notebook-select");
+    const eligible = getNotebooksEligibleForQuiz();
+    const chosen = eligible.find((x) => sel && x.nb.id === sel.value) || eligible[0] || null;
+
+    const nbTitle = chosen ? chosen.nb.title : "Aprendizagem & Memória";
+    const nbCat = chosen ? chosen.nb.category || "Geral" : "Cognição";
+    const nbContent = chosen ? chosen.text : "";
+
+    if (startBtn) startBtn.disabled = true;
+    if (loadingEl) loadingEl.hidden = false;
+
+    let questions = null;
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+      const res = await fetch("/api/notebook-quiz", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          notebookTitle: nbTitle,
+          category: nbCat,
+          content: nbContent,
+          count: 5
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.questions) && data.questions.length >= 3) {
+          questions = data.questions;
+        }
+      }
+    } catch (err) {
+      console.warn("Mission quiz fetch fallback:", err);
+    }
+
+    if (!questions) {
+      questions = buildClientFallbackQuiz(nbTitle, nbContent, 5);
+    }
+
+    if (loadingEl) loadingEl.hidden = true;
+    if (startBtn) startBtn.disabled = false;
+
+    missionQuizState.notebookId = chosen ? chosen.nb.id : null;
+    missionQuizState.notebookTitle = nbTitle;
+    missionQuizState.questions = questions;
+    missionQuizState.currentIndex = 0;
+    missionQuizState.answers = [];
+    missionQuizState.score = 0;
+    missionQuizState.finished = false;
+    missionQuizState.startedAtMs = Date.now();
+
+    const setupEl = document.getElementById("mission-quiz-setup");
+    const activeEl = document.getElementById("mission-quiz-active");
+    if (setupEl) setupEl.hidden = true;
+    if (activeEl) activeEl.hidden = false;
+
+    const timerEl = document.getElementById("mission-quiz-timer");
+    const barEl = document.getElementById("mission-quiz-timer-bar");
+    if (timerEl) timerEl.classList.remove("text-error", "animate-pulse");
+    if (barEl) {
+      barEl.style.width = "100%";
+      barEl.classList.remove("bg-error");
+    }
+
+    renderMissionQuizQuestion();
+    updateMissionQuizClockUI();
+    stopMissionQuizTimer();
+    missionQuizState.timerId = setInterval(updateMissionQuizClockUI, 250);
+  }
+
+  function initMissionChallengeModals() {
+    // 1. "3 Coisas que Você Aprendeu" modal
+    const learnModal = document.getElementById("mission-learnings-modal");
+    const closeLearnBtn = document.getElementById("close-mission-learnings-btn");
+    const cancelLearnBtn = document.getElementById("cancel-mission-learnings-btn");
+    const learnRecBtn = document.getElementById("mission-learnings-record-btn");
+    const learnForm = document.getElementById("mission-learnings-form");
+
+    if (closeLearnBtn) closeLearnBtn.addEventListener("click", closeMissionLearningsModal);
+    if (cancelLearnBtn) cancelLearnBtn.addEventListener("click", closeMissionLearningsModal);
+    if (learnModal) {
+      learnModal.addEventListener("click", (e) => {
+        if (e.target === learnModal) closeMissionLearningsModal();
+      });
+    }
+    if (learnRecBtn) {
+      learnRecBtn.addEventListener("click", () => toggleVoiceRecording("mission_learnings"));
+    }
+    if (learnForm) {
+      learnForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const items = [
+          (document.getElementById("mission-learning-1")?.value || "").trim(),
+          (document.getElementById("mission-learning-2")?.value || "").trim(),
+          (document.getElementById("mission-learning-3")?.value || "").trim()
+        ];
+        if (items.some((t) => t.length < 4)) {
+          showToast("Escreva ou fale os 3 aprendizados (pelo menos uma frase curta em cada).");
+          return;
+        }
+        const proofs = ensureMissionProofsObj();
+        const existingIdx = proofs.learnings.findIndex((x) => x && Number(x.portalLevel) === missionLearningsPortalLevel);
+        const record = {
+          id: existingIdx >= 0 ? proofs.learnings[existingIdx].id : "ml_" + uid(),
+          portalLevel: missionLearningsPortalLevel,
+          items,
+          date: todayKey()
+        };
+        const isFirstTime = existingIdx < 0;
+        if (existingIdx >= 0) proofs.learnings[existingIdx] = record;
+        else proofs.learnings.unshift(record);
+
+        // Optionally append to today's Diary!
+        const saveDiary = !!document.getElementById("mission-learning-save-diary")?.checked;
+        if (saveDiary) {
+          if (!state.journal || !state.journal.entries) state.journal = { entries: {}, customMoods: [] };
+          const dk = todayKey();
+          const cur = state.journal.entries[dk] || { title: "", mood: "", moods: [], body: "", highlight: "", updatedAt: "" };
+          const block = `✨ 3 coisas que aprendi (Missão Nível ${missionLearningsPortalLevel}):\n1. ${items[0]}\n2. ${items[1]}\n3. ${items[2]}`;
+          if (!(cur.body || "").includes(items[0])) {
+            cur.body = cur.body && cur.body.trim() ? `${cur.body.trim()}\n\n${block}` : block;
+          }
+          cur.updatedAt = new Date().toISOString();
+          state.journal.entries[dk] = cur;
+          if (typeof completeHabitAuto === "function") completeHabitAuto("diario", "3 aprendizados registrados");
+        }
+
+        if (isFirstTime) {
+          addXP(40, 2, `Desafio: 3 aprendizados (Nível ${missionLearningsPortalLevel})`);
+        }
+        scheduleSave();
+        renderXPView();
+        renderHeaderAndDashboard();
+        closeMissionLearningsModal();
+        showToast(
+          isFirstTime
+            ? "✨ 3 aprendizados registrados (+40 XP)! Requisito concluído!"
+            : "✨ Aprendizados atualizados com sucesso!"
+        );
+      });
+    }
+
+    // 2. "Quiz Relâmpago dos Cadernos (3 minutos)" modal
+    const quizModal = document.getElementById("mission-quiz-modal");
+    const closeQuizBtn = document.getElementById("close-mission-quiz-btn");
+    const cancelQuizBtn = document.getElementById("cancel-mission-quiz-btn");
+    const randomNbBtn = document.getElementById("mission-quiz-random-btn");
+    const goNbsBtn = document.getElementById("mission-quiz-go-notebooks-btn");
+    const startQuizBtn = document.getElementById("mission-quiz-start-btn");
+    const nextQuizBtn = document.getElementById("mission-quiz-next-btn");
+    const retryQuizBtn = document.getElementById("mission-quiz-retry-btn");
+    const doneQuizBtn = document.getElementById("mission-quiz-done-btn");
+
+    if (closeQuizBtn) closeQuizBtn.addEventListener("click", closeMissionQuizModal);
+    if (cancelQuizBtn) cancelQuizBtn.addEventListener("click", closeMissionQuizModal);
+    if (doneQuizBtn) doneQuizBtn.addEventListener("click", closeMissionQuizModal);
+    if (goNbsBtn) {
+      goNbsBtn.addEventListener("click", () => {
+        closeMissionQuizModal();
+        navigateTo("cadernos");
+      });
+    }
+    if (randomNbBtn) {
+      randomNbBtn.addEventListener("click", () => {
+        const eligible = getNotebooksEligibleForQuiz();
+        const sel = document.getElementById("mission-quiz-notebook-select");
+        if (!eligible.length || !sel) return;
+        const pool = eligible.length > 1 ? eligible.filter((x) => x.nb.id !== sel.value) : eligible;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        sel.value = pick.nb.id;
+        if (typeof sel._rbSyncLabel === "function") sel._rbSyncLabel();
+        sel.dispatchEvent(new Event("change"));
+        showToast(`🎲 Sorteado: "${pick.nb.title}"`);
+      });
+    }
+    if (startQuizBtn) {
+      startQuizBtn.addEventListener("click", startMissionQuizRun);
+    }
+    if (nextQuizBtn) {
+      nextQuizBtn.addEventListener("click", () => {
+        missionQuizState.currentIndex++;
+        if (missionQuizState.currentIndex >= missionQuizState.questions.length) {
+          finishMissionQuiz(false);
+        } else {
+          renderMissionQuizQuestion();
+        }
+      });
+    }
+    if (retryQuizBtn) {
+      retryQuizBtn.addEventListener("click", () => {
+        openMissionQuizModal(missionQuizState.portalLevel, missionQuizState.minScore);
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (learnModal && !learnModal.hidden) closeMissionLearningsModal();
+      }
+    });
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
@@ -19085,6 +20132,7 @@
   initThemeEffectsEngine();
   initXPRewardsView();
   initXpRedeemModal();
+  initMissionChallengeModals();
   initWelcomeSplashAndDailyFocus();
   initTypingTrainer();
   initSudoku();
