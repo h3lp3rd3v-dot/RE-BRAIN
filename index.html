@@ -3044,9 +3044,10 @@
 
             <form id="xp-new-reward-form" hidden class="grid grid-cols-1 sm:grid-cols-12 gap-2 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-vibrant-rose/30">
               <input id="xp-reward-emoji" type="text" maxlength="4" value="🎁" title="Emoji" class="sm:col-span-1 text-center rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2 py-2">
-              <input id="xp-reward-title" type="text" required placeholder="Ex.: Comprar um doce, Liberar compra de R$ 50..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-              <input id="xp-reward-cost" type="number" min="10" max="100000" step="10" required value="250" placeholder="XP" title="Custo em XP" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-2">
-              <input id="xp-reward-note" type="text" placeholder="Valor / detalhe (ex.: R$ 50)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
+              <input id="xp-reward-title" type="text" required placeholder="Ex.: Comprar um doce, Liberar compra de R$ 50..." class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+              <input id="xp-reward-cost" type="number" min="10" max="100000" step="50" required value="800" placeholder="XP" title="Custo em XP" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2.5 py-2">
+              <input id="xp-reward-min-level" type="number" min="1" max="50" step="1" value="2" placeholder="Nível" title="Nível mínimo para liberar" class="sm:col-span-1 text-center rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-body-md px-2 py-2">
+              <input id="xp-reward-note" type="text" placeholder="Detalhe (ex.: R$ 50)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-2.5 py-2">
               <button type="submit" class="sm:col-span-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm px-3 py-2 hover:opacity-90 cursor-pointer">Adicionar</button>
             </form>
 
@@ -4704,6 +4705,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=8"></script>
-  <script src="/static/app.js?v=45"></script>
+  <script src="/static/app.js?v=46"></script>
 </body>
 </html>

@@ -630,15 +630,31 @@
     if (typeof state.customThemeCursor !== "boolean") state.customThemeCursor = true;
     if (typeof state.themeAmbientAnimations !== "boolean") state.themeAmbientAnimations = true;
     if (!Array.isArray(state.bugReports)) state.bugReports = [];
+    const DEFAULT_XP_REWARDS_V2 = [
+      { id: "rew_doce", emoji: "🍫", title: "Comprar um doce especial", cost: 800, minLevel: 2, note: "Sobremesa ou chocolate" },
+      { id: "rew_filme", emoji: "🎬", title: "Noite de filme ou série sem culpa", cost: 1400, minLevel: 3, note: "Descanso merecido" },
+      { id: "rew_cafe", emoji: "☕", title: "Café especial ou bubble tea", cost: 2200, minLevel: 4, note: "Mimo da tarde" },
+      { id: "rew_50", emoji: "🛍️", title: "Liberar compra de até R$ 50", cost: 3500, minLevel: 5, note: "Até R$ 50" },
+      { id: "rew_livro", emoji: "📚", title: "Comprar um livro novo", cost: 5000, minLevel: 6, note: "Para a estante" },
+      { id: "rew_100", emoji: "✨", title: "Mimo ou produto de até R$ 100", cost: 7500, minLevel: 7, note: "Até R$ 100" }
+    ];
     if (!Array.isArray(state.xpRewards)) {
-      state.xpRewards = [
-        { id: "rew_doce", emoji: "🍫", title: "Comprar um doce especial", cost: 150, note: "Sobremesa ou chocolate" },
-        { id: "rew_filme", emoji: "🎬", title: "Noite de filme ou série sem culpa", cost: 200, note: "Descanso merecido" },
-        { id: "rew_cafe", emoji: "☕", title: "Café especial ou bubble tea", cost: 250, note: "Mimo da tarde" },
-        { id: "rew_50", emoji: "🛍️", title: "Liberar compra de até R$ 50", cost: 500, note: "Até R$ 50" },
-        { id: "rew_livro", emoji: "📚", title: "Comprar um livro novo", cost: 600, note: "Para a estante" },
-        { id: "rew_100", emoji: "✨", title: "Mimo ou produto de até R$ 100", cost: 1000, note: "Até R$ 100" }
-      ];
+      state.xpRewards = DEFAULT_XP_REWARDS_V2.map((r) => ({ ...r }));
+      state.xpRewardsBalanceVersion = 2;
+    } else if ((Number(state.xpRewardsBalanceVersion) || 0) < 2) {
+      // One-time rebalance for untouched legacy default rewards so each new level unlocks 1 reward
+      const v2ById = new Map(DEFAULT_XP_REWARDS_V2.map((r) => [r.id, r]));
+      state.xpRewards.forEach((r) => {
+        if (!r) return;
+        const spec = v2ById.get(r.id);
+        if (spec) {
+          r.cost = spec.cost;
+          r.minLevel = spec.minLevel;
+        } else if (!r.minLevel) {
+          r.minLevel = 1;
+        }
+      });
+      state.xpRewardsBalanceVersion = 2;
     }
     if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
     if (!Array.isArray(state.xpLog)) state.xpLog = [];
@@ -1459,25 +1475,49 @@
   }
 
   // ==================== PROGRESSIVE LEVEL CURVE & ASCENSION MISSIONS ====================
+  // Calibrada para ~330–370 XP/dia de uso consistente (hábitos + jogos + foco + diário):
+  // Nível 2 (~3 dias), Nível 3 (~7 dias), Nível 4 (~14 dias), Nível 5 (~21 dias), Nível 6 (~30 dias)...
   const LEVEL_XP_TABLE = [
-    0,      // Nível 1
-    500,    // Nível 2 (+500)
-    1200,   // Nível 3 (+700)  -> Portal I
-    2100,   // Nível 4 (+900)
-    3200,   // Nível 5 (+1100) -> Portal II
-    4500,   // Nível 6 (+1300)
-    6000,   // Nível 7 (+1500)
-    7800,   // Nível 8 (+1800) -> Portal III
-    9800,   // Nível 9 (+2000)
-    12000,  // Nível 10 (+2200) -> Portal IV
-    14500,  // Nível 11 (+2500)
-    17500   // Nível 12 (+3000) -> Portal V (depois: Elo Estrela infinito +3500/nível!)
+    0,      // Nível 1 (início)
+    1000,   // Nível 2 (+1.000 · ~3 dias)
+    2500,   // Nível 3 (+1.500 · ~7 dias)   -> Portal I
+    5000,   // Nível 4 (+2.500 · ~14 dias)
+    7800,   // Nível 5 (+2.800 · ~21 dias)  -> Portal II
+    11200,  // Nível 6 (+3.400 · ~30 dias)
+    15200,  // Nível 7 (+4.000 · ~42 dias)
+    20000,  // Nível 8 (+4.800 · ~55 dias)  -> Portal III
+    25600,  // Nível 9 (+5.600 · ~70 dias)
+    32000,  // Nível 10 (+6.400 · ~90 dias) -> Portal IV
+    39500,  // Nível 11 (+7.500 · ~110 dias)
+    48000   // Nível 12 (+8.500 · ~135 dias) -> Portal V (depois: Elo Estrela infinito +10.000/nível!)
+  ];
+
+  const LEVEL_EST_DAYS = [
+    "Início",
+    "~3 dias",
+    "~7 dias",
+    "~14 dias",
+    "~21 dias",
+    "~30 dias",
+    "~42 dias",
+    "~55 dias",
+    "~70 dias",
+    "~90 dias",
+    "~110 dias",
+    "~135 dias"
   ];
 
   function xpRequiredForLevel(lvl) {
     const n = Math.max(1, Math.floor(Number(lvl) || 1));
     if (n <= LEVEL_XP_TABLE.length) return LEVEL_XP_TABLE[n - 1];
-    return LEVEL_XP_TABLE[LEVEL_XP_TABLE.length - 1] + (n - LEVEL_XP_TABLE.length) * 3500;
+    return LEVEL_XP_TABLE[LEVEL_XP_TABLE.length - 1] + (n - LEVEL_XP_TABLE.length) * 10000;
+  }
+
+  function getEstimatedDaysLabelForLevel(lvl) {
+    const n = Math.max(1, Math.floor(Number(lvl) || 1));
+    if (n <= LEVEL_EST_DAYS.length) return LEVEL_EST_DAYS[n - 1];
+    const extraStars = n - LEVEL_EST_DAYS.length;
+    return `~${135 + extraStars * 28} dias`;
   }
 
   function getCurrentWeekStamp() {
@@ -18486,26 +18526,50 @@
         .join("");
     }
 
-    // 1. Rewards Grid
+    // 1. Rewards Grid (progressive unlock by level + XP cost)
     const gridEl = document.getElementById("xp-rewards-grid");
     if (gridEl) {
-      const rewards = (state.xpRewards || []).slice().sort((a, b) => (Number(a.cost) || 0) - (Number(b.cost) || 0));
+      const rewards = (state.xpRewards || [])
+        .slice()
+        .sort((a, b) => (Number(a.minLevel) || 1) - (Number(b.minLevel) || 1) || (Number(a.cost) || 0) - (Number(b.cost) || 0));
       gridEl.innerHTML = rewards.length
         ? rewards
             .map((r) => {
               const cost = Math.max(1, Number(r.cost) || 100);
+              const minLvl = Math.max(1, Number(r.minLevel) || 1);
+              const levelUnlocked = level >= minLvl;
               const canAfford = xpAvail >= cost;
+              const canRedeem = levelUnlocked && canAfford;
               const pct = Math.min(100, Math.round((xpAvail / cost) * 100));
               const missing = Math.max(0, cost - xpAvail);
+              const statusRight = !levelUnlocked
+                ? `🔒 Libera no Nível ${minLvl}`
+                : canAfford
+                ? "Liberado! ✨"
+                : `Faltam ${missing.toLocaleString("pt-BR")} XP`;
+              const btnLabel = !levelUnlocked
+                ? `🔒 Desbloqueia no Nível ${minLvl}`
+                : canAfford
+                ? "Resgatar recompensa ✨"
+                : `Bloqueado (${pct}%)`;
               return `<div class="p-4 rounded-xl border flex flex-col justify-between gap-3 transition-colors ${
-                canAfford
+                canRedeem
                   ? "bg-light-primary-container/25 dark:bg-dark-primary-container/25 border-vibrant-rose/45"
+                  : !levelUnlocked
+                  ? "bg-light-surface-container/60 dark:bg-dark-surface-container/60 border-light-outline-variant dark:border-dark-outline-variant opacity-80"
                   : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
               }">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex items-start gap-2.5 min-w-0">
-                    <span class="text-2xl leading-none shrink-0 mt-0.5">${escapeHtml(r.emoji || "🎁")}</span>
+                    <span class="text-2xl leading-none shrink-0 mt-0.5 ${levelUnlocked ? "" : "grayscale opacity-75"}">${escapeHtml(r.emoji || "🎁")}</span>
                     <div class="min-w-0">
+                      <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                        <span class="font-mono text-[10px] px-2 py-0.5 rounded-full ${
+                          levelUnlocked
+                            ? "bg-success/15 text-success"
+                            : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant"
+                        }">${levelUnlocked ? `🔓 Nível ${minLvl} ✓` : `🔒 Nível ${minLvl}`}</span>
+                      </div>
                       <h3 class="font-title text-title-md leading-snug">${escapeHtml(r.title)}</h3>
                       ${r.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(r.note)}</p>` : ""}
                     </div>
@@ -18518,16 +18582,16 @@
                 <div class="flex flex-col gap-1.5">
                   <div class="flex items-center justify-between text-[11px] font-mono">
                     <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${cost.toLocaleString("pt-BR")} XP</span>
-                    <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${canAfford ? "Liberado! ✨" : `Faltam ${missing.toLocaleString("pt-BR")} XP`}</span>
+                    <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">${statusRight}</span>
                   </div>
                   <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
-                    <div class="h-full rounded-full ${canAfford ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${pct}%"></div>
+                    <div class="h-full rounded-full ${canRedeem ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${levelUnlocked ? pct : Math.min(pct, 100)}%"></div>
                   </div>
-                  <button type="button" data-redeem-reward="${escapeHtml(r.id)}" ${canAfford ? "" : "disabled"} class="mt-1 w-full py-2 px-3 rounded-md font-label text-label-sm transition-opacity ${
-                canAfford
+                  <button type="button" data-redeem-reward="${escapeHtml(r.id)}" ${canRedeem ? "" : "disabled"} class="mt-1 w-full py-2 px-3 rounded-md font-label text-label-sm transition-opacity ${
+                canRedeem
                   ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 cursor-pointer"
-                  : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant opacity-55 cursor-not-allowed"
-              }">${canAfford ? "Resgatar recompensa ✨" : `Bloqueado (${pct}%)`}</button>
+                  : "bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant opacity-60 cursor-not-allowed"
+              }">${btnLabel}</button>
                 </div>
               </div>`;
             })
@@ -18538,6 +18602,11 @@
         btn.addEventListener("click", () => {
           const r = (state.xpRewards || []).find((x) => x.id === btn.dataset.redeemReward);
           if (!r) return;
+          const minLvl = Math.max(1, Number(r.minLevel) || 1);
+          if (level < minLvl) {
+            showToast(`🔒 Esta recompensa desbloqueia ao atingir o Nível ${minLvl}!`);
+            return;
+          }
           const cost = Math.max(1, Number(r.cost) || 100);
           if (getXpAvailable() < cost) {
             showToast("XP disponível insuficiente para esta recompensa.");
@@ -18562,6 +18631,12 @@
     if (trackEl) {
       const maxLvl = Math.max(15, level + 4);
       const isPortalLvl = (lv) => FIXED_PORTAL_LEVELS.includes(lv) || (lv >= 15 && lv % 5 === 0);
+      const rewardsByLvl = new Map();
+      (state.xpRewards || []).forEach((r) => {
+        const ml = Math.max(1, Number(r.minLevel) || 1);
+        if (!rewardsByLvl.has(ml)) rewardsByLvl.set(ml, []);
+        rewardsByLvl.get(ml).push(r);
+      });
       let html = "";
       for (let l = 1; l <= maxLvl; l++) {
         const req = xpRequiredForLevel(l);
@@ -18569,6 +18644,8 @@
         const isCurrent = l === level;
         const portal = isPortalLvl(l);
         const portalDone = portal && earnedMap.has(`portal_${l}`);
+        const estDays = getEstimatedDaysLabelForLevel(l);
+        const lvlRewards = rewardsByLvl.get(l) || [];
         html += `<div class="p-3 rounded-lg border flex flex-col gap-1 ${
           isCurrent
             ? "bg-light-primary-container dark:bg-dark-primary-container border-vibrant-rose text-light-on-primary-container dark:text-dark-on-primary-container"
@@ -18581,7 +18658,12 @@
             <span class="font-mono text-[10px]">${isCurrent ? "★ Atual" : portalDone ? "🏅" : reached ? "✓" : portal ? "🔒 Portal" : "🔒"}</span>
           </div>
           <span class="font-body text-[12px] font-medium truncate">${escapeHtml(getLevelTitle(l))}</span>
-          <span class="font-mono text-[11px] opacity-80">${req.toLocaleString("pt-BR")} XP</span>
+          <span class="font-mono text-[11px] opacity-85">${req.toLocaleString("pt-BR")} XP · ${estDays}</span>
+          ${
+            lvlRewards.length
+              ? `<span class="font-body text-[10px] truncate text-light-primary dark:text-soft-neon-pink">🎁 ${escapeHtml(lvlRewards[0].emoji || "")} ${escapeHtml(lvlRewards[0].title)}</span>`
+              : ""
+          }
         </div>`;
       }
       trackEl.innerHTML = html;
@@ -18681,18 +18763,21 @@
         e.preventDefault();
         const emoji = (document.getElementById("xp-reward-emoji")?.value || "").trim() || "🎁";
         const title = (document.getElementById("xp-reward-title")?.value || "").trim();
-        const cost = Math.max(10, parseInt(document.getElementById("xp-reward-cost")?.value || "100", 10) || 100);
+        const cost = Math.max(10, parseInt(document.getElementById("xp-reward-cost")?.value || "800", 10) || 800);
+        const minLevel = Math.max(1, parseInt(document.getElementById("xp-reward-min-level")?.value || "1", 10) || 1);
         const note = (document.getElementById("xp-reward-note")?.value || "").trim();
         if (!title) return;
         if (!Array.isArray(state.xpRewards)) state.xpRewards = [];
-        state.xpRewards.push({ id: "rew_" + uid(), emoji, title, cost, note });
+        state.xpRewards.push({ id: "rew_" + uid(), emoji, title, cost, minLevel, note });
         scheduleSave();
         renderXPView();
         form.reset();
         const emojiEl = document.getElementById("xp-reward-emoji");
         if (emojiEl) emojiEl.value = "🎁";
+        const minLvlEl = document.getElementById("xp-reward-min-level");
+        if (minLvlEl) minLvlEl.value = "2";
         form.hidden = true;
-        showToast(`Recompensa "${emoji} ${title}" (${cost} XP) criada!`);
+        showToast(`Recompensa "${emoji} ${title}" (${cost.toLocaleString("pt-BR")} XP · Nível ${minLevel}) criada!`);
       });
     }
   }
