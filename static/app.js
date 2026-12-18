@@ -6250,9 +6250,9 @@
     renderAgendaTasks();
   }
 
-  async function addAgendaTask({ title, due, dueTime, notes, priority, category }) {
+  async function addAgendaTask({ title, due, dueTime, notes, priority, category, silent = false }) {
     const cleanTitle = (title || "").trim();
-    if (!cleanTitle) return;
+    if (!cleanTitle) return null;
     const prio = Math.min(5, Math.max(1, Number(priority) || 3));
     const allCats = getAllTaskCategories();
     const cat = allCats[category] ? category : "outros";
@@ -6268,13 +6268,14 @@
         body: JSON.stringify(payload)
       });
       if (res.ok) {
-        if (res.data && res.data.id) {
-          setTaskMeta(res.data.id, { priority: prio, category: cat, dueTime: timeVal });
+        const createdId = (res.data && res.data.id) || "";
+        if (createdId) {
+          setTaskMeta(createdId, { priority: prio, category: cat, dueTime: timeVal });
           scheduleSave();
         }
-        showToast(`Tarefa "${cleanTitle}" salva no Google Tarefas ✓`);
+        if (!silent) showToast(`Tarefa "${cleanTitle}" salva no Google Tarefas ✓`);
         await fetchGoogleTasks();
-        return;
+        return createdId ? { id: createdId, isGoogle: true } : null;
       }
     }
 
@@ -6294,7 +6295,8 @@
     setTaskMeta(newId, { priority: prio, category: cat, dueTime: timeVal });
     scheduleSave();
     renderAgendaTasks();
-    showToast(`Tarefa "${cleanTitle}" adicionada ✓`);
+    if (!silent) showToast(`Tarefa "${cleanTitle}" adicionada ✓`);
+    return { id: newId, isGoogle: false };
   }
 
   async function toggleAgendaTask(id, isGoogle) {
@@ -18508,21 +18510,76 @@
         if (e.target === planModal) closePlanModal();
       });
     }
+    const guessCategoryForFocus = (text) => {
+      const s = String(text || "").toLowerCase();
+      if (/curso|estud|prova|aula|ingl[eê]s|franc[eê]s|ler|livro|faculdade|mackenzie/.test(s)) return "estudo";
+      if (/trabalho|reuni[aã]o|cliente|projeto|entrega|relat[oó]rio/.test(s)) return "trabalho";
+      if (/pagar|boleto|banco|conta|invest|financ|fatura/.test(s)) return "financeiro";
+      if (/casa|lavar|limpar|mercado|compra|organizar/.test(s)) return "casa";
+      if (/m[eé]dic|dentist|treino|academia|corrida|sa[uú]de|exame/.test(s)) return "saude";
+      if (/skincare|cabelo|unha|cuidado|descanso/.test(s)) return "cuidado";
+      return "outros";
+    };
+
     if (planForm) {
-      planForm.addEventListener("submit", (e) => {
+      planForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const clean = (planInp?.value || "").trim();
         if (!clean) {
           planInp?.focus();
           return;
         }
+        const tom = tomorrowKey();
         if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
-        state.dailyFocusByDate[tomorrowKey()] = clean;
+        if (!state.dailyFocusTaskIds || typeof state.dailyFocusTaskIds !== "object") state.dailyFocusTaskIds = {};
+        state.dailyFocusByDate[tom] = clean;
+
+        // Ensure Google Tasks is initialized if user has Google connected
+        if (!gtasksEnabled && (getGoogleCalendarToken() || state.googleRefreshToken)) {
+          try {
+            await fetchGoogleTasks();
+          } catch {}
+        }
+
+        const taskTitle = `🎯 ${clean}`;
+        const taskNotes = "Foco principal do dia (definido no ritual noturno)";
+        const guessedCat = guessCategoryForFocus(clean);
+        const existingRef = state.dailyFocusTaskIds[tom];
+        const stillExists =
+          existingRef &&
+          (existingRef.isGoogle
+            ? gtasksEnabled && gtasksCache.some((t) => t.id === existingRef.id)
+            : (state.agendaTasks || []).some((t) => t.id === existingRef.id));
+
+        if (stillExists) {
+          await updateAgendaTask(existingRef.id, existingRef.isGoogle, {
+            title: taskTitle,
+            due: tom,
+            dueTime: "",
+            notes: taskNotes,
+            priority: 5,
+            category: guessedCat
+          });
+        } else {
+          const created = await addAgendaTask({
+            title: taskTitle,
+            due: tom,
+            dueTime: "",
+            notes: taskNotes,
+            priority: 5,
+            category: guessedCat,
+            silent: true
+          });
+          if (created && created.id) {
+            state.dailyFocusTaskIds[tom] = created;
+          }
+        }
+
         scheduleSave();
         completeHabitAuto("planejar_noite", `Foco de amanhã: ${clean}`);
         renderHabits();
         closePlanModal();
-        showToast(`Foco de amanhã definido: "${clean}" 🌙 (Hábito concluído!)`);
+        showToast(`Foco de amanhã salvo e adicionado em Tarefas com prioridade máxima (5/5) 🎯`);
       });
     }
 
