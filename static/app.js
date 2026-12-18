@@ -39,6 +39,12 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   }
 
+  function tomorrowKey() {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
   function formatMinutesExact(minsFloat, alwaysShowSeconds = false) {
     const totalSec = Math.max(0, Math.round((Number(minsFloat) || 0) * 60));
     const h = Math.floor(totalSec / 3600);
@@ -548,8 +554,11 @@
       { id: "h_exercicio", name: "Exercício físico do dia", icon: "fitness_center", autoKey: "exercicio", nav: "exercicios", custom: false },
       { id: "h_skincare", name: "Skincare · Manhã", icon: "wb_sunny", autoKey: "skincare_am", nav: "skincare", custom: false },
       { id: "h_skincare_pm", name: "Skincare · Noite", icon: "bedtime", autoKey: "skincare_pm", nav: "skincare", custom: false },
-      { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false }
+      { id: "h_hobby", name: "Prática de Hobbies (Canto, Tarot...)", icon: "palette", autoKey: "hobby", nav: "hobbies", custom: false },
+      { id: "h_planejar_noite", name: "Planejar foco de amanhã (à noite)", icon: "nights_stay", autoKey: "planejar_noite", nav: "visao-geral", custom: false }
     ];
+    if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
+    if (typeof state.showWelcomeSplash !== "boolean") state.showWelcomeSplash = true;
     requiredAutoHabits.forEach((h) => {
       if (!state.habits.items.some((x) => x.autoKey === h.autoKey)) {
         state.habits.items.push(h);
@@ -812,6 +821,37 @@
     return { url: dataUrl, storagePath: null, bucket: null };
   }
 
+  /**
+   * Physically remove a file from Supabase Storage (rebrain-media / rebrain-audio) when deleted in the UI.
+   */
+  async function deleteStorageFile(storagePath, bucket = "rebrain-media") {
+    if (!storagePath || !supabaseClient || !currentUser) return;
+    try {
+      await supabaseClient.storage.from(bucket || "rebrain-media").remove([storagePath]);
+    } catch (err) {
+      console.warn("[Re-Brain] Não foi possível remover arquivo do Storage:", storagePath, err);
+    }
+  }
+
+  async function deleteStorageFilesByBucket(items = []) {
+    if (!supabaseClient || !currentUser || !Array.isArray(items) || !items.length) return;
+    const grouped = {};
+    items.forEach((it) => {
+      if (!it || !it.storagePath) return;
+      const b = it.bucket || "rebrain-media";
+      if (!grouped[b]) grouped[b] = [];
+      grouped[b].push(it.storagePath);
+    });
+    for (const [bucket, paths] of Object.entries(grouped)) {
+      if (!paths.length) continue;
+      try {
+        await supabaseClient.storage.from(bucket).remove(paths);
+      } catch (err) {
+        console.warn("[Re-Brain] Falha ao remover lote do Storage:", bucket, err);
+      }
+    }
+  }
+
   async function hydrateCloudAudioUrls() {
     if (!supabaseClient || !currentUser) return;
     let changed = false;
@@ -889,6 +929,24 @@
           // ignore
         }
       }
+    }
+    for (const bk of (state.reading && state.reading.books) || []) {
+      if (bk && bk.coverStoragePath) {
+        try {
+          const { data } = await supabaseClient.storage
+            .from(bk.coverBucket || "rebrain-media")
+            .createSignedUrl(bk.coverStoragePath, 60 * 60 * 12);
+          if (data && data.signedUrl) {
+            bk.coverUrl = data.signedUrl;
+            changed = true;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    if (changed && activeView === "leitura") {
+      renderReading();
     }
     if (changed && activeView === "temas") {
       renderStudio();
@@ -1137,6 +1195,7 @@
     updateWhisperBadge();
     renderAll();
     hydrateCloudAudioUrls();
+    openWelcomeSplash(false);
   }
 
   function showAuthScreen(message = "") {
@@ -1304,6 +1363,10 @@
 
     ensureStateIntegrity();
     renderAll();
+    const authOv = document.getElementById("auth-overlay");
+    if (!authOv || authOv.hidden) {
+      openWelcomeSplash(false);
+    }
   }
 
   const THEME_META_HEX = {
@@ -1945,8 +2008,9 @@
       sevenBarsEl.innerHTML = renderSevenDayBarsHtml(studySeries, { minMax: 45, showValues: false });
     }
 
-    // Keep reading summary, agenda preview & weekly habits overview synced on Visão Geral
+    // Keep reading summary, daily focus, agenda preview & weekly habits overview synced on Visão Geral
     renderReading();
+    renderHomeDailyFocus();
     renderHomeAgendaPreview();
     renderHomeWeeklyHabitsOverview();
   }
@@ -2908,6 +2972,65 @@
     }
   }
 
+  function getBookUnitMeta(b) {
+    const unit = (b && b.unit) || "pages";
+    if (unit === "location") {
+      return {
+        unit: "location",
+        label: "Posição",
+        short: "pos.",
+        plural: "posições",
+        badge: "Kindle",
+        quickSteps: [10, 50, 100],
+        maxDefault: 30000
+      };
+    }
+    if (unit === "percent") {
+      return {
+        unit: "percent",
+        label: "Progresso",
+        short: "%",
+        plural: "%",
+        badge: "%",
+        quickSteps: [1, 5, 10],
+        maxDefault: 100
+      };
+    }
+    return {
+      unit: "pages",
+      label: "Pág.",
+      short: "pág.",
+      plural: "páginas",
+      badge: "",
+      quickSteps: [1, 5, 10],
+      maxDefault: 9999
+    };
+  }
+
+  function computeBookPct(b) {
+    if (!b) return 0;
+    const unit = b.unit || "pages";
+    if (unit === "percent") {
+      return Math.min(100, Math.max(0, Math.round(Number(b.manualPct ?? b.currentPage ?? 0))));
+    }
+    if (b.totalPages) {
+      return Math.min(100, Math.max(0, Math.round(((Number(b.currentPage) || 0) / Number(b.totalPages)) * 100)));
+    }
+    return Math.min(100, Math.max(0, Math.round(Number(b.manualPct) || 0)));
+  }
+
+  function formatBookProgressLine(b) {
+    const u = getBookUnitMeta(b);
+    const bpct = computeBookPct(b);
+    if (u.unit === "percent") return `${bpct}% concluído`;
+    if (u.unit === "location") {
+      const cur = (Number(b.currentPage) || 0).toLocaleString("pt-BR");
+      const tot = b.totalPages ? Number(b.totalPages).toLocaleString("pt-BR") : "?";
+      return `Posição ${cur} / ${tot} (${bpct}%)`;
+    }
+    return `${b.currentPage || 0} / ${b.totalPages || "?"} páginas (${bpct}%)`;
+  }
+
   function renderReading() {
     if (!state.reading) state.reading = createDefaultState().reading;
     const reading = state.reading;
@@ -2935,15 +3058,14 @@
     const authorEl = document.getElementById("home-book-author");
     if (bookBox) {
       if (currentBook) {
-        const bookPct = currentBook.totalPages
-          ? Math.min(100, Math.round(((currentBook.currentPage || 0) / currentBook.totalPages) * 100))
-          : 0;
+        const bookPct = computeBookPct(currentBook);
+        const progLine = formatBookProgressLine(currentBook);
         if (authorEl) authorEl.textContent = currentBook.author ? `Lendo agora · ${currentBook.author}` : "Lendo agora";
         bookBox.innerHTML = `
           <div class="flex items-start justify-between gap-2">
             <div>
               <p class="font-title text-title-md">${escapeHtml(currentBook.title)}</p>
-              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${currentBook.currentPage || 0} / ${currentBook.totalPages || "?"} páginas (${bookPct}%)</p>
+              <p class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(progLine)}</p>
             </div>
             <button type="button" id="home-open-book-nb" class="shrink-0 font-label text-label-sm text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Caderno →</button>
           </div>
@@ -3073,17 +3195,27 @@
       booksList.innerHTML = sortedBooks.length
         ? sortedBooks
             .map((b, idx) => {
-              const bpct = b.totalPages
-                ? Math.min(100, Math.round(((b.currentPage || 0) / b.totalPages) * 100))
-                : Math.min(100, Math.max(0, Math.round(Number(b.manualPct) || 0)));
+              const u = getBookUnitMeta(b);
+              const bpct = computeBookPct(b);
               const starsVal = Number(b.stars) || 0;
               const scoreVal = b.score10 !== undefined && b.score10 !== "" && b.score10 !== null ? b.score10 : "";
               const rankBadge =
                 activeBooksSort === "rating"
                   ? `<span class="px-2 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-[11px]">#${idx + 1}</span>`
                   : "";
+              const unitBadge =
+                u.unit === "location"
+                  ? `<span class="px-1.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[10px]">📱 Kindle</span>`
+                  : u.unit === "percent"
+                  ? `<span class="px-1.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[10px]">📊 %</span>`
+                  : "";
               const coverHtml = b.coverUrl
-                ? `<img src="${escapeHtml(b.coverUrl)}" alt="Capa de ${escapeHtml(b.title)}" class="w-20 h-28 object-cover rounded-md border border-light-outline-variant dark:border-dark-outline-variant shrink-0 bg-light-surface">`
+                ? `<div class="relative w-20 h-28 shrink-0 group">
+                    <img src="${escapeHtml(b.coverUrl)}" alt="Capa de ${escapeHtml(b.title)}" class="w-20 h-28 object-cover rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface">
+                    <button type="button" data-book-remove-cover="${b.id}" title="Remover imagem da capa" class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-dark-background/85 text-white hover:bg-error flex items-center justify-center shadow cursor-pointer transition-colors">
+                      <span class="material-symbols-outlined text-[13px]">close</span>
+                    </button>
+                  </div>`
                 : `<div class="w-20 h-28 rounded-md bg-light-primary-container dark:bg-dark-primary-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-center justify-center p-2 text-center shrink-0">
                     <span class="material-symbols-outlined text-2xl text-vibrant-rose dark:text-soft-neon-pink">auto_stories</span>
                     <span class="font-label text-[10px] text-light-on-primary-container dark:text-dark-on-primary-container line-clamp-2 mt-1">${escapeHtml(b.title)}</span>
@@ -3098,6 +3230,20 @@
                 )
                 .join("");
 
+              const progressLeftLabel =
+                u.unit === "percent"
+                  ? `<span>Progresso: <strong>${bpct}%</strong></span>`
+                  : u.unit === "location"
+                  ? `<span>Posição <strong>${(Number(b.currentPage) || 0).toLocaleString("pt-BR")}</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">/ ${b.totalPages ? Number(b.totalPages).toLocaleString("pt-BR") : "?"}</span></span>`
+                  : `<span>Pág. <strong>${b.currentPage || 0}</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">/ ${b.totalPages || "?"}</span></span>`;
+
+              const quickButtonsHtml = u.quickSteps
+                .map(
+                  (inc) =>
+                    `<button type="button" data-book-addpages="${b.id}" data-add-count="${inc}" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+${inc}${u.unit === "percent" ? "%" : ""}</button>`
+                )
+                .join("");
+
               return `
               <div class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-3">
                 <div class="flex gap-3">
@@ -3107,6 +3253,7 @@
                       <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
                           ${rankBadge}
+                          ${unitBadge}
                           ${b.finishedAt && b.status === "concluido" ? `<span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Lido em ${escapeHtml(b.finishedAt)}</span>` : ""}
                         </div>
                         <h3 class="font-title text-title-md leading-snug line-clamp-2">${escapeHtml(b.title)}</h3>
@@ -3138,7 +3285,7 @@
                   b.status !== "concluido"
                     ? `<div class="flex flex-col gap-1.5">
                         <div class="flex items-center justify-between gap-2 font-mono text-mono-sm">
-                          <span>Pág. <strong>${b.currentPage || 0}</strong> <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">/ ${b.totalPages || "?"}</span></span>
+                          ${progressLeftLabel}
                           <span class="font-semibold text-light-primary dark:text-soft-neon-pink">${bpct}%</span>
                         </div>
                         <div class="w-full h-2 rounded-full bg-light-primary-container dark:bg-dark-surface overflow-hidden">
@@ -3153,12 +3300,10 @@
                     <div class="flex flex-wrap items-center gap-1.5">
                       ${
                         b.status !== "concluido"
-                          ? `<button type="button" data-book-addpages="${b.id}" data-add-count="1" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+1</button>
-                             <button type="button" data-book-addpages="${b.id}" data-add-count="5" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+5</button>
-                             <button type="button" data-book-addpages="${b.id}" data-add-count="10" class="px-2 py-1 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-[12px] hover:border-vibrant-rose cursor-pointer">+10</button>
+                          ? `${quickButtonsHtml}
                              <button type="button" data-book-edit-toggle="${b.id}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">
                                <span class="material-symbols-outlined text-[14px]">tune</span>
-                               <span>Pág / %</span>
+                               <span>${u.unit === "location" ? "Pos / %" : "Pág / Pos / %"}</span>
                              </button>
                              <button type="button" data-book-finish="${b.id}" title="Marcar livro como concluído" class="inline-flex items-center gap-0.5 px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] hover:opacity-90 cursor-pointer">
                                <span class="material-symbols-outlined text-[14px]">check</span>
@@ -3179,14 +3324,31 @@
                   </div>
                   ${
                     b.status !== "concluido"
-                      ? `<form data-book-custom-form="${b.id}" hidden class="flex flex-wrap items-center gap-1.5 p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
-                           <select data-book-custom-mode="${b.id}" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2 py-1">
-                             <option value="add">Somar páginas (+)</option>
-                             <option value="page">Ir para página</option>
-                             <option value="pct">Definir %</option>
-                           </select>
-                           <input type="number" min="0" max="${b.totalPages || 9999}" placeholder="Ex.: 15" data-book-custom-val="${b.id}" class="w-20 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2 py-1 text-center">
-                           <button type="submit" class="px-3 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer">Aplicar</button>
+                      ? `<form data-book-custom-form="${b.id}" hidden class="flex flex-col gap-2 p-2.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                           <div class="flex flex-wrap items-center gap-1.5">
+                             <select data-book-unit-switch="${b.id}" title="Tipo de acompanhamento" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[11px] px-2 py-1">
+                               <option value="pages" ${u.unit === "pages" ? "selected" : ""}>📖 Páginas</option>
+                               <option value="location" ${u.unit === "location" ? "selected" : ""}>📱 Posição (Kindle)</option>
+                               <option value="percent" ${u.unit === "percent" ? "selected" : ""}>📊 Porcentagem (%)</option>
+                             </select>
+                             ${
+                               u.unit !== "percent"
+                                 ? `<label class="inline-flex items-center gap-1 text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                                      <span>Total:</span>
+                                      <input type="number" min="1" max="100000" value="${b.totalPages || ""}" placeholder="${u.unit === "location" ? "Ex.: 4200" : "Ex.: 300"}" data-book-total-edit="${b.id}" class="w-20 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[11px] px-1.5 py-1 text-center">
+                                    </label>`
+                                 : ""
+                             }
+                           </div>
+                           <div class="flex flex-wrap items-center gap-1.5">
+                             <select data-book-custom-mode="${b.id}" class="rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-[12px] px-2 py-1">
+                               <option value="add">Somar ${u.plural} (+)</option>
+                               <option value="page">${u.unit === "location" ? "Ir para posição" : u.unit === "percent" ? "Definir %" : "Ir para página"}</option>
+                               ${u.unit !== "percent" ? `<option value="pct">Definir %</option>` : ""}
+                             </select>
+                             <input type="number" min="0" max="${u.unit === "percent" ? 100 : b.totalPages || u.maxDefault}" placeholder="${u.unit === "location" ? "Ex.: 80" : "Ex.: 15"}" data-book-custom-val="${b.id}" class="w-24 rounded border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-[12px] px-2 py-1 text-center">
+                             <button type="submit" class="px-3 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer">Aplicar</button>
+                           </div>
                          </form>`
                       : ""
                   }
@@ -3241,23 +3403,81 @@
         });
       });
 
+      booksList.querySelectorAll("[data-book-remove-cover]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.bookRemoveCover);
+          if (!bk) return;
+          if (bk.coverStoragePath) {
+            deleteStorageFile(bk.coverStoragePath, bk.coverBucket || "rebrain-media");
+          }
+          bk.coverUrl = "";
+          bk.coverStoragePath = "";
+          bk.coverBucket = "";
+          scheduleSave();
+          renderReading();
+          showToast(`Capa removida de "${bk.title}".`);
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-unit-switch]").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          const id = sel.dataset.bookUnitSwitch;
+          const bk = state.reading.books.find((x) => x.id === id);
+          if (!bk) return;
+          const newUnit = sel.value || "pages";
+          const curPct = computeBookPct(bk);
+          bk.unit = newUnit;
+          if (newUnit === "percent") {
+            bk.manualPct = curPct;
+            bk.totalPages = 100;
+            bk.currentPage = curPct;
+          } else if (newUnit === "location" && (!bk.totalPages || bk.totalPages === 100)) {
+            bk.totalPages = 3500;
+            bk.currentPage = Math.round((curPct / 100) * bk.totalPages);
+          } else if (newUnit === "pages" && (!bk.totalPages || bk.totalPages === 100)) {
+            bk.totalPages = 250;
+            bk.currentPage = Math.round((curPct / 100) * bk.totalPages);
+          }
+          scheduleSave();
+          renderReading();
+          const formAfter = document.querySelector(`[data-book-custom-form="${id}"]`);
+          if (formAfter) formAfter.hidden = false;
+          showToast(`Acompanhamento alterado para ${newUnit === "location" ? "Posição (Kindle)" : newUnit === "percent" ? "Porcentagem (%)" : "Páginas"}.`);
+        });
+      });
+
+      booksList.querySelectorAll("[data-book-total-edit]").forEach((inp) => {
+        inp.addEventListener("change", () => {
+          const bk = state.reading.books.find((x) => x.id === inp.dataset.bookTotalEdit);
+          if (!bk) return;
+          const v = Math.max(1, parseInt(inp.value, 10) || 1);
+          bk.totalPages = v;
+          if ((bk.currentPage || 0) > v) bk.currentPage = v;
+          scheduleSave();
+          renderReading();
+          const formAfter = document.querySelector(`[data-book-custom-form="${bk.id}"]`);
+          if (formAfter) formAfter.hidden = false;
+        });
+      });
+
       booksList.querySelectorAll("[data-book-custom-mode]").forEach((sel) => {
         sel.addEventListener("change", () => {
           const id = sel.dataset.bookCustomMode;
           const bk = state.reading.books.find((x) => x.id === id);
           const inp = booksList.querySelector(`[data-book-custom-val="${id}"]`);
           if (!inp || !bk) return;
-          if (sel.value === "pct") {
+          const u = getBookUnitMeta(bk);
+          if (sel.value === "pct" || u.unit === "percent") {
             inp.max = "100";
             inp.placeholder = "0-100%";
-            inp.value = String(bk.totalPages ? Math.round(((bk.currentPage || 0) / bk.totalPages) * 100) : Math.round(Number(bk.manualPct) || 0));
+            inp.value = String(computeBookPct(bk));
           } else if (sel.value === "page") {
-            inp.max = String(bk.totalPages || 9999);
+            inp.max = String(bk.totalPages || u.maxDefault);
             inp.placeholder = `Até ${bk.totalPages || "?"}`;
             inp.value = String(bk.currentPage || 0);
           } else {
-            inp.max = String(bk.totalPages || 9999);
-            inp.placeholder = "Ex.: 15";
+            inp.max = String(bk.totalPages || u.maxDefault);
+            inp.placeholder = u.unit === "location" ? "Ex.: 80" : "Ex.: 15";
             inp.value = "";
           }
         });
@@ -3269,8 +3489,13 @@
           const id = form.dataset.bookCustomForm;
           const bk = state.reading.books.find((x) => x.id === id);
           if (!bk) return;
+          const u = getBookUnitMeta(bk);
           const modeSel = form.querySelector(`[data-book-custom-mode="${id}"]`);
           const valInp = form.querySelector(`[data-book-custom-val="${id}"]`);
+          const totalInp = form.querySelector(`[data-book-total-edit="${id}"]`);
+          if (totalInp && totalInp.value && u.unit !== "percent") {
+            bk.totalPages = Math.max(1, parseInt(totalInp.value, 10) || bk.totalPages || 200);
+          }
           const mode = (modeSel && modeSel.value) || "add";
           const raw = parseInt(valInp && valInp.value, 10);
           if (Number.isNaN(raw) || raw < 0) {
@@ -3278,38 +3503,57 @@
             return;
           }
           let habitNote = "";
-          if (mode === "pct") {
+          if (mode === "pct" || (u.unit === "percent" && mode === "page")) {
             const pctVal = Math.min(100, Math.max(0, raw));
             bk.manualPct = pctVal;
-            if (bk.totalPages) bk.currentPage = Math.round((pctVal / 100) * bk.totalPages);
+            if (u.unit === "percent") {
+              bk.currentPage = pctVal;
+              bk.totalPages = 100;
+            } else if (bk.totalPages) {
+              bk.currentPage = Math.round((pctVal / 100) * bk.totalPages);
+            }
             habitNote = `${pctVal}% lido em ${bk.title}`;
             if (pctVal >= 100) {
               bk.status = "concluido";
               bk.finishedAt = new Date().toLocaleDateString("pt-BR");
               showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
             } else {
-              showToast(`Progresso atualizado: ${pctVal}%${bk.totalPages ? ` (pág. ${bk.currentPage})` : ""}`);
+              showToast(`Progresso atualizado: ${pctVal}%${u.unit !== "percent" && bk.totalPages ? ` (${u.short} ${bk.currentPage})` : ""}`);
+            }
+          } else if (u.unit === "percent" && mode === "add") {
+            const addPct = Math.max(1, raw);
+            const pctVal = Math.min(100, computeBookPct(bk) + addPct);
+            bk.manualPct = pctVal;
+            bk.currentPage = pctVal;
+            bk.totalPages = 100;
+            habitNote = `+${addPct}% em ${bk.title} (${pctVal}%)`;
+            if (pctVal >= 100) {
+              bk.status = "concluido";
+              bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+              showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
+            } else {
+              showToast(`+${addPct}% registrados (${pctVal}%)!`);
             }
           } else if (mode === "page") {
             bk.currentPage = bk.totalPages ? Math.min(bk.totalPages, raw) : raw;
-            habitNote = `Leitura até pág. ${bk.currentPage} em ${bk.title}`;
+            habitNote = `Leitura até ${u.short} ${bk.currentPage} em ${bk.title}`;
             if (bk.totalPages && bk.currentPage >= bk.totalPages) {
               bk.status = "concluido";
               bk.finishedAt = new Date().toLocaleDateString("pt-BR");
               showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
             } else {
-              showToast(`Progresso atualizado: pág. ${bk.currentPage}`);
+              showToast(`Progresso atualizado: ${u.label} ${bk.currentPage}`);
             }
           } else {
             const addN = Math.max(1, raw);
             bk.currentPage = bk.totalPages ? Math.min(bk.totalPages, (bk.currentPage || 0) + addN) : (bk.currentPage || 0) + addN;
-            habitNote = `+${addN} pág em ${bk.title}`;
+            habitNote = `+${addN} ${u.short} em ${bk.title}`;
             if (bk.totalPages && bk.currentPage >= bk.totalPages) {
               bk.status = "concluido";
               bk.finishedAt = new Date().toLocaleDateString("pt-BR");
               showToast(`Parabéns! "${bk.title}" movido para sua Biblioteca!`);
             } else {
-              showToast(`+${addN} páginas registradas (pág. ${bk.currentPage})!`);
+              showToast(`+${addN} ${u.plural} registradas (${u.short} ${bk.currentPage})!`);
             }
           }
           addXP(15, 0);
@@ -3323,19 +3567,34 @@
         btn.addEventListener("click", () => {
           const bk = state.reading.books.find((x) => x.id === btn.dataset.bookAddpages);
           if (!bk) return;
-          const inc = Math.max(1, Number(btn.dataset.addCount) || 10);
-          bk.currentPage = Math.min(bk.totalPages || 9999, (bk.currentPage || 0) + inc);
-          if (bk.totalPages && bk.currentPage >= bk.totalPages) {
-            bk.status = "concluido";
-            bk.finishedAt = new Date().toLocaleDateString("pt-BR");
-            showToast(`Livro "${bk.title}" movido para sua Biblioteca!`);
+          const u = getBookUnitMeta(bk);
+          const inc = Math.max(1, Number(btn.dataset.addCount) || u.quickSteps[0]);
+          if (u.unit === "percent") {
+            const nextPct = Math.min(100, computeBookPct(bk) + inc);
+            bk.manualPct = nextPct;
+            bk.currentPage = nextPct;
+            bk.totalPages = 100;
+            if (nextPct >= 100) {
+              bk.status = "concluido";
+              bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+              showToast(`Livro "${bk.title}" movido para sua Biblioteca!`);
+            } else {
+              showToast(`+${inc}% em "${bk.title}" (${nextPct}%)`);
+            }
           } else {
-            showToast(`+${inc} pág em "${bk.title}" (pág. ${bk.currentPage})`);
+            bk.currentPage = Math.min(bk.totalPages || u.maxDefault, (bk.currentPage || 0) + inc);
+            if (bk.totalPages && bk.currentPage >= bk.totalPages) {
+              bk.status = "concluido";
+              bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+              showToast(`Livro "${bk.title}" movido para sua Biblioteca!`);
+            } else {
+              showToast(`+${inc} ${u.short} em "${bk.title}" (${u.short} ${bk.currentPage})`);
+            }
           }
-          addXP(inc >= 10 ? 15 : 8, 0);
+          addXP(inc >= u.quickSteps[2] ? 15 : 8, 0);
           scheduleSave();
           renderReading();
-          completeHabitAuto("leitura", `+${inc} pág em ${bk.title}`);
+          completeHabitAuto("leitura", `+${inc} ${u.short} em ${bk.title}`);
         });
       });
 
@@ -3361,8 +3620,10 @@
           if (!bk) return;
           bk.status = sel.value;
           if (bk.status === "concluido") {
+            bk.manualPct = 100;
             if (bk.totalPages) bk.currentPage = bk.totalPages;
             if (!bk.finishedAt) bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+            completeHabitAuto("leitura", `Livro concluído: ${bk.title}`);
           }
           scheduleSave();
           renderReading();
@@ -3378,9 +3639,14 @@
 
       booksList.querySelectorAll("[data-del-book]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const target = state.reading.books.find((x) => x.id === btn.dataset.delBook);
+          if (target && target.coverStoragePath) {
+            deleteStorageFile(target.coverStoragePath, target.coverBucket || "rebrain-media");
+          }
           state.reading.books = state.reading.books.filter((x) => x.id !== btn.dataset.delBook);
           scheduleSave();
           renderReading();
+          showToast("Livro removido da estante.");
         });
       });
     }
@@ -3531,6 +3797,10 @@
 
     listEl.querySelectorAll("[data-del-material]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const target = (state.studio.materials || []).find((x) => x.id === btn.dataset.delMaterial);
+        if (target && target.storagePath) {
+          deleteStorageFile(target.storagePath, target.bucket || "rebrain-media");
+        }
         state.studio.materials = (state.studio.materials || []).filter((x) => x.id !== btn.dataset.delMaterial);
         scheduleSave();
         renderStudioMaterials();
@@ -4421,6 +4691,10 @@
 
       imgsEl.querySelectorAll("[data-del-img]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const target = (nb.images || []).find((x) => x.id === btn.dataset.delImg);
+          if (target && target.storagePath) {
+            deleteStorageFile(target.storagePath, target.bucket || "rebrain-media");
+          }
           nb.images = (nb.images || []).filter((x) => x.id !== btn.dataset.delImg);
           nb.updatedAt = new Date().toISOString();
           scheduleSave();
@@ -4461,9 +4735,14 @@
 
     recsEl.querySelectorAll("[data-del-rec]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const target = (nb.recordings || []).find((x) => x.id === btn.dataset.delRec);
+        if (target && target.storagePath) {
+          deleteStorageFile(target.storagePath, "rebrain-audio");
+        }
         nb.recordings = (nb.recordings || []).filter((x) => x.id !== btn.dataset.delRec);
         scheduleSave();
         renderNotebookEditor();
+        showToast("Gravação de áudio apagada.");
       });
     });
   }
@@ -6978,6 +7257,10 @@
 
     grid.querySelectorAll("[data-del-skin]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const target = (state.skincare.products || []).find((x) => x.id === btn.dataset.delSkin);
+        if (target && target.storagePath) {
+          deleteStorageFile(target.storagePath, target.bucket || "rebrain-media");
+        }
         state.skincare.products = state.skincare.products.filter((x) => x.id !== btn.dataset.delSkin);
         scheduleSave();
         renderSkincare();
@@ -7222,6 +7505,10 @@
 
       imgsEl.querySelectorAll("[data-del-hobby-img]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const target = (nb.images || []).find((x) => x.id === btn.dataset.delHobbyImg);
+          if (target && target.storagePath) {
+            deleteStorageFile(target.storagePath, target.bucket || "rebrain-media");
+          }
           nb.images = (nb.images || []).filter((x) => x.id !== btn.dataset.delHobbyImg);
           nb.updatedAt = new Date().toISOString();
           scheduleSave();
@@ -7294,10 +7581,15 @@
 
       recsEl.querySelectorAll("[data-del-hobby-rec]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          const target = (nb.recordings || []).find((x) => x.id === btn.dataset.delHobbyRec);
+          if (target && target.storagePath) {
+            deleteStorageFile(target.storagePath, "rebrain-audio");
+          }
           nb.recordings = (nb.recordings || []).filter((x) => x.id !== btn.dataset.delHobbyRec);
           nb.updatedAt = new Date().toISOString();
           scheduleSave();
           renderHobbies();
+          showToast("Gravação de áudio apagada.");
         });
       });
     }
@@ -8050,24 +8342,8 @@
         const headers = { "Content-Type": "application/json" };
         if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
 
-        if (supabaseClient && currentUser) {
-          try {
-            const ext = audioExtensionForMime(blob.type);
-            const path = `${currentUser.id}/oral_${Date.now()}_${uid().slice(-5)}.${ext}`;
-            const { error: upErr } = await supabaseClient.storage
-              .from("rebrain-audio")
-              .upload(path, blob, { contentType: blob.type || "audio/webm" });
-            if (!upErr) {
-              storagePath = path;
-              const { data: signed } = await supabaseClient.storage
-                .from("rebrain-audio")
-                .createSignedUrl(path, 60 * 60 * 12);
-              if (signed && signed.signedUrl) audioUrl = signed.signedUrl;
-            }
-          } catch {
-            // optional
-          }
-        }
+        // Issue #17: Oral practice evaluation is ephemeral (not persisted in state),
+        // so keep audio playback in-memory instead of creating orphan files in rebrain-audio.
 
         const res = await fetch("/api/evaluate-speech", {
           method: "POST",
@@ -14135,30 +14411,55 @@
       });
     }
 
+    let pendingUploadedCoverMeta = null;
     const coverFileInp = document.getElementById("book-cover-file");
     if (coverFileInp) {
-      coverFileInp.addEventListener("change", (e) => {
+      coverFileInp.addEventListener("change", async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        const img = new Image();
-        const reader = new FileReader();
-        reader.onload = () => {
-          img.onload = () => {
-            const maxW = 240;
-            const scale = Math.min(1, maxW / img.width);
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-            pendingUploadedCoverDataUrl = canvas.toDataURL("image/jpeg", 0.78);
-            document.getElementById("book-cover-url").value = "";
-            document.getElementById("book-upload-label").textContent = "Foto pronta ✓";
-            showToast("Capa carregada!");
-          };
-          img.src = String(reader.result);
-        };
-        reader.readAsDataURL(file);
+        const lbl = document.getElementById("book-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          const uploaded = await uploadMediaImage(file, "books");
+          pendingUploadedCoverDataUrl = uploaded.url || "";
+          pendingUploadedCoverMeta = uploaded.storagePath
+            ? { storagePath: uploaded.storagePath, bucket: uploaded.bucket || "rebrain-media" }
+            : null;
+          if (document.getElementById("book-cover-url")) document.getElementById("book-cover-url").value = "";
+          if (lbl) lbl.textContent = "Foto pronta ✓";
+          showToast("Capa carregada!");
+        } catch {
+          pendingUploadedCoverDataUrl = "";
+          pendingUploadedCoverMeta = null;
+          if (lbl) lbl.textContent = "Enviar foto";
+          showToast("Não foi possível carregar a imagem de capa.");
+        } finally {
+          coverFileInp.value = "";
+        }
       });
+    }
+
+    const bookUnitSel = document.getElementById("book-unit-input");
+    const bookPagesInp = document.getElementById("book-pages-input");
+    const syncBookUnitInputUI = () => {
+      if (!bookUnitSel || !bookPagesInp) return;
+      const u = bookUnitSel.value || "pages";
+      if (u === "location") {
+        bookPagesInp.disabled = false;
+        bookPagesInp.placeholder = "Total pos. (Kindle)";
+      } else if (u === "percent") {
+        bookPagesInp.value = "100";
+        bookPagesInp.disabled = true;
+        bookPagesInp.placeholder = "100%";
+      } else {
+        bookPagesInp.disabled = false;
+        if (bookPagesInp.value === "100") bookPagesInp.value = "";
+        bookPagesInp.placeholder = "Total pág.";
+      }
+    };
+    if (bookUnitSel) {
+      bookUnitSel.addEventListener("change", syncBookUnitInputUI);
+      syncBookUnitInputUI();
     }
 
     const addBookForm = document.getElementById("add-book-form");
@@ -14167,19 +14468,28 @@
         e.preventDefault();
         const title = document.getElementById("book-title-input").value.trim();
         const author = document.getElementById("book-author-input").value.trim();
-        const totalPages = Number(document.getElementById("book-pages-input").value) || 200;
+        const unit = document.getElementById("book-unit-input")?.value || "pages";
+        const defaultTotal = unit === "location" ? 3500 : unit === "percent" ? 100 : 200;
+        const totalPages = unit === "percent" ? 100 : Number(document.getElementById("book-pages-input").value) || defaultTotal;
         const status = document.getElementById("book-status-input")?.value || "lendo";
-        const coverUrl = pendingUploadedCoverDataUrl || document.getElementById("book-cover-url")?.value.trim() || "";
+        const manualCover = document.getElementById("book-cover-url")?.value.trim() || "";
+        const coverUrl = pendingUploadedCoverDataUrl || manualCover || "";
+        const coverStoragePath = pendingUploadedCoverDataUrl && pendingUploadedCoverMeta ? pendingUploadedCoverMeta.storagePath : "";
+        const coverBucket = pendingUploadedCoverDataUrl && pendingUploadedCoverMeta ? pendingUploadedCoverMeta.bucket : "";
         if (!title) return;
         state.reading.books = state.reading.books || [];
         state.reading.books.unshift({
           id: uid(),
           title,
           author,
+          unit,
           totalPages,
           currentPage: status === "concluido" ? totalPages : 0,
+          manualPct: status === "concluido" ? 100 : 0,
           status,
           coverUrl,
+          coverStoragePath,
+          coverBucket,
           stars: 0,
           score10: "",
           favorite: false,
@@ -14191,9 +14501,11 @@
         if (document.getElementById("book-cover-url")) document.getElementById("book-cover-url").value = "";
         if (document.getElementById("book-upload-label")) document.getElementById("book-upload-label").textContent = "Enviar foto";
         pendingUploadedCoverDataUrl = "";
+        pendingUploadedCoverMeta = null;
         activeShelfTab = status === "concluido" ? "biblioteca" : status === "fila" ? "fila" : "lendo";
         scheduleSave();
         renderReading();
+        if (status === "concluido") completeHabitAuto("leitura", `Livro concluído: ${title}`);
         showToast(status === "concluido" ? "Livro salvo na sua Biblioteca!" : "Livro adicionado à sua estante!");
       });
     }
@@ -14277,11 +14589,16 @@
         const lbl = document.getElementById("profile-avatar-upload-label");
         if (lbl) lbl.textContent = "Enviando...";
         try {
+          const prevPath = state.profile && state.profile.avatarStoragePath;
+          const prevBucket = (state.profile && state.profile.avatarBucket) || "rebrain-media";
           const up = await uploadMediaImage(file, "profile");
           if (!state.profile) state.profile = createDefaultState().profile;
           state.profile.avatarUrl = up.url || "";
           state.profile.avatarStoragePath = up.storagePath || "";
           state.profile.avatarBucket = up.bucket || "rebrain-media";
+          if (prevPath && prevPath !== up.storagePath) {
+            deleteStorageFile(prevPath, prevBucket);
+          }
           scheduleSave();
           renderProfileAvatarUI();
           showToast("Foto de perfil atualizada ✓");
@@ -14297,6 +14614,9 @@
     if (profileAvatarRemoveBtn) {
       profileAvatarRemoveBtn.addEventListener("click", () => {
         if (!state.profile) state.profile = createDefaultState().profile;
+        if (state.profile.avatarStoragePath) {
+          deleteStorageFile(state.profile.avatarStoragePath, state.profile.avatarBucket || "rebrain-media");
+        }
         state.profile.avatarUrl = "";
         state.profile.avatarStoragePath = "";
         scheduleSave();
@@ -14916,12 +15236,20 @@
 
     document.getElementById("nb-delete-btn").addEventListener("click", () => {
       if (!activeNotebookId) return;
+      const nbToDel = state.notebooks.find((n) => n.id === activeNotebookId);
+      if (nbToDel) {
+        const toClean = [
+          ...(nbToDel.recordings || []).map((r) => ({ storagePath: r.storagePath, bucket: "rebrain-audio" })),
+          ...(nbToDel.images || []).map((im) => ({ storagePath: im.storagePath, bucket: im.bucket || "rebrain-media" }))
+        ];
+        deleteStorageFilesByBucket(toClean);
+      }
       state.notebooks = state.notebooks.filter((n) => n.id !== activeNotebookId);
       activeNotebookId = state.notebooks[0]?.id || null;
       scheduleSave();
       renderNotebooksView();
       renderHeaderAndDashboard();
-      showToast("Caderno removido.");
+      showToast("Caderno e arquivos associados removidos.");
     });
 
     document.getElementById("nb-export-md-btn").addEventListener("click", () => {
@@ -17411,21 +17739,7 @@
             showToast("XP disponível insuficiente para esta recompensa.");
             return;
           }
-          if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
-          state.xpRedemptions.unshift({
-            id: "red_" + uid(),
-            rewardId: r.id,
-            emoji: r.emoji || "🎁",
-            title: r.title,
-            note: r.note || "",
-            cost,
-            date: todayKey(),
-            time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
-          });
-          scheduleSave();
-          renderHeaderAndDashboard();
-          renderXPView();
-          showToast(`🎉 Recompensa "${r.title}" liberada! Aproveite sem culpa!`);
+          openXpRedeemModal(r);
         });
       });
 
@@ -17498,6 +17812,16 @@
                   <div class="min-w-0">
                     <p class="font-body text-body-md font-medium truncate">${escapeHtml(r.title)}</p>
                     <p class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${dt}${r.time ? ` · ${r.time}` : ""} · -${Number(r.cost || 0).toLocaleString("pt-BR")} XP</p>
+                    ${
+                      r.excusedCount || r.scheduledLabel
+                        ? `<p class="font-body text-[11px] text-light-primary dark:text-soft-neon-pink mt-0.5">${[
+                            r.excusedCount ? `${r.excusedCount} hábito(s) dispensado(s)` : "",
+                            r.scheduledLabel ? `📅 ${escapeHtml(r.scheduledLabel)}` : ""
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}</p>`
+                        : ""
+                    }
                   </div>
                 </div>
                 <button type="button" data-refund-red="${escapeHtml(r.id)}" title="Estornar XP e cancelar resgate" class="px-2 py-1 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-[11px] cursor-pointer shrink-0">Estornar</button>
@@ -17569,6 +17893,515 @@
     }
   }
 
+  // ==================== ISSUE #10: XP REDEEM MODAL (DISPENSAR HÁBITOS + AGENDAR MIMO) ====================
+  let pendingRedeemReward = null;
+
+  function isEveningHabit(h) {
+    if (!h) return false;
+    const ak = String(h.autoKey || "").toLowerCase();
+    const nm = String(h.name || "").toLowerCase();
+    if (["skincare_pm", "diario", "hobby", "exercicio", "planejar_noite"].includes(ak)) return true;
+    return /noite|noturn|exerc|di[aá]rio|hobby|leitura|skincare.*noite/.test(nm);
+  }
+
+  function openXpRedeemModal(reward) {
+    const modal = document.getElementById("xp-redeem-modal");
+    if (!modal || !reward) return;
+    pendingRedeemReward = reward;
+    const cost = Math.max(1, Number(reward.cost) || 100);
+
+    const emojiEl = document.getElementById("xp-redeem-emoji");
+    const titleEl = document.getElementById("xp-redeem-title");
+    const subEl = document.getElementById("xp-redeem-cost-sub");
+    const listEl = document.getElementById("xp-redeem-habits-list");
+    const schedCheck = document.getElementById("xp-redeem-schedule-check");
+    const schedFields = document.getElementById("xp-redeem-schedule-fields");
+    const actInp = document.getElementById("xp-redeem-activity-input");
+    const dateInp = document.getElementById("xp-redeem-date-input");
+    const timeInp = document.getElementById("xp-redeem-time-input");
+    const durSel = document.getElementById("xp-redeem-duration-select");
+    const hintEl = document.getElementById("xp-redeem-schedule-hint");
+
+    if (emojiEl) emojiEl.textContent = reward.emoji || "🎁";
+    if (titleEl) titleEl.textContent = reward.title || "Resgatar Recompensa";
+    if (subEl) subEl.textContent = `-${cost.toLocaleString("pt-BR")} XP · Escolha como aproveitar sem culpa`;
+
+    const today = todayKey();
+    const items = (state.habits && state.habits.items) || [];
+    const doneSet = new Set((state.habits && state.habits.completions && state.habits.completions[today]) || []);
+    const skipMap = (state.habits && state.habits.skips && state.habits.skips[today]) || {};
+    const pendingHabits = items.filter((h) => !doneSet.has(h.id) && !skipMap[h.id]);
+    const isNightReward = /noite|filme|s[eé]rie|livre|descanso/i.test(`${reward.title || ""} ${reward.note || ""}`);
+
+    if (listEl) {
+      listEl.innerHTML = pendingHabits.length
+        ? pendingHabits
+            .map((h) => {
+              const evening = isEveningHabit(h);
+              const preCheck = isNightReward && evening;
+              return `<label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant cursor-pointer">
+                <span class="inline-flex items-center gap-2 min-w-0">
+                  <input type="checkbox" data-redeem-habit="${escapeHtml(h.id)}" data-evening-habit="${evening ? "1" : "0"}" ${preCheck ? "checked" : ""} class="w-4 h-4 rounded accent-vibrant-rose cursor-pointer">
+                  <span class="font-body text-[13px] truncate">${escapeHtml(h.name)}</span>
+                </span>
+                ${evening ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container shrink-0">🌙 noite</span>` : ""}
+              </label>`;
+            })
+            .join("")
+        : `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant py-1">Todos os seus hábitos de hoje já estão concluídos ou registrados!</p>`;
+    }
+
+    if (schedCheck) schedCheck.checked = isNightReward;
+    if (schedFields) schedFields.hidden = !isNightReward;
+    if (actInp) actInp.value = `${reward.emoji ? `${reward.emoji} ` : ""}${reward.title || ""}`.trim();
+    if (dateInp) dateInp.value = today;
+    if (timeInp) {
+      const nowH = new Date().getHours();
+      timeInp.value = isNightReward ? "20:00" : `${String(Math.min(22, nowH + 1)).padStart(2, "0")}:00`;
+    }
+    if (durSel) {
+      durSel.value = isNightReward ? "120" : "60";
+      if (typeof durSel._rbSyncLabel === "function") durSel._rbSyncLabel();
+    }
+    if (hintEl) {
+      const gcalReady = !!(getGoogleCalendarToken() || state.googleRefreshToken);
+      hintEl.textContent = gcalReady
+        ? "✓ Google Agenda conectada: vamos criar o evento direto no seu calendário."
+        : "Como a Google Agenda não está conectada agora, vamos salvar como tarefa especial em Lazer na aba Agenda.";
+    }
+
+    modal.hidden = false;
+  }
+
+  function initXpRedeemModal() {
+    const modal = document.getElementById("xp-redeem-modal");
+    const form = document.getElementById("xp-redeem-form");
+    const closeBtn = document.getElementById("close-xp-redeem-modal-btn");
+    const cancelBtn = document.getElementById("cancel-xp-redeem-btn");
+    const pickEveningBtn = document.getElementById("xp-redeem-pick-evening");
+    const pickAllBtn = document.getElementById("xp-redeem-pick-all");
+    const pickNoneBtn = document.getElementById("xp-redeem-pick-none");
+    const schedCheck = document.getElementById("xp-redeem-schedule-check");
+    const schedFields = document.getElementById("xp-redeem-schedule-fields");
+
+    const closeModal = () => {
+      if (modal) modal.hidden = true;
+      pendingRedeemReward = null;
+    };
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
+    if (modal) {
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+      });
+    }
+    if (schedCheck && schedFields) {
+      schedCheck.addEventListener("change", () => {
+        schedFields.hidden = !schedCheck.checked;
+      });
+    }
+    if (pickEveningBtn) {
+      pickEveningBtn.addEventListener("click", () => {
+        document.querySelectorAll("[data-redeem-habit]").forEach((cb) => {
+          cb.checked = cb.dataset.eveningHabit === "1";
+        });
+      });
+    }
+    if (pickAllBtn) {
+      pickAllBtn.addEventListener("click", () => {
+        document.querySelectorAll("[data-redeem-habit]").forEach((cb) => {
+          cb.checked = true;
+        });
+      });
+    }
+    if (pickNoneBtn) {
+      pickNoneBtn.addEventListener("click", () => {
+        document.querySelectorAll("[data-redeem-habit]").forEach((cb) => {
+          cb.checked = false;
+        });
+      });
+    }
+
+    if (form) {
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const r = pendingRedeemReward;
+        if (!r) return;
+        const cost = Math.max(1, Number(r.cost) || 100);
+        if (getXpAvailable() < cost) {
+          showToast("XP disponível insuficiente para esta recompensa.");
+          closeModal();
+          return;
+        }
+        const confirmBtn = document.getElementById("confirm-xp-redeem-btn");
+        if (confirmBtn) confirmBtn.disabled = true;
+
+        try {
+          const today = todayKey();
+          const checkedHabitIds = Array.from(document.querySelectorAll("[data-redeem-habit]:checked")).map(
+            (cb) => cb.dataset.redeemHabit
+          );
+          if (checkedHabitIds.length) {
+            if (!state.habits.skips || typeof state.habits.skips !== "object") state.habits.skips = {};
+            if (!state.habits.skips[today]) state.habits.skips[today] = {};
+            const reason = `Recompensa resgatada: ${r.emoji || "🎁"} ${r.title}`;
+            checkedHabitIds.forEach((hid) => {
+              state.habits.skips[today][hid] = { reason, at: new Date().toISOString() };
+            });
+          }
+
+          let scheduledLabel = "";
+          if (schedCheck && schedCheck.checked) {
+            const actTitle = (document.getElementById("xp-redeem-activity-input")?.value || "").trim() || `${r.emoji || "🎁"} ${r.title}`;
+            const dateStr = (document.getElementById("xp-redeem-date-input")?.value || "").trim() || today;
+            const timeStr = (document.getElementById("xp-redeem-time-input")?.value || "").trim() || "20:00";
+            const durMins = Math.max(15, Number(document.getElementById("xp-redeem-duration-select")?.value) || 60);
+
+            let createdInCalendar = false;
+            const tok = await ensureValidGoogleToken(false);
+            if (tok) {
+              try {
+                const startDt = new Date(`${dateStr}T${timeStr}:00`);
+                const endDt = new Date(startDt.getTime() + durMins * 60000);
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Sao_Paulo";
+                const calRes = await fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events", {
+                  method: "POST",
+                  headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    summary: actTitle,
+                    description: `Recompensa resgatada no Re-Brain (-${cost} XP). Aproveite sem culpa!`,
+                    start: { dateTime: startDt.toISOString(), timeZone: tz },
+                    end: { dateTime: endDt.toISOString(), timeZone: tz }
+                  })
+                });
+                if (calRes.ok) {
+                  createdInCalendar = true;
+                  scheduledLabel = `${actTitle} (${dateStr.split("-").reverse().slice(0, 2).join("/")} às ${timeStr} · Agenda)`;
+                  fetchGoogleCalendarEvents();
+                }
+              } catch {
+                // fallback to task below
+              }
+            }
+            if (!createdInCalendar) {
+              await addAgendaTask({
+                title: actTitle,
+                category: "lazer",
+                due: dateStr,
+                dueTime: timeStr,
+                notes: `Recompensa resgatada no Re-Brain (-${cost} XP)`,
+                priority: 5
+              });
+              scheduledLabel = `${actTitle} (${dateStr.split("-").reverse().slice(0, 2).join("/")} às ${timeStr} · Tarefas)`;
+            }
+          }
+
+          if (!Array.isArray(state.xpRedemptions)) state.xpRedemptions = [];
+          state.xpRedemptions.unshift({
+            id: "red_" + uid(),
+            rewardId: r.id,
+            emoji: r.emoji || "🎁",
+            title: r.title,
+            note: r.note || "",
+            cost,
+            excusedCount: checkedHabitIds.length,
+            scheduledLabel,
+            date: today,
+            time: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+          });
+
+          scheduleSave();
+          renderHabits();
+          renderRoutine();
+          renderHomeWeeklyHabitsOverview();
+          renderHeaderAndDashboard();
+          renderXPView();
+          playSoftChime("done");
+          closeModal();
+
+          const extras = [
+            checkedHabitIds.length ? `${checkedHabitIds.length} hábito(s) dispensado(s)` : "",
+            scheduledLabel ? "agendado no lugar" : ""
+          ]
+            .filter(Boolean)
+            .join(" + ");
+          showToast(`🎉 "${r.title}" liberada!${extras ? ` (${extras})` : " Aproveite sem culpa!"}`);
+        } finally {
+          if (confirmBtn) confirmBtn.disabled = false;
+        }
+      });
+    }
+  }
+
+  // ==================== ISSUE #20: TELA DE ABERTURA IMERSIVA + CLIMA + FOCO DO DIA ====================
+  const WELCOME_QUOTES = [
+    { text: "Pequenos gestos repetidos todos os dias constroem resultados extraordinários.", author: "Constância Diária" },
+    { text: "Clareza mental nasce quando escolhemos o que realmente importa hoje.", author: "Re-Brain" },
+    { text: "Você não precisa fazer tudo hoje — apenas dar o próximo passo com presença.", author: "Foco Calmo" },
+    { text: "A disciplina gentil vence a motivação passageira todos os dias.", author: "Hábitos & Mente" },
+    { text: "Cuide da sua mente como um jardim: regue bons pensamentos e celebre cada broto.", author: "Re-Brain" },
+    { text: "Descansar também faz parte do progresso de quem constrói algo duradouro.", author: "Ritmo Sustentável" },
+    { text: "Cada página lida, cada minuto de foco e cada palavra praticada somam quem você está se tornando.", author: "Evolução Contínua" },
+    { text: "Comece devagar, mantenha o ritmo e confie no poder do tempo a seu favor.", author: "Re-Brain" }
+  ];
+
+  function weatherCodeToMeta(code) {
+    const c = Number(code);
+    if (c === 0) return { icon: "☀️", label: "Céu limpo" };
+    if (c <= 3) return { icon: "⛅", label: "Parcialmente nublado" };
+    if (c === 45 || c === 48) return { icon: "🌫️", label: "Neblina" };
+    if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return { icon: "🌧️", label: "Chuva" };
+    if (c >= 71 && c <= 77) return { icon: "❄️", label: "Neve" };
+    if (c >= 95) return { icon: "⛈️", label: "Tempestade" };
+    return { icon: "🌤️", label: "Tempo bom" };
+  }
+
+  async function fetchWelcomeWeather(askGeoIfMissing = false) {
+    const txtEl = document.getElementById("welcome-weather-text");
+    if (!txtEl) return;
+
+    const loadByCoords = async (lat, lon, cityName = "") => {
+      try {
+        const res = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code&timezone=auto`
+        );
+        const data = await res.json();
+        const cur = data && data.current;
+        if (cur && typeof cur.temperature_2m === "number") {
+          const m = weatherCodeToMeta(cur.weather_code);
+          const temp = Math.round(cur.temperature_2m);
+          txtEl.textContent = `${m.icon} ${temp}°C · ${cityName || m.label}`;
+          return true;
+        }
+      } catch {
+        // ignore network errors
+      }
+      return false;
+    };
+
+    if (state.weatherLocation && typeof state.weatherLocation.lat === "number") {
+      txtEl.textContent = "🌤️ Carregando clima...";
+      const ok = await loadByCoords(state.weatherLocation.lat, state.weatherLocation.lon, state.weatherLocation.city || "");
+      if (!ok) txtEl.textContent = "🌤️ Atualizar clima";
+      return;
+    }
+
+    if (!askGeoIfMissing) {
+      txtEl.textContent = "🌤️ Ativar clima local";
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      showToast("Geolocalização não disponível neste navegador.");
+      return;
+    }
+    txtEl.textContent = "🌤️ Localizando...";
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = +pos.coords.latitude.toFixed(3);
+        const lon = +pos.coords.longitude.toFixed(3);
+        state.weatherLocation = { lat, lon, city: "" };
+        scheduleSave();
+        const ok = await loadByCoords(lat, lon, "");
+        if (!ok) txtEl.textContent = "🌤️ Clima indisponível";
+      },
+      () => {
+        txtEl.textContent = "🌤️ Ativar clima local";
+        showToast("Permissão de localização recusada.");
+      },
+      { timeout: 8000 }
+    );
+  }
+
+  function resolveSuggestedTodayFocus() {
+    const today = todayKey();
+    const planned = state.dailyFocusByDate && state.dailyFocusByDate[today];
+    if (planned && String(planned).trim()) {
+      return { text: String(planned).trim(), source: "Planejado para hoje" };
+    }
+    const pendingTasks = (gtasksEnabled
+      ? gtasksCache.filter((t) => t.status !== "completed").map((t) => ({ id: t.id, title: t.title, due: t.due ? t.due.slice(0, 10) : "" }))
+      : (state.agendaTasks || []).filter((t) => !t.done)
+    ).map((t) => ({ ...t, priority: getTaskMeta(t.id, t).priority }));
+    pendingTasks.sort((a, b) => {
+      const aToday = a.due === today ? 1 : 0;
+      const bToday = b.due === today ? 1 : 0;
+      if (bToday !== aToday) return bToday - aToday;
+      return b.priority - a.priority;
+    });
+    if (pendingTasks.length) {
+      return { text: pendingTasks[0].title, source: "Sugerido das suas Tarefas" };
+    }
+    return { text: "", source: "Defina seu foco nº 1" };
+  }
+
+  function renderHomeDailyFocus() {
+    const today = todayKey();
+    const tom = tomorrowKey();
+    const map = state.dailyFocusByDate || {};
+    const todayInp = document.getElementById("home-today-focus-input");
+    const tomInp = document.getElementById("home-tomorrow-focus-input");
+    const subEl = document.getElementById("home-daily-focus-sub");
+    if (todayInp && document.activeElement !== todayInp) {
+      todayInp.value = map[today] || "";
+    }
+    if (tomInp && document.activeElement !== tomInp) {
+      tomInp.value = map[tom] || "";
+    }
+    if (subEl) {
+      subEl.textContent = map[tom]
+        ? `✓ Amanhã já planejado: "${map[tom]}"`
+        : "Defina sua prioridade principal hoje e planeje amanhã antes de dormir (marca como hábito!).";
+    }
+    const cfgToggle = document.getElementById("cfg-welcome-splash-toggle");
+    if (cfgToggle) cfgToggle.checked = state.showWelcomeSplash !== false;
+  }
+
+  function openWelcomeSplash(force = false) {
+    const overlay = document.getElementById("welcome-splash-overlay");
+    if (!overlay) return;
+    if (!force) {
+      if (state.showWelcomeSplash === false) return;
+      try {
+        if (sessionStorage.getItem("rebrain_welcome_shown") === "1") return;
+      } catch {}
+    }
+
+    const now = new Date();
+    const h = now.getHours();
+    const greetPart = h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+    const name = (state.userName || "").trim();
+
+    const greetEl = document.getElementById("welcome-greeting-title");
+    const dateEl = document.getElementById("welcome-date-pill");
+    const quoteTextEl = document.getElementById("welcome-quote-text");
+    const quoteAuthorEl = document.getElementById("welcome-quote-author");
+    const focusInp = document.getElementById("welcome-focus-input");
+    const focusSrcEl = document.getElementById("welcome-focus-source");
+    const eveningBox = document.getElementById("welcome-evening-plan-box");
+    const tomInp = document.getElementById("welcome-tomorrow-input");
+
+    if (greetEl) greetEl.textContent = name ? `${greetPart}, ${name}!` : `${greetPart}!`;
+    if (dateEl) {
+      const formatted = now.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+      dateEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+    }
+
+    const quoteBank = (Array.isArray(window.REBRAIN_DAILY_QUOTES) && window.REBRAIN_DAILY_QUOTES.length)
+      ? window.REBRAIN_DAILY_QUOTES
+      : WELCOME_QUOTES;
+    const daySeed = Number(todayKey().replace(/-/g, "")) || 1;
+    const q = quoteBank[daySeed % quoteBank.length];
+    if (quoteTextEl) quoteTextEl.textContent = `"${q.text || q.quote || ""}"`;
+    if (quoteAuthorEl) quoteAuthorEl.textContent = q.author ? `— ${q.author}` : "";
+
+    const suggested = resolveSuggestedTodayFocus();
+    if (focusInp) focusInp.value = suggested.text;
+    if (focusSrcEl) focusSrcEl.textContent = suggested.source;
+
+    if (eveningBox) {
+      eveningBox.hidden = h < 18;
+      if (tomInp) tomInp.value = (state.dailyFocusByDate && state.dailyFocusByDate[tomorrowKey()]) || "";
+    }
+
+    overlay.classList.remove("is-closing");
+    overlay.hidden = false;
+    fetchWelcomeWeather(false);
+
+    try {
+      sessionStorage.setItem("rebrain_welcome_shown", "1");
+    } catch {}
+  }
+
+  function closeWelcomeSplash() {
+    const overlay = document.getElementById("welcome-splash-overlay");
+    if (!overlay || overlay.hidden) return;
+    overlay.classList.add("is-closing");
+    setTimeout(() => {
+      overlay.hidden = true;
+      overlay.classList.remove("is-closing");
+    }, 260);
+  }
+
+  function initWelcomeSplashAndDailyFocus() {
+    const enterBtn = document.getElementById("welcome-enter-btn");
+    const weatherBtn = document.getElementById("welcome-weather-btn");
+    const focusSaveBtn = document.getElementById("welcome-focus-save-btn");
+    const focusInp = document.getElementById("welcome-focus-input");
+    const tomSaveBtn = document.getElementById("welcome-tomorrow-save-btn");
+    const tomInp = document.getElementById("welcome-tomorrow-input");
+    const reopenBtn = document.getElementById("reopen-welcome-splash-btn");
+    const cfgToggle = document.getElementById("cfg-welcome-splash-toggle");
+    const cfgPreviewBtn = document.getElementById("cfg-preview-welcome-btn");
+
+    const saveTodayFocus = (val) => {
+      if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
+      state.dailyFocusByDate[todayKey()] = String(val || "").trim();
+      scheduleSave();
+      renderHomeDailyFocus();
+      showToast(val ? `Foco de hoje salvo: "${val}" 🎯` : "Foco de hoje limpo.");
+    };
+
+    const saveTomorrowFocus = (val) => {
+      const clean = String(val || "").trim();
+      if (!clean) {
+        showToast("Escreva a principal atividade de amanhã para planejar.");
+        return;
+      }
+      if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
+      state.dailyFocusByDate[tomorrowKey()] = clean;
+      scheduleSave();
+      renderHomeDailyFocus();
+      completeHabitAuto("planejar_noite", `Foco de amanhã: ${clean}`);
+      showToast(`Amanhã planejado: "${clean}" 🌙 (Hábito concluído!)`);
+    };
+
+    if (enterBtn) {
+      enterBtn.addEventListener("click", () => {
+        const cur = (focusInp?.value || "").trim();
+        if (cur && cur !== (state.dailyFocusByDate && state.dailyFocusByDate[todayKey()])) {
+          if (!state.dailyFocusByDate) state.dailyFocusByDate = {};
+          state.dailyFocusByDate[todayKey()] = cur;
+          scheduleSave();
+          renderHomeDailyFocus();
+        }
+        closeWelcomeSplash();
+      });
+    }
+    if (weatherBtn) weatherBtn.addEventListener("click", () => fetchWelcomeWeather(true));
+    if (focusSaveBtn) focusSaveBtn.addEventListener("click", () => saveTodayFocus(focusInp?.value || ""));
+    if (tomSaveBtn) tomSaveBtn.addEventListener("click", () => saveTomorrowFocus(tomInp?.value || ""));
+    if (reopenBtn) reopenBtn.addEventListener("click", () => openWelcomeSplash(true));
+    if (cfgPreviewBtn) cfgPreviewBtn.addEventListener("click", () => openWelcomeSplash(true));
+    if (cfgToggle) {
+      cfgToggle.addEventListener("change", () => {
+        state.showWelcomeSplash = !!cfgToggle.checked;
+        scheduleSave();
+        showToast(state.showWelcomeSplash ? "Tela de boas-vindas ativada." : "Tela de boas-vindas desativada.");
+      });
+    }
+
+    const homeTodayForm = document.getElementById("home-today-focus-form");
+    if (homeTodayForm) {
+      homeTodayForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        saveTodayFocus(document.getElementById("home-today-focus-input")?.value || "");
+      });
+    }
+    const homeTomForm = document.getElementById("home-tomorrow-focus-form");
+    if (homeTomForm) {
+      homeTomForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        saveTomorrowFocus(document.getElementById("home-tomorrow-focus-input")?.value || "");
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      const ov = document.getElementById("welcome-splash-overlay");
+      if (e.key === "Escape" && ov && !ov.hidden) closeWelcomeSplash();
+    });
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
@@ -17577,6 +18410,8 @@
   initGlobalThemedPickers();
   initThemeEffectsEngine();
   initXPRewardsView();
+  initXpRedeemModal();
+  initWelcomeSplashAndDailyFocus();
   initTypingTrainer();
   initSudoku();
   initStroop();

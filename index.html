@@ -114,7 +114,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Source+Code+Pro:wght@500;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <style>[hidden]{display:none!important;}</style>
-  <link rel="stylesheet" href="/static/styles.css?v=16">
+  <link rel="stylesheet" href="/static/styles.css?v=17">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
@@ -438,6 +438,39 @@
                   <span class="material-symbols-outlined text-[16px]">open_in_full</span>
                   <span>Tela cheia</span>
                 </button>
+              </div>
+            </article>
+          </section>
+
+          <!-- Foco Principal do Dia & Ritual Noturno (Issue #20) -->
+          <section aria-label="Foco principal do dia e planejamento de amanhã">
+            <article class="p-gutter-md sm:p-gutter-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_-2px_rgba(236,72,153,0.06)] dark:shadow-none flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="w-9 h-9 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-vibrant-rose dark:text-soft-neon-pink flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[20px]">wb_twilight</span>
+                  </span>
+                  <div>
+                    <h2 class="font-headline text-headline-md">Foco do Dia &amp; Ritual da Noite</h2>
+                    <p id="home-daily-focus-sub" class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Defina sua prioridade principal hoje e planeje amanhã antes de dormir.</p>
+                  </div>
+                </div>
+                <button id="reopen-welcome-splash-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px] text-light-primary dark:text-soft-neon-pink">auto_awesome</span>
+                  <span>Tela de boas-vindas</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <form id="home-today-focus-form" class="flex items-center gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink shrink-0">🎯 Hoje:</span>
+                  <input id="home-today-focus-input" type="text" placeholder="Qual é a principal atividade de hoje?" class="flex-1 min-w-0 bg-transparent border-0 text-[13px] px-1 py-0.5 focus:ring-0">
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer shrink-0">Salvar</button>
+                </form>
+                <form id="home-tomorrow-focus-form" class="flex items-center gap-2 p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink shrink-0">🌙 Amanhã:</span>
+                  <input id="home-tomorrow-focus-input" type="text" placeholder="Planeje à noite o foco principal de amanhã..." class="flex-1 min-w-0 bg-transparent border-0 text-[13px] px-1 py-0.5 focus:ring-0">
+                  <button type="submit" class="px-2.5 py-1 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[11px] hover:opacity-90 cursor-pointer shrink-0">Planejar ✓</button>
+                </form>
               </div>
             </article>
           </section>
@@ -1954,10 +1987,15 @@
 
             <form id="add-book-form" class="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                <input id="book-title-input" type="text" required placeholder="Título do livro..." class="sm:col-span-5 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <input id="book-author-input" type="text" placeholder="Autor(a)" class="sm:col-span-3 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <input id="book-pages-input" type="number" min="1" placeholder="Páginas" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
-                <select id="book-status-input" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
+                <input id="book-title-input" type="text" required placeholder="Título do livro..." class="sm:col-span-4 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <input id="book-author-input" type="text" placeholder="Autor(a)" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <select id="book-unit-input" data-themed-select="1" aria-label="Unidade de rastreio" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
+                  <option value="pages">📖 Páginas</option>
+                  <option value="location">📱 Posição (Kindle)</option>
+                  <option value="percent">📊 Porcentagem (%)</option>
+                </select>
+                <input id="book-pages-input" type="number" min="1" placeholder="Total pág." class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+                <select id="book-status-input" data-themed-select="1" class="sm:col-span-2 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-label-sm px-2.5 py-2">
                   <option value="lendo">Lendo agora</option>
                   <option value="concluido">Já li (Biblioteca)</option>
                   <option value="fila">Quero ler</option>
@@ -3407,6 +3445,15 @@
               </form>
               <div id="cfg-focus-videos-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
             </div>
+
+            <!-- Preferência: Tela de Abertura Imersiva ao entrar (Issue #20) -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="cfg-welcome-splash-toggle" type="checkbox" checked class="w-4 h-4 rounded accent-vibrant-rose cursor-pointer">
+                <span class="font-body text-body-md">Exibir tela de boas-vindas imersiva ao abrir o Re-Brain (cérebro, saudação, frase, clima e foco do dia)</span>
+              </label>
+              <button id="cfg-preview-welcome-btn" type="button" class="px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose font-label text-label-sm cursor-pointer">Visualizar agora ✨</button>
+            </div>
           </article>
 
           <!-- Instalar no Celular (PWA) -->
@@ -4099,6 +4146,125 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: RESGATAR RECOMPENSA XP + DISPENSAR HÁBITOS + AGENDAR MIMO (#10) -->
+  <!-- ====================================================================== -->
+  <div id="xp-redeem-modal" role="dialog" aria-modal="true" aria-label="Resgatar recompensa de XP" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span id="xp-redeem-emoji" class="text-3xl leading-none">🎁</span>
+          <div>
+            <h2 id="xp-redeem-title" class="font-headline text-headline-md">Resgatar Recompensa</h2>
+            <p id="xp-redeem-cost-sub" class="font-mono text-[12px] text-light-primary dark:text-soft-neon-pink">-200 XP · Como você quer aproveitar?</p>
+          </div>
+        </div>
+        <button id="close-xp-redeem-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form id="xp-redeem-form" class="flex flex-col gap-3.5">
+        <!-- 1. Dispensar hábitos pendentes de hoje sem culpa -->
+        <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-label text-label-sm">Dispensar hábitos pendentes hoje (opcional, sem culpa)</span>
+            <div class="flex flex-wrap gap-1">
+              <button id="xp-redeem-pick-evening" type="button" class="px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer">🌙 Atividades da noite</button>
+              <button id="xp-redeem-pick-all" type="button" class="px-2 py-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-[11px] hover:border-vibrant-rose cursor-pointer">Todos</button>
+              <button id="xp-redeem-pick-none" type="button" class="px-2 py-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-[11px] hover:border-vibrant-rose cursor-pointer">Nenhum</button>
+            </div>
+          </div>
+          <div id="xp-redeem-habits-list" class="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- 2. Agendar o que vai fazer no lugar (Google Agenda / Tarefas) -->
+        <div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="xp-redeem-schedule-check" type="checkbox" class="w-4 h-4 rounded accent-vibrant-rose cursor-pointer">
+            <span class="font-label text-label-sm">Agendar meu mimo no lugar (Google Agenda ou Tarefas)</span>
+          </label>
+          <div id="xp-redeem-schedule-fields" hidden class="flex flex-col gap-2 pt-1">
+            <input id="xp-redeem-activity-input" type="text" placeholder="O que você vai fazer? (ex.: Assistir filme + brigadeiro)" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="xp-redeem-date-input" type="date" title="Data do mimo" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
+              <input id="xp-redeem-time-input" type="time" title="Horário de início" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface font-mono text-[12px] px-2 py-2">
+              <select id="xp-redeem-duration-select" data-themed-select="1" aria-label="Duração" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[12px] px-2 py-2">
+                <option value="30">30 minutos</option>
+                <option value="60" selected>1 hora</option>
+                <option value="90">1h 30min</option>
+                <option value="120">2 horas</option>
+                <option value="180">3 horas</option>
+              </select>
+            </div>
+            <p id="xp-redeem-schedule-hint" class="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-xp-redeem-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Cancelar</button>
+          <button id="confirm-xp-redeem-btn" type="submit" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Confirmar resgate ✨</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- OVERLAY: TELA DE ABERTURA IMERSIVA (CÉREBRO + SAUDAÇÃO + CLIMA + FOCO) -->
+  <!-- ====================================================================== -->
+  <div id="welcome-splash-overlay" role="dialog" aria-modal="true" aria-label="Boas-vindas ao Re-Brain" hidden class="focus-overlay-bg welcome-splash-overlay fixed inset-0 z-[65] flex flex-col items-center justify-center p-4 sm:p-6 overflow-y-auto">
+    <div class="w-full max-w-xl flex flex-col items-center gap-4 my-auto">
+      <!-- Expanding Theme-Colored Re-Brain -->
+      <div class="welcome-brain-stage" aria-hidden="true">
+        <img src="/static/focus-brain-clean.webp?v=1" alt="" class="focus-brain-art">
+      </div>
+
+      <!-- Greeting, Quote, Weather & Daily Focus Card -->
+      <div class="welcome-splash-card w-full rounded-2xl p-5 sm:p-6 flex flex-col items-center text-center gap-4">
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <span id="welcome-date-pill" class="font-mono text-[11px] px-3 py-1 rounded-full bg-light-primary-container/70 dark:bg-dark-primary-container/70 text-light-on-primary-container dark:text-dark-on-primary-container"></span>
+          <button id="welcome-weather-btn" type="button" title="Clique para atualizar o clima da sua região" class="inline-flex items-center gap-1.5 font-mono text-[11px] px-3 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface/70 dark:bg-dark-surface/70 hover:border-vibrant-rose cursor-pointer transition-colors">
+            <span id="welcome-weather-text">🌤️ Ativar clima</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <h1 id="welcome-greeting-title" class="font-headline text-2xl sm:text-3xl font-bold tracking-tight">Bom dia!</h1>
+          <p id="welcome-quote-text" class="font-body text-body-md italic text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed max-w-md mx-auto"></p>
+          <span id="welcome-quote-author" class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink"></span>
+        </div>
+
+        <!-- Principal Atividade / Foco do Dia -->
+        <div class="w-full text-left p-3.5 rounded-xl bg-light-surface-container/80 dark:bg-dark-surface-container/80 border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="welcome-focus-kicker" class="font-label text-[11px] uppercase tracking-wider text-light-primary dark:text-soft-neon-pink">🎯 Foco principal de hoje</span>
+            <span id="welcome-focus-source" class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="welcome-focus-input" type="text" placeholder="Escreva sua principal prioridade para hoje..." class="flex-1 min-w-0 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+            <button id="welcome-focus-save-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[12px] hover:opacity-90 cursor-pointer shrink-0">Salvar</button>
+          </div>
+        </div>
+
+        <!-- Evening prompt: Plan tomorrow's focus -->
+        <div id="welcome-evening-plan-box" hidden class="w-full text-left p-3 rounded-xl bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/30 flex flex-col gap-1.5">
+          <span class="font-label text-[11px] text-light-primary dark:text-soft-neon-pink">🌙 Ritual da noite · Planejar amanhã (conta como hábito!)</span>
+          <div class="flex items-center gap-2">
+            <input id="welcome-tomorrow-input" type="text" placeholder="Qual será sua prioridade nº 1 amanhã?" class="flex-1 min-w-0 rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-[13px] px-3 py-1.5">
+            <button id="welcome-tomorrow-save-btn" type="button" class="px-3 py-1.5 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-[12px] hover:opacity-90 cursor-pointer shrink-0">Definir ✓</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-1 w-full">
+          <button id="welcome-enter-btn" type="button" class="w-full sm:w-auto px-7 py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shadow-md hover:opacity-90 cursor-pointer inline-flex items-center justify-center gap-1.5">
+            <span>Entrar no Re-Brain</span>
+            <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL: EDITAR TAREFA (TÍTULO, CATEGORIA, DATA, HORÁRIO, PRIORIDADE)    -->
   <!-- ====================================================================== -->
   <div id="edit-task-modal" role="dialog" aria-modal="true" aria-label="Editar tarefa" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -4263,6 +4429,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=7"></script>
-  <script src="/static/app.js?v=39"></script>
+  <script src="/static/app.js?v=40"></script>
 </body>
 </html>
