@@ -1132,13 +1132,13 @@
         // NEVER wipe localStorage state when Supabase returns an error!
         console.error("[Re-Brain] Erro ao ler estado do Supabase:", error);
         if (error.code === "PGRST205" || error.code === "42P01") {
-          updateSaveStatus("Tabela Supabase pendente (salvo local)");
+          updateSaveStatus("Salvo no navegador");
           if (!hasWarnedMissingSchema) {
             hasWarnedMissingSchema = true;
-            showToast("Tabela rebrain_states ainda não foi criada no Supabase. Seus dados estão seguros no navegador.");
+            showToast("Não foi possível sincronizar na nuvem agora. Seus dados continuam salvos no navegador.");
           }
         } else {
-          updateSaveStatus("Erro nuvem (salvo local)");
+          updateSaveStatus("Salvo no navegador");
         }
       } else if (data && data.state && Object.keys(data.state).length > 0) {
         const localTs = Date.parse(state._lastModified || 0) || 0;
@@ -2213,9 +2213,12 @@
               : `<button type="button" data-habit-del="${h.id}" title="Remover hábito" class="text-light-on-surface-variant hover:text-error cursor-pointer">×</button>`;
 
           const actionHtml = `<div class="inline-flex items-center justify-end gap-2">${skipBtnHtml}${navOrDelHtml}</div>`;
+          const tomList = h.autoKey === "planejar_noite" ? getDailyFocusList(tomorrowKey()) : [];
           const tomorrowPlannedTxt =
-            h.autoKey === "planejar_noite" && state.dailyFocusByDate && state.dailyFocusByDate[tomorrowKey()]
-              ? state.dailyFocusByDate[tomorrowKey()]
+            tomList.length === 1
+              ? `Amanhã: "${tomList[0].title}"`
+              : tomList.length > 1
+              ? `Amanhã (${tomList.length} prioridades): ${tomList.map((x) => x.title).slice(0, 2).join(" · ")}${tomList.length > 2 ? "…" : ""}`
               : "";
 
           return `<tr>
@@ -2231,7 +2234,7 @@
                         : ""
                     }
                   </div>
-                  ${tomorrowPlannedTxt ? `<span class="font-body text-[11px] text-light-primary dark:text-soft-neon-pink">Amanhã: "${escapeHtml(tomorrowPlannedTxt)}"</span>` : ""}
+                  ${tomorrowPlannedTxt ? `<span class="font-body text-[11px] text-light-primary dark:text-soft-neon-pink">${escapeHtml(tomorrowPlannedTxt)}</span>` : ""}
                 </div>
               </div>
             </td>
@@ -5470,7 +5473,8 @@
       }
     });
     if (error) {
-      showGcalError(`Não foi possível iniciar a conexão com o Google: ${escapeHtml(error.message)}`);
+      console.error("[Re-Brain][Google OAuth]", error);
+      showGcalError("Não foi possível conectar ao Google agora. Clique em <strong>Reconectar Google</strong> para tentar novamente.");
     }
   }
 
@@ -6155,34 +6159,36 @@
       }
 
       if (res.status === 401) {
+        console.warn("[Re-Brain][Google Calendar] 401 token expirado");
         clearGoogleCalendarToken(false);
         gcalEventsCache = [];
         gcalLoading = false;
         updateGcalStatusUI();
         renderGcalEventsList();
-        showGcalError("Sessão da Google Agenda expirou. Clique em <strong>Conectar Google Agenda</strong> para renovar em 1 clique.");
+        showGcalError("Sua conexão com a Google Agenda expirou. Clique em <strong>Reconectar Google</strong> acima para continuar.");
         return;
       }
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        const msg = (errData && errData.error && errData.error.message) || `Erro HTTP ${res.status}`;
+        console.warn("[Re-Brain][Google Calendar]", res.status, errData);
         gcalLoading = false;
         renderGcalEventsList();
         if (res.status === 403) {
           showGcalError(
-            `O Google retornou permissão negada (403): ${escapeHtml(msg)}. Confirme que a <strong>Google Calendar API</strong> está ativada no Google Cloud e clique em <strong>Reconectar Google</strong> aceitando o acesso à agenda.`
+            "Precisamos renovar sua permissão na Google Agenda. Clique em <strong>Reconectar Google</strong> acima e aceite o acesso à agenda."
           );
         } else {
-          showGcalError(`Não foi possível carregar os eventos: ${escapeHtml(msg)}`);
+          showGcalError("Não foi possível carregar sua agenda agora. Clique em <strong>Atualizar</strong> ou <strong>Reconectar Google</strong>.");
         }
         return;
       }
 
       const data = await res.json();
       gcalEventsCache = Array.isArray(data.items) ? data.items : [];
-    } catch {
-      showGcalError("Sem conexão com a Google Agenda no momento.");
+    } catch (err) {
+      console.warn("[Re-Brain][Google Calendar] erro de rede:", err);
+      showGcalError("Não foi possível conectar à Google Agenda agora. Tente novamente em instantes.");
     } finally {
       gcalLoading = false;
       updateGcalStatusUI();
@@ -6229,16 +6235,17 @@
     }
 
     if (res.status === 401) {
+      console.warn("[Re-Brain][Google Calendar create] 401 token expirado");
       clearGoogleCalendarToken(false);
       updateGcalStatusUI();
-      showGcalError("Sessão do Google expirou. Clique em <strong>Conectar Google Agenda</strong> para reconectar.");
+      showGcalError("Sua conexão com a Google Agenda expirou. Clique em <strong>Reconectar Google</strong> acima.");
       return false;
     }
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      const msg = (errData && errData.error && errData.error.message) || `Erro HTTP ${res.status}`;
-      showGcalError(`Não foi possível criar o evento: ${escapeHtml(msg)}`);
+      console.warn("[Re-Brain][Google Calendar create]", res.status, errData);
+      showGcalError("Não foi possível salvar o compromisso agora. Clique em <strong>Reconectar Google</strong> e tente novamente.");
       return false;
     }
 
@@ -6459,8 +6466,9 @@
       if (refBtn) refBtn.hidden = true;
       if (hintEl) {
         if (listsRes.status === 403) {
+          console.warn("[Re-Brain][Google Tasks] 403 escopo ou API não habilitada:", listsRes.data);
           hintEl.innerHTML =
-            `Suas tarefas abaixo estão salvas no <strong>Re-Brain</strong>. Para sincronizar também com o app <strong>Google Tarefas</strong>, ative a <a href="https://console.cloud.google.com/apis/library/tasks.googleapis.com" target="_blank" rel="noopener" class="underline font-semibold text-light-primary dark:text-soft-neon-pink">Google Tasks API</a> no seu Google Cloud e clique em <strong>Reconectar Google</strong> acima.`;
+            `Suas tarefas abaixo estão salvas no <strong>Re-Brain</strong>. Para sincronizar também com o <strong>Google Tarefas</strong>, clique em <strong>Reconectar Google</strong> acima e permita o acesso às tarefas.`;
           hintEl.hidden = false;
         } else {
           hintEl.hidden = true;
@@ -18631,14 +18639,180 @@
     if (cfgToggle) cfgToggle.checked = state.showWelcomeSplash !== false;
   }
 
-  function openPlanTomorrowModal() {
+  function getDailyFocusList(dateKey) {
+    const raw = state.dailyFocusByDate && state.dailyFocusByDate[dateKey];
+    if (!raw) return [];
+    if (typeof raw === "string") {
+      const t = raw.trim();
+      return t ? [{ id: "df_legacy", title: t, taskId: null, isGoogle: false }] : [];
+    }
+    if (Array.isArray(raw)) {
+      return raw
+        .map((item) => {
+          if (typeof item === "string") {
+            const t = item.trim();
+            return t ? { id: "df_" + uid().slice(-5), title: t, taskId: null, isGoogle: false } : null;
+          }
+          if (item && item.title && String(item.title).trim()) {
+            return {
+              id: item.id || "df_" + uid().slice(-5),
+              title: String(item.title).trim(),
+              taskId: item.taskId || null,
+              isGoogle: !!item.isGoogle
+            };
+          }
+          return null;
+        })
+        .filter(Boolean);
+    }
+    return [];
+  }
+
+  let draftTomorrowFocusList = [];
+
+  function renderPlanTomorrowModalLists() {
+    const selEl = document.getElementById("plan-tomorrow-selected-list");
+    const countEl = document.getElementById("plan-tomorrow-count");
+    const existEl = document.getElementById("plan-tomorrow-existing-tasks");
+    const srcEl = document.getElementById("plan-tomorrow-tasks-source");
+
+    if (countEl) {
+      countEl.textContent = `${draftTomorrowFocusList.length} ${draftTomorrowFocusList.length === 1 ? "item" : "itens"}`;
+    }
+
+    if (selEl) {
+      selEl.innerHTML = draftTomorrowFocusList.length
+        ? draftTomorrowFocusList
+            .map((item, idx) => {
+              const isFirst = idx === 0;
+              const isLast = idx === draftTomorrowFocusList.length - 1;
+              return `<div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-light-primary-container/45 dark:bg-dark-primary-container/40 border border-vibrant-rose/30">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <span class="font-mono text-[11px] font-bold text-light-primary dark:text-soft-neon-pink shrink-0">${idx + 1}º</span>
+                  <span class="font-body text-[13px] font-medium truncate">${escapeHtml(item.title)}</span>
+                  ${item.taskId ? `<span class="font-mono text-[9px] px-1.5 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shrink-0">Tarefa</span>` : ""}
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-pt-up="${idx}" ${isFirst ? "disabled" : ""} title="Subir na lista" class="p-1 rounded hover:bg-light-surface dark:hover:bg-dark-surface cursor-pointer ${isFirst ? "opacity-30 cursor-not-allowed" : ""}">
+                    <span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span>
+                  </button>
+                  <button type="button" data-pt-down="${idx}" ${isLast ? "disabled" : ""} title="Descer na lista" class="p-1 rounded hover:bg-light-surface dark:hover:bg-dark-surface cursor-pointer ${isLast ? "opacity-30 cursor-not-allowed" : ""}">
+                    <span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span>
+                  </button>
+                  <button type="button" data-pt-remove="${idx}" title="Remover da lista de foco" class="p-1 rounded text-light-on-surface-variant hover:text-error cursor-pointer">
+                    <span class="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant py-2 text-center">Nenhum item escolhido ainda. Digite abaixo ou inclua uma tarefa pendente.</p>`;
+
+      selEl.querySelectorAll("[data-pt-up]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.ptUp);
+          if (i > 0) {
+            [draftTomorrowFocusList[i - 1], draftTomorrowFocusList[i]] = [draftTomorrowFocusList[i], draftTomorrowFocusList[i - 1]];
+            renderPlanTomorrowModalLists();
+          }
+        });
+      });
+      selEl.querySelectorAll("[data-pt-down]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.ptDown);
+          if (i < draftTomorrowFocusList.length - 1) {
+            [draftTomorrowFocusList[i], draftTomorrowFocusList[i + 1]] = [draftTomorrowFocusList[i + 1], draftTomorrowFocusList[i]];
+            renderPlanTomorrowModalLists();
+          }
+        });
+      });
+      selEl.querySelectorAll("[data-pt-remove]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const i = Number(btn.dataset.ptRemove);
+          draftTomorrowFocusList.splice(i, 1);
+          renderPlanTomorrowModalLists();
+        });
+      });
+    }
+
+    if (srcEl) srcEl.textContent = gtasksEnabled ? "Google Tarefas ✓" : "Tarefas locais";
+    if (existEl) {
+      const pendingTasks = (gtasksEnabled
+        ? gtasksCache
+            .filter((t) => t && t.title && t.status !== "completed")
+            .map((t) => ({
+              id: t.id,
+              title: String(t.title).replace(/^🎯\s*/, "").trim(),
+              due: t.due ? t.due.slice(0, 10) : "",
+              isGoogle: true
+            }))
+        : (state.agendaTasks || [])
+            .filter((t) => t && !t.done)
+            .map((t) => ({
+              id: t.id,
+              title: String(t.title || "").replace(/^🎯\s*/, "").trim(),
+              due: t.due || "",
+              isGoogle: false
+            }))
+      ).map((t) => ({ ...t, priority: getTaskMeta(t.id, t).priority }));
+
+      pendingTasks.sort((a, b) => b.priority - a.priority);
+
+      const pickedIds = new Set(draftTomorrowFocusList.map((x) => x.taskId).filter(Boolean));
+      const pickedTitles = new Set(draftTomorrowFocusList.map((x) => x.title.toLowerCase()));
+      const available = pendingTasks.filter((t) => !pickedIds.has(t.id) && !pickedTitles.has(t.title.toLowerCase()));
+
+      existEl.innerHTML = available.length
+        ? available
+            .slice(0, 20)
+            .map((t) => {
+              const dueBadge = t.due ? `<span class="font-mono text-[10px] opacity-65 shrink-0">${t.due.split("-").reverse().slice(0, 2).join("/")}</span>` : "";
+              return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                  <span class="font-mono text-[10px] text-light-primary dark:text-soft-neon-pink shrink-0">P${t.priority}</span>
+                  <span class="font-body text-[12px] truncate">${escapeHtml(t.title)}</span>
+                  ${dueBadge}
+                </div>
+                <button type="button" data-pt-pick-task="${escapeHtml(t.id)}" data-pt-pick-google="${t.isGoogle ? "1" : "0"}" data-pt-pick-title="${escapeHtml(t.title)}" class="px-2 py-0.5 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-[11px] hover:opacity-90 cursor-pointer shrink-0">+ Incluir</button>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant py-1 text-center">${
+            pendingTasks.length ? "Todas as tarefas pendentes já estão na sua lista de foco!" : "Nenhuma tarefa pendente encontrada — adicione novas acima."
+          }</p>`;
+
+      existEl.querySelectorAll("[data-pt-pick-task]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          draftTomorrowFocusList.push({
+            id: "df_" + uid().slice(-5),
+            title: btn.dataset.ptPickTitle || "",
+            taskId: btn.dataset.ptPickTask,
+            isGoogle: btn.dataset.ptPickGoogle === "1"
+          });
+          renderPlanTomorrowModalLists();
+        });
+      });
+    }
+  }
+
+  async function openPlanTomorrowModal() {
     const modal = document.getElementById("plan-tomorrow-modal");
     const inp = document.getElementById("plan-tomorrow-input");
     if (!modal) return;
     const tom = tomorrowKey();
-    if (inp) inp.value = (state.dailyFocusByDate && state.dailyFocusByDate[tom]) || "";
+    draftTomorrowFocusList = getDailyFocusList(tom).map((x) => ({ ...x }));
+    if (inp) inp.value = "";
+    renderPlanTomorrowModalLists();
     modal.hidden = false;
     setTimeout(() => inp?.focus(), 30);
+
+    // Refresh Google Tasks in background if connected so the user sees their latest Google Tasks
+    if (!gtasksEnabled && (getGoogleCalendarToken() || state.googleRefreshToken)) {
+      try {
+        await fetchGoogleTasks();
+        if (!modal.hidden) renderPlanTomorrowModalLists();
+      } catch {}
+    }
   }
 
   function openWelcomeSplash(force = false) {
@@ -18677,15 +18851,24 @@
     if (quoteTextEl) quoteTextEl.textContent = `"${q.text || q.quote || ""}"`;
     if (quoteAuthorEl) quoteAuthorEl.textContent = q.author ? `— ${q.author}` : "";
 
-    const plannedToday = String((state.dailyFocusByDate && state.dailyFocusByDate[todayKey()]) || "").trim();
+    const todayList = getDailyFocusList(todayKey());
     if (focusDisplayEl) {
-      focusDisplayEl.textContent = plannedToday || "Dia sem foco principal definido";
-      focusDisplayEl.classList.toggle("opacity-60", !plannedToday);
-      focusDisplayEl.classList.toggle("italic", !plannedToday);
+      if (!todayList.length) {
+        focusDisplayEl.innerHTML = `<p class="font-headline text-lg sm:text-xl font-medium opacity-60 italic">Dia sem foco principal definido</p>`;
+      } else if (todayList.length === 1) {
+        focusDisplayEl.innerHTML = `<p class="font-headline text-lg sm:text-xl font-semibold text-light-primary dark:text-soft-neon-pink">🎯 ${escapeHtml(todayList[0].title)}</p>`;
+      } else {
+        focusDisplayEl.innerHTML = `<ol class="flex flex-col items-center gap-1.5 w-full">${todayList
+          .map(
+            (item, i) =>
+              `<li class="font-headline text-base sm:text-lg font-semibold text-light-primary dark:text-soft-neon-pink flex items-baseline gap-2"><span class="font-mono text-xs opacity-65">${i + 1}.</span><span>${escapeHtml(item.title)}</span></li>`
+          )
+          .join("")}</ol>`;
+      }
     }
     if (focusHintEl) {
-      focusHintEl.textContent = plannedToday
-        ? "Definido no seu ritual noturno."
+      focusHintEl.textContent = todayList.length
+        ? "Planejado no seu ritual noturno · já priorizado nas suas Tarefas."
         : "Defina o próximo à noite pelo hábito Planejar foco de amanhã 🌙";
     }
 
@@ -18720,6 +18903,7 @@
     const overlay = document.getElementById("welcome-splash-overlay");
     const enterBtn = document.getElementById("welcome-enter-btn");
     const weatherBtn = document.getElementById("welcome-weather-btn");
+    const headerSplashBtn = document.getElementById("header-welcome-splash-btn");
     const cfgToggle = document.getElementById("cfg-welcome-splash-toggle");
     const cfgPreviewBtn = document.getElementById("cfg-preview-welcome-btn");
 
@@ -18735,6 +18919,7 @@
         fetchWelcomeWeather(true);
       });
     }
+    if (headerSplashBtn) headerSplashBtn.addEventListener("click", () => openWelcomeSplash(true));
     if (cfgPreviewBtn) cfgPreviewBtn.addEventListener("click", () => openWelcomeSplash(true));
     if (cfgToggle) {
       cfgToggle.addEventListener("change", () => {
@@ -18744,10 +18929,11 @@
       });
     }
 
-    // Evening habit modal: Planejar foco de amanhã
+    // Evening habit modal: Lista de Foco de Amanhã + Google Tarefas
     const planModal = document.getElementById("plan-tomorrow-modal");
-    const planForm = document.getElementById("plan-tomorrow-form");
+    const planAddForm = document.getElementById("plan-tomorrow-add-form");
     const planInp = document.getElementById("plan-tomorrow-input");
+    const savePlanBtn = document.getElementById("save-plan-tomorrow-btn");
     const closePlanBtn = document.getElementById("close-plan-tomorrow-modal-btn");
     const cancelPlanBtn = document.getElementById("cancel-plan-tomorrow-btn");
 
@@ -18761,6 +18947,7 @@
         if (e.target === planModal) closePlanModal();
       });
     }
+
     const guessCategoryForFocus = (text) => {
       const s = String(text || "").toLowerCase();
       if (/curso|estud|prova|aula|ingl[eê]s|franc[eê]s|ler|livro|faculdade|mackenzie/.test(s)) return "estudo";
@@ -18772,65 +18959,114 @@
       return "outros";
     };
 
-    if (planForm) {
-      planForm.addEventListener("submit", async (e) => {
+    if (planAddForm) {
+      planAddForm.addEventListener("submit", (e) => {
         e.preventDefault();
         const clean = (planInp?.value || "").trim();
         if (!clean) {
           planInp?.focus();
           return;
         }
-        const tom = tomorrowKey();
-        if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
-        if (!state.dailyFocusTaskIds || typeof state.dailyFocusTaskIds !== "object") state.dailyFocusTaskIds = {};
-        state.dailyFocusByDate[tom] = clean;
+        draftTomorrowFocusList.push({
+          id: "df_" + uid().slice(-5),
+          title: clean,
+          taskId: null,
+          isGoogle: false
+        });
+        if (planInp) planInp.value = "";
+        renderPlanTomorrowModalLists();
+        planInp?.focus();
+      });
+    }
 
-        // Ensure Google Tasks is initialized if user has Google connected
-        if (!gtasksEnabled && (getGoogleCalendarToken() || state.googleRefreshToken)) {
-          try {
-            await fetchGoogleTasks();
-          } catch {}
+    if (savePlanBtn) {
+      savePlanBtn.addEventListener("click", async () => {
+        // Also capture any text left typed in the input box without clicking "+ Incluir"
+        const leftover = (planInp?.value || "").trim();
+        if (leftover) {
+          draftTomorrowFocusList.push({
+            id: "df_" + uid().slice(-5),
+            title: leftover,
+            taskId: null,
+            isGoogle: false
+          });
+          if (planInp) planInp.value = "";
+        }
+        if (!draftTomorrowFocusList.length) {
+          showToast("Adicione pelo menos 1 atividade ou escolha uma tarefa da lista.");
+          planInp?.focus();
+          return;
         }
 
-        const taskTitle = `🎯 ${clean}`;
-        const taskNotes = "Foco principal do dia (definido no ritual noturno)";
-        const guessedCat = guessCategoryForFocus(clean);
-        const existingRef = state.dailyFocusTaskIds[tom];
-        const stillExists =
-          existingRef &&
-          (existingRef.isGoogle
-            ? gtasksEnabled && gtasksCache.some((t) => t.id === existingRef.id)
-            : (state.agendaTasks || []).some((t) => t.id === existingRef.id));
+        savePlanBtn.disabled = true;
+        try {
+          const tom = tomorrowKey();
+          if (!state.dailyFocusByDate || typeof state.dailyFocusByDate !== "object") state.dailyFocusByDate = {};
 
-        if (stillExists) {
-          await updateAgendaTask(existingRef.id, existingRef.isGoogle, {
-            title: taskTitle,
-            due: tom,
-            dueTime: "",
-            notes: taskNotes,
-            priority: 5,
-            category: guessedCat
-          });
-        } else {
-          const created = await addAgendaTask({
-            title: taskTitle,
-            due: tom,
-            dueTime: "",
-            notes: taskNotes,
-            priority: 5,
-            category: guessedCat,
-            silent: true
-          });
-          if (created && created.id) {
-            state.dailyFocusTaskIds[tom] = created;
+          if (!gtasksEnabled && (getGoogleCalendarToken() || state.googleRefreshToken)) {
+            try {
+              await fetchGoogleTasks();
+            } catch {}
           }
-        }
 
-        scheduleSave();
-        completeHabitAuto("planejar_noite", `Foco de amanhã: ${clean}`);
-        renderHabits();
-        closePlanModal();
-        showToast(`Foco de amanhã salvo e adicionado em Tarefas com prioridade máxima (5/5) 🎯`);
+          const savedItems = [];
+          for (const item of draftTomorrowFocusList) {
+            const cleanTitle = String(item.title || "").trim();
+            if (!cleanTitle) continue;
+            const guessedCat = guessCategoryForFocus(cleanTitle);
+
+            if (item.taskId) {
+              // Promote existing task to Priority 5 + tomorrow's date without duplicating!
+              const existingMeta = getTaskMeta(item.taskId, {});
+              const existingObj = item.isGoogle
+                ? gtasksCache.find((t) => t.id === item.taskId)
+                : (state.agendaTasks || []).find((t) => t.id === item.taskId);
+              if (existingObj) {
+                await updateAgendaTask(item.taskId, item.isGoogle, {
+                  title: existingObj.title || cleanTitle,
+                  due: tom,
+                  dueTime: existingMeta.dueTime || existingObj.dueTime || "",
+                  notes: existingObj.notes || "Foco principal do dia (definido no ritual noturno)",
+                  priority: 5,
+                  category: existingMeta.category || existingObj.category || guessedCat
+                });
+                savedItems.push({ ...item, title: cleanTitle });
+                continue;
+              }
+            }
+
+            // Create brand new task at Priority 5 for tomorrow
+            const created = await addAgendaTask({
+              title: `🎯 ${cleanTitle}`,
+              due: tom,
+              dueTime: "",
+              notes: "Foco principal do dia (definido no ritual noturno)",
+              priority: 5,
+              category: guessedCat,
+              silent: true
+            });
+            savedItems.push({
+              id: item.id || "df_" + uid().slice(-5),
+              title: cleanTitle,
+              taskId: created ? created.id : null,
+              isGoogle: created ? !!created.isGoogle : false
+            });
+          }
+
+          state.dailyFocusByDate[tom] = savedItems;
+          scheduleSave();
+          const summary = savedItems.length === 1 ? savedItems[0].title : `${savedItems.length} prioridades planejadas`;
+          completeHabitAuto("planejar_noite", `Foco de amanhã: ${summary}`);
+          renderHabits();
+          closePlanModal();
+          showToast(
+            savedItems.length === 1
+              ? `Foco de amanhã salvo e priorizado (5/5) em Tarefas 🎯`
+              : `${savedItems.length} prioridades de amanhã salvas e marcadas como P5 em Tarefas 🎯`
+          );
+        } finally {
+          savePlanBtn.disabled = false;
+        }
       });
     }
 
