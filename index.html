@@ -4316,6 +4316,102 @@
   </div>
 
   <!-- ====================================================================== -->
+  <!-- MODAL: EDITAR LIVRO (TÍTULO, AUTOR, FORMATO, UNIDADE, CAPA, STATUS)    -->
+  <!-- ====================================================================== -->
+  <div id="edit-book-modal" role="dialog" aria-modal="true" aria-label="Editar livro" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto p-gutter-lg rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-gutter-md">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-headline text-headline-md">Editar Livro</h2>
+          <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Altere título, autor, onde está lendo, unidade de marcação, progresso ou capa.</p>
+        </div>
+        <button id="close-edit-book-modal-btn" type="button" class="p-1 rounded-md hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form id="edit-book-form" class="flex flex-col gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <label class="sm:col-span-7 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Título do livro</span>
+            <input id="edit-book-title" type="text" required placeholder="Título do livro..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+          </label>
+          <label class="sm:col-span-5 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Autor(a)</span>
+            <input id="edit-book-author" type="text" placeholder="Nome do autor..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-body-md px-3 py-2">
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <label class="sm:col-span-6 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Formato / Onde está lendo</span>
+            <select id="edit-book-format" data-themed-select="1" aria-label="Formato / onde está lendo" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-2">
+              <option value="fisico">📖 Livro físico</option>
+              <option value="kindle">📱 E-book · Kindle</option>
+              <option value="celular">📲 E-book · Celular</option>
+              <option value="computador">💻 E-book · Notebook/PC</option>
+              <option value="audiobook">🎧 Audiobook</option>
+              <option value="outro">📚 Outro</option>
+            </select>
+          </label>
+          <label class="sm:col-span-6 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Unidade de progresso</span>
+            <select id="edit-book-unit" data-themed-select="1" aria-label="Unidade de progresso" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-2">
+              <option value="pages">Páginas</option>
+              <option value="location">Posição (loc)</option>
+              <option value="percent">Porcentagem (%)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <label class="sm:col-span-4 flex flex-col gap-1">
+            <span id="edit-book-current-label" class="font-label text-label-sm">Página atual</span>
+            <input id="edit-book-current" type="number" min="0" max="100000" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-body-md px-3 py-2">
+          </label>
+          <label class="sm:col-span-4 flex flex-col gap-1">
+            <span id="edit-book-total-label" class="font-label text-label-sm">Total</span>
+            <input id="edit-book-total" type="number" min="1" max="100000" class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container font-mono text-body-md px-3 py-2">
+          </label>
+          <label class="sm:col-span-4 flex flex-col gap-1">
+            <span class="font-label text-label-sm">Status</span>
+            <select id="edit-book-status" data-themed-select="1" aria-label="Status do livro" class="w-full rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container text-label-sm px-2.5 py-2">
+              <option value="lendo">Lendo agora</option>
+              <option value="concluido">Já li (Biblioteca)</option>
+              <option value="fila">Quero ler</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="flex flex-col gap-1.5 p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+          <span class="font-label text-label-sm">Capa do livro (opcional)</span>
+          <input id="edit-book-cover-url" type="url" placeholder="Cole a URL da capa ou use os botões abaixo..." class="rounded-md border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface text-body-md px-3 py-1.5">
+          <div class="flex flex-wrap items-center gap-2 pt-0.5">
+            <button id="edit-book-fetch-cover-btn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-[12px] cursor-pointer">
+              <span class="material-symbols-outlined text-[15px]">image_search</span>
+              <span>Buscar capa</span>
+            </button>
+            <label class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface hover:border-vibrant-rose font-label text-[12px] cursor-pointer">
+              <span class="material-symbols-outlined text-[15px]">upload</span>
+              <span id="edit-book-upload-label">Enviar foto</span>
+              <input id="edit-book-cover-file" type="file" accept="image/*" hidden>
+            </label>
+            <button id="edit-book-clear-cover-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-light-on-surface-variant hover:text-error font-label text-[12px] cursor-pointer">
+              <span class="material-symbols-outlined text-[15px]">hide_image</span>
+              <span>Sem capa</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-edit-book-btn" type="button" class="px-4 py-2 rounded-md border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:border-vibrant-rose cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 rounded-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-90 cursor-pointer">Salvar alterações</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================== -->
   <!-- MODAL: GUIA RÁPIDO DE INSTALAÇÃO DO APP NO CELULAR (PWA)               -->
   <!-- ====================================================================== -->
   <div id="pwa-install-guide-modal" role="dialog" aria-modal="true" aria-label="Como instalar o Re-Brain no celular" hidden class="fixed inset-0 z-50 bg-dark-background/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -4417,6 +4513,6 @@
 
   <script src="/static/topics.js?v=6"></script>
   <script src="/static/games.js?v=8"></script>
-  <script src="/static/app.js?v=42"></script>
+  <script src="/static/app.js?v=43"></script>
 </body>
 </html>

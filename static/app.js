@@ -3066,6 +3066,247 @@
     return `${b.currentPage || 0} / ${b.totalPages || "?"} páginas (${bpct}%)`;
   }
 
+  let editingBookId = null;
+  let pendingEditBookCoverUpload = null; // { url, storagePath, bucket }
+  let editBookModalBound = false;
+
+  function syncEditBookUnitFields() {
+    const unitSel = document.getElementById("edit-book-unit");
+    const curLbl = document.getElementById("edit-book-current-label");
+    const totLbl = document.getElementById("edit-book-total-label");
+    const totInp = document.getElementById("edit-book-total");
+    const curInp = document.getElementById("edit-book-current");
+    if (!unitSel) return;
+    const u = unitSel.value || "pages";
+    if (u === "location") {
+      if (curLbl) curLbl.textContent = "Posição atual";
+      if (totLbl) totLbl.textContent = "Total de posições";
+      if (totInp) totInp.disabled = false;
+      if (curInp) curInp.max = "100000";
+    } else if (u === "percent") {
+      if (curLbl) curLbl.textContent = "Progresso (%)";
+      if (totLbl) totLbl.textContent = "Total (%)";
+      if (totInp) {
+        totInp.value = "100";
+        totInp.disabled = true;
+      }
+      if (curInp) curInp.max = "100";
+    } else {
+      if (curLbl) curLbl.textContent = "Página atual";
+      if (totLbl) totLbl.textContent = "Total de páginas";
+      if (totInp) totInp.disabled = false;
+      if (curInp) curInp.max = "50000";
+    }
+  }
+
+  function bindEditBookModalEventsOnce() {
+    if (editBookModalBound) return;
+    editBookModalBound = true;
+    const modal = document.getElementById("edit-book-modal");
+    const form = document.getElementById("edit-book-form");
+    const closeBtn = document.getElementById("close-edit-book-modal-btn");
+    const cancelBtn = document.getElementById("cancel-edit-book-btn");
+    const unitSel = document.getElementById("edit-book-unit");
+    const fetchCoverBtn = document.getElementById("edit-book-fetch-cover-btn");
+    const coverFileInp = document.getElementById("edit-book-cover-file");
+    const clearCoverBtn = document.getElementById("edit-book-clear-cover-btn");
+
+    const closeModal = () => {
+      if (modal) modal.hidden = true;
+      editingBookId = null;
+      pendingEditBookCoverUpload = null;
+    };
+    if (closeBtn) closeBtn.addEventListener("click", closeModal);
+    if (cancelBtn) cancelBtn.addEventListener("click", closeModal);
+    if (modal) {
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) closeModal();
+      });
+    }
+    if (unitSel) unitSel.addEventListener("change", syncEditBookUnitFields);
+
+    if (fetchCoverBtn) {
+      fetchCoverBtn.addEventListener("click", async () => {
+        const title = (document.getElementById("edit-book-title")?.value || "").trim();
+        if (!title) {
+          showToast("Digite o título do livro primeiro para buscar a capa.");
+          return;
+        }
+        fetchCoverBtn.disabled = true;
+        try {
+          const resp = await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(title)}&limit=1`);
+          const data = await resp.json();
+          const doc = data?.docs?.[0];
+          if (doc && doc.cover_i) {
+            const urlInp = document.getElementById("edit-book-cover-url");
+            if (urlInp) urlInp.value = `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`;
+            pendingEditBookCoverUpload = null;
+            const lbl = document.getElementById("edit-book-upload-label");
+            if (lbl) lbl.textContent = "Enviar foto";
+            showToast("Capa encontrada automaticamente!");
+          } else {
+            showToast("Capa não encontrada — você pode colar uma URL ou enviar uma foto.");
+          }
+        } catch {
+          showToast("Não foi possível buscar a capa agora.");
+        } finally {
+          fetchCoverBtn.disabled = false;
+        }
+      });
+    }
+
+    if (coverFileInp) {
+      coverFileInp.addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const lbl = document.getElementById("edit-book-upload-label");
+        if (lbl) lbl.textContent = "Enviando...";
+        try {
+          const up = await uploadMediaImage(file, "books");
+          pendingEditBookCoverUpload = up;
+          const urlInp = document.getElementById("edit-book-cover-url");
+          if (urlInp) urlInp.value = up.url || "";
+          if (lbl) lbl.textContent = "Foto pronta ✓";
+          showToast("Nova capa carregada!");
+        } catch {
+          pendingEditBookCoverUpload = null;
+          if (lbl) lbl.textContent = "Enviar foto";
+          showToast("Não foi possível enviar a foto.");
+        } finally {
+          coverFileInp.value = "";
+        }
+      });
+    }
+
+    if (clearCoverBtn) {
+      clearCoverBtn.addEventListener("click", () => {
+        pendingEditBookCoverUpload = null;
+        const urlInp = document.getElementById("edit-book-cover-url");
+        if (urlInp) urlInp.value = "";
+        const lbl = document.getElementById("edit-book-upload-label");
+        if (lbl) lbl.textContent = "Enviar foto";
+      });
+    }
+
+    if (form) {
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!editingBookId || !state.reading || !Array.isArray(state.reading.books)) return;
+        const bk = state.reading.books.find((x) => x.id === editingBookId);
+        if (!bk) return;
+
+        const title = (document.getElementById("edit-book-title")?.value || "").trim();
+        if (!title) return;
+        const author = (document.getElementById("edit-book-author")?.value || "").trim();
+        const format = document.getElementById("edit-book-format")?.value || "fisico";
+        const unit = document.getElementById("edit-book-unit")?.value || "pages";
+        const status = document.getElementById("edit-book-status")?.value || "lendo";
+        const defaultTotal = unit === "location" ? 3500 : unit === "percent" ? 100 : 200;
+        const totalPages = unit === "percent" ? 100 : Math.max(1, parseInt(document.getElementById("edit-book-total")?.value, 10) || defaultTotal);
+        let currentPage = Math.max(0, parseInt(document.getElementById("edit-book-current")?.value, 10) || 0);
+        if (unit === "percent") currentPage = Math.min(100, currentPage);
+        else currentPage = Math.min(totalPages, currentPage);
+
+        const prevCurrent = Number(bk.currentPage) || 0;
+        const prevStatus = bk.status;
+        const manualUrl = (document.getElementById("edit-book-cover-url")?.value || "").trim();
+
+        // Clean up old Storage cover if removed or replaced
+        const prevPath = bk.coverStoragePath || "";
+        const prevBucket = bk.coverBucket || "rebrain-media";
+        if (pendingEditBookCoverUpload) {
+          bk.coverUrl = pendingEditBookCoverUpload.url || "";
+          bk.coverStoragePath = pendingEditBookCoverUpload.storagePath || "";
+          bk.coverBucket = pendingEditBookCoverUpload.bucket || "";
+          if (prevPath && prevPath !== bk.coverStoragePath) {
+            deleteStorageFile(prevPath, prevBucket);
+          }
+        } else if (!manualUrl) {
+          if (prevPath) deleteStorageFile(prevPath, prevBucket);
+          bk.coverUrl = "";
+          bk.coverStoragePath = "";
+          bk.coverBucket = "";
+        } else if (manualUrl !== bk.coverUrl) {
+          if (prevPath) deleteStorageFile(prevPath, prevBucket);
+          bk.coverUrl = manualUrl;
+          bk.coverStoragePath = "";
+          bk.coverBucket = "";
+        }
+
+        bk.title = title;
+        bk.author = author;
+        bk.format = format;
+        bk.unit = unit;
+        bk.totalPages = totalPages;
+        bk.status = status;
+        if (status === "concluido") {
+          bk.currentPage = totalPages;
+          bk.manualPct = 100;
+          if (!bk.finishedAt) bk.finishedAt = new Date().toLocaleDateString("pt-BR");
+        } else {
+          bk.currentPage = currentPage;
+          bk.manualPct = unit === "percent" ? currentPage : Math.round((currentPage / totalPages) * 100);
+        }
+
+        scheduleSave();
+        renderReading();
+        if (bk.currentPage > prevCurrent || (status === "concluido" && prevStatus !== "concluido")) {
+          completeHabitAuto("leitura", `Leitura atualizada: ${bk.title}`);
+        }
+        closeModal();
+        showToast(`Livro "${bk.title}" atualizado ✓`);
+      });
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal && !modal.hidden) closeModal();
+    });
+  }
+
+  function openEditBookModal(bk) {
+    if (!bk) return;
+    bindEditBookModalEventsOnce();
+    const modal = document.getElementById("edit-book-modal");
+    if (!modal) return;
+    editingBookId = bk.id;
+    pendingEditBookCoverUpload = null;
+
+    const fmt = getBookFormatMeta(bk);
+    const u = getBookUnitMeta(bk);
+    const titleEl = document.getElementById("edit-book-title");
+    const authorEl = document.getElementById("edit-book-author");
+    const fmtEl = document.getElementById("edit-book-format");
+    const unitEl = document.getElementById("edit-book-unit");
+    const curEl = document.getElementById("edit-book-current");
+    const totEl = document.getElementById("edit-book-total");
+    const statusEl = document.getElementById("edit-book-status");
+    const coverUrlEl = document.getElementById("edit-book-cover-url");
+    const upLbl = document.getElementById("edit-book-upload-label");
+
+    if (titleEl) titleEl.value = bk.title || "";
+    if (authorEl) authorEl.value = bk.author || "";
+    if (fmtEl) {
+      fmtEl.value = fmt.key;
+      if (typeof fmtEl._rbSyncLabel === "function") fmtEl._rbSyncLabel();
+    }
+    if (unitEl) {
+      unitEl.value = u.unit;
+      if (typeof unitEl._rbSyncLabel === "function") unitEl._rbSyncLabel();
+    }
+    if (curEl) curEl.value = String(u.unit === "percent" ? computeBookPct(bk) : Number(bk.currentPage) || 0);
+    if (totEl) totEl.value = String(bk.totalPages || (u.unit === "location" ? 3500 : u.unit === "percent" ? 100 : 200));
+    if (statusEl) {
+      statusEl.value = bk.status || "lendo";
+      if (typeof statusEl._rbSyncLabel === "function") statusEl._rbSyncLabel();
+    }
+    if (coverUrlEl) coverUrlEl.value = bk.coverUrl || "";
+    if (upLbl) upLbl.textContent = "Enviar foto";
+    syncEditBookUnitFields();
+
+    modal.hidden = false;
+    setTimeout(() => titleEl?.focus(), 30);
+  }
+
   function renderReading() {
     if (!state.reading) state.reading = createDefaultState().reading;
     const reading = state.reading;
@@ -3291,6 +3532,9 @@
                         <p class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">${escapeHtml(b.author || "Autor não informado")}</p>
                       </div>
                       <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" data-edit-book="${b.id}" title="Editar livro" class="p-0.5 text-light-on-surface-variant hover:text-light-primary dark:hover:text-soft-neon-pink cursor-pointer">
+                          <span class="material-symbols-outlined text-[16px]">edit</span>
+                        </button>
                         <button type="button" data-book-fav="${b.id}" title="Favoritar" class="cursor-pointer ${
                           b.favorite ? "text-vibrant-rose dark:text-soft-neon-pink" : "text-light-outline/50 hover:text-vibrant-rose"
                         }">
@@ -3436,6 +3680,13 @@
             const inp = form.querySelector(`[data-book-custom-val]`);
             if (inp) inp.focus();
           }
+        });
+      });
+
+      booksList.querySelectorAll("[data-edit-book]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const bk = state.reading.books.find((x) => x.id === btn.dataset.editBook);
+          if (bk) openEditBookModal(bk);
         });
       });
 
