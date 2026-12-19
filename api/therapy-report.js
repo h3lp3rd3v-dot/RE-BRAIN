@@ -45,22 +45,44 @@ function buildLocalTherapyReport(periodLabel, userName, stats) {
   const strongHabits = Array.isArray(stats.strongestHabits) ? stats.strongestHabits : [];
   const weakHabits = Array.isArray(stats.mostSkippedHabits) ? stats.mostSkippedHabits : [];
   const topScreens = Array.isArray(stats.topScreens) ? stats.topScreens : [];
+  const gamesBreakdown = Array.isArray(stats.gamesBreakdown) ? stats.gamesBreakdown : [];
+  const healthCtx = stats.healthSummary || {};
 
   const mainMood = moods[0] ? `${moods[0].label} (${moods[0].count}x)` : "poucos registros emocionais no período";
   const secondMood = moods[1] ? `${moods[1].label} (${moods[1].count}x)` : "";
   const habitPct = Number(stats.habitCompletionPct) || 0;
+  const gamesSummary = gamesBreakdown.length
+    ? `Nos jogos cognitivos, concluiu ${stats.gamesWon || 0} vitórias em ${stats.gamesTotal || 0} partidas (destaque: ${gamesBreakdown
+        .slice(0, 3)
+        .map((g) => `${g.name}: ${g.plays}x`)
+        .join(", ")}).`
+    : "";
+  const healthNote =
+    healthCtx.cyclePhase || healthCtx.medAdherencePct != null
+      ? ` Em Saúde: ${[
+          healthCtx.cyclePhase ? `fase atual estimada ${healthCtx.cyclePhase}` : "",
+          healthCtx.topSymptoms && healthCtx.topSymptoms.length ? `sintomas frequentes: ${healthCtx.topSymptoms.slice(0, 3).join(", ")}` : "",
+          healthCtx.medAdherencePct != null ? `adesão de medicamentos em ${healthCtx.medAdherencePct}%` : ""
+        ]
+          .filter(Boolean)
+          .join("; ")}.`
+      : "";
 
   return {
     executiveSummary:
       `No período analisado (${periodLabel}), ${userName || "a paciente"} registrou ${stats.journalDays || 0} dia(s) de diário, ` +
       `manteve ${habitPct}% de conclusão nos hábitos monitorados e acumulou cerca de ${stats.totalFocusMinutes || 0} minutos de foco intencional. ` +
+      (gamesSummary ? `${gamesSummary} ` : "") +
       (topScreens.length
         ? `As áreas mais presentes na rotina digital foram ${topScreens.slice(0, 3).map((s) => s.label).join(", ")}.`
-        : "Este relatório consolida registros subjetivos e comportamentais para apoiar o diálogo terapêutico."),
+        : "Este relatório consolida registros subjetivos e comportamentais para apoiar o diálogo terapêutico.") +
+      healthNote,
     emotionalPatterns:
       moods.length > 0
         ? `Os estados emocionais predominantes foram ${mainMood}${secondMood ? ` e ${secondMood}` : ""}. ` +
-          `Vale observar em sessão quais eventos do dia ou níveis de descanso antecederam os dias de maior leveza versus os dias de maior desgaste emocional.`
+          (healthCtx.topSymptoms && healthCtx.topSymptoms.length
+            ? `Também foram anotados sintomas físicos/emocionais ligados à saúde (${healthCtx.topSymptoms.slice(0, 4).join(", ")}), o que ajuda a contextualizar oscilações de energia e humor.`
+            : `Vale observar em sessão quais eventos do dia ou níveis de descanso antecederam os dias de maior leveza versus os dias de maior desgaste emocional.`)
         : `Ainda há poucos registros de emoções no Diário neste período. Registrar ao menos 1 emoção por dia ampliará a leitura de oscilações de humor nos próximos meses.`,
     triggersAndBarriers:
       skips.length > 0
@@ -72,7 +94,7 @@ function buildLocalTherapyReport(periodLabel, userName, stats) {
     strengthsAndGrowth:
       strongHabits.length > 0
         ? `Destaques de constância e autocuidado: ${strongHabits.slice(0, 3).map((h) => `${h.name} (${h.count}x)`).join(", ")}. ` +
-          `Além disso, ${stats.workoutsCount || 0} treino(s) físico(s) e ${stats.gamesWon || 0} partida(s) cognitiva(s) indicam busca ativa por equilíbrio e estímulo mental.`
+          `${stats.workoutsCount || 0} treino(s) físico(s) e ${stats.gamesWon || 0} vitórias em ${stats.gamesTotal || 0} partidas cognitivas demonstram busca ativa por equilíbrio e estímulo mental.`
         : `O próprio ato de acompanhar rotina, pensamentos e metas com regularidade já demonstra forte autoconhecimento e intenção de cuidado.`,
     therapyTopics: [
       `Como foi a relação entre o meu nível de energia/descanso e a emoção mais frequente neste período (${moods[0] ? moods[0].label : "humor geral"})?`,
@@ -121,16 +143,17 @@ module.exports = async function handler(req, res) {
   ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   const prompt =
-    `Você é um assistente de organização reflexiva que prepara um Relatório de Desenvolvimento & Saúde Emocional para ser levado à psicóloga da usuária.\n` +
+    `Você é um assistente de organização reflexiva que prepara um Relatório Detalhado de Desenvolvimento & Saúde Emocional para ser levado à psicóloga da usuária.\n` +
     `IMPORTANTE: Nunca dê diagnósticos médicos ou psicológicos, nem prescreva tratamentos. Use tom respeitoso, acolhedor, objetivo e clinicamente útil (baseado apenas nos dados autorrelatados).\n` +
+    `Inclua observações concretas sobre emoções, evolução de hábitos, pontualidade, detalhamento de jogos cognitivos, e (se presente) saúde/ciclo menstrual/medicamentos.\n` +
     `Período: ${periodLabel} | Nome: ${userName}.\n` +
-    `Dados comportamentais e emocionais consolidados (JSON):\n${JSON.stringify(stats).slice(0, 9000)}\n\n` +
+    `Dados comportamentais e emocionais consolidados (JSON):\n${JSON.stringify(stats).slice(0, 10000)}\n\n` +
     `Responda EXCLUSIVAMENTE com JSON válido em português (pt-BR) neste formato exato:\n` +
     `{\n` +
-    `  "executiveSummary": "Parágrafo claro resumindo ritmo emocional, rotina e comportamento no período (3-4 frases)",\n` +
-    `  "emotionalPatterns": "Análise empática das emoções predominantes, oscilações e correlação com a rotina",\n` +
-    `  "triggersAndBarriers": "Padrões observados nas justificativas de hábitos não feitos e possíveis pontos de sobrecarga",\n` +
-    `  "strengthsAndGrowth": "Recursos internos, constância alcançada, autocuidado e sinais positivos de evolução",\n` +
+    `  "executiveSummary": "Parágrafo claro resumindo ritmo emocional, rotina, jogos e comportamento no período (4-5 frases)",\n` +
+    `  "emotionalPatterns": "Análise empática das emoções predominantes, oscilações e correlação com rotina/saúde",\n` +
+    `  "triggersAndBarriers": "Padrões observados nas justificativas de hábitos não feitos, atrasos e possíveis pontos de sobrecarga",\n` +
+    `  "strengthsAndGrowth": "Recursos internos, constância alcançada, autocuidado, desempenho cognitivo e sinais positivos de evolução",\n` +
     `  "therapyTopics": ["4 a 6 perguntas/tópicos práticos e profundos para a usuária levar e discutir com a psicóloga"]\n` +
     `}`;
 

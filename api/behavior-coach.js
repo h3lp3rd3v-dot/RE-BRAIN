@@ -45,6 +45,11 @@ function buildLocalCoachAnalysis(summary) {
   const topName = topScreens[0] ? topScreens[0].label : "Visão Geral";
   const secondName = topScreens[1] ? topScreens[1].label : "Hábitos";
   const habitPct = Number(summary.habitRate7d) || 0;
+  const prevHabitPct = Number(summary.habitRatePrev7d) || 0;
+  const habitDelta = habitPct - prevHabitPct;
+  const onTimePct = summary.punctuality && summary.punctuality.onTimePct != null ? summary.punctuality.onTimePct : 100;
+  const retroCount = summary.punctuality ? Number(summary.punctuality.retroactiveChecks) || 0 : 0;
+  const overdueTasks = summary.punctuality ? Number(summary.punctuality.overdueTasks) || 0 : 0;
   const journals = Number(summary.journalCount) || 0;
   const notebooks = Number(summary.notebooksCount) || 0;
   const games = Number(summary.gamesCount) || 0;
@@ -58,14 +63,20 @@ function buildLocalCoachAnalysis(summary) {
     headline = `Perfil Curioso & Polímata · Construindo base rica em ${topName}`;
   }
 
+  const habitTrendText =
+    prevHabitPct > 0
+      ? `Construção de hábitos em ${habitPct}% nos últimos 7 dias (${habitDelta >= 0 ? `+${habitDelta}%` : `${habitDelta}%`} vs. semana anterior).`
+      : `Constância atual de hábitos em ${habitPct}% nos últimos 7 dias — ótimo momento para consolidar 2 a 3 hábitos âncora antes de ampliar.`;
+
+  const punctualityText =
+    retroCount > 0 || overdueTasks > 0
+      ? `Pontualidade: ${onTimePct}% das marcações foram feitas no próprio dia (${retroCount} ajuste(s) retroativo(s) e ${overdueTasks} tarefa(s) pendente(s) de dias anteriores). Vale ativar um check rápido noturno de 1 minuto.`
+      : `Excelente pontualidade: você tem registrado suas atividades no próprio dia sem acumular pendências retroativas.`;
+
   const strengths = [
-    `Suas telas mais vivas no momento são ${topName}${secondName && secondName !== topName ? ` e ${secondName}` : ""}, mostrando onde sua rotina já ganhou tração natural.`,
-    habitPct >= 50
-      ? `Sua constância recente de hábitos está em ${habitPct}% — um ótimo alicerce para empilhar novos micro-hábitos sem sobrecarga.`
-      : `Você já iniciou o acompanhamento de hábitos (${habitPct}% na semana) e tem espaço confortável para escolher 2 hábitos âncora por dia.`,
-    notebooks > 0 || journals > 0
-      ? `Você já acumulou ${notebooks} caderno(s) e ${journals} registro(s) no Diário — material excelente para gerar quizzes e relatórios evolutivos.`
-      : `Registrar pequenas notas no Diário ou Cadernos por 2 minutos ao dia vai enriquecer rapidamente seu mapa de conhecimento.`
+    `Suas telas mais vivas no momento são ${topName}${secondName && secondName !== topName ? ` e ${secondName}` : ""}, mostrando onde sua rotina já criou hábito natural.`,
+    habitTrendText,
+    punctualityText
   ];
 
   const tipByView = {
@@ -78,30 +89,34 @@ function buildLocalCoachAnalysis(summary) {
     biblia: "Usar a busca automática de versículos + nota por voz torna o devocional muito fluido.",
     exercicios: "Registrar treinos curtos ajuda o relatório emocional a mostrar como o corpo impacta seu humor.",
     skincare: "O check rápido Manhã/Noite gera constância fácil e ainda controla produtos a repor.",
+    saude: "Acompanhe seu ciclo menstrual e medicamentos em um só lugar — cruzando dados direto com suas emoções.",
     hobbies: "Guardar fotos e áudios de hobbies (canto, tarot, projetos) equilibra a mente além da produtividade.",
     agenda: "Planejar a prioridade nº 1 à noite coloca automaticamente sua tarefa principal no topo de amanhã."
   };
 
-  const underusedSuggestions = unusedScreens.slice(0, 3).map((u) => ({
+  const underusedSuggestions = unusedScreens.slice(0, 4).map((u) => ({
     viewId: u.id,
     label: u.label,
     why: tipByView[u.id] || `Experimentar ${u.label} por 5 minutos esta semana pode complementar sua rotina atual.`
   }));
 
-  const menuRecommendations = unusedScreens.slice(0, 4).map((u) => ({
+  const menuRecommendations = unusedScreens.slice(0, 5).map((u) => ({
     viewId: u.id,
     label: u.label,
     action: "hide",
-    reason: `Quase sem visitas recentes (${u.visits || 0}x) — você pode ocultar do menu lateral para deixar o app mais limpo e reativar quando quiser.`
+    reason: `Sem uso recente (${u.visits || 0}x) — você pode ocultar do menu lateral para reduzir ruído visual e reativar quando quiser.`
   }));
 
   const nextStep =
-    unusedScreens.length > 0
-      ? `Hoje, teste "${unusedScreens[0].label}" por apenas 3 minutos — ou oculte no gerenciador de menu abaixo as telas que não fazem sentido para a sua fase atual.`
-      : `Aproveite seu ritmo em ${topName} e gere um Relatório Emocional mensal para visualizar seus padrões de evolução!`;
+    overdueTasks > 0
+      ? `Você tem ${overdueTasks} tarefa(s) em atraso na Agenda — reserve 3 minutos hoje para replanejar ou concluir a mais importante.`
+      : unusedScreens.length > 0
+      ? `Escolha 1 tela pouco usada (como "${unusedScreens[0].label}") para testar por 3 minutos hoje — e oculte no gerenciador abaixo o que não faz sentido para a sua fase atual.`
+      : `Continue seu ótimo ritmo em ${topName} e revise seu Relatório Mensal para acompanhar a evolução dos hábitos!`;
 
   return {
     headline,
+    habitEvolutionSummary: `${habitTrendText} ${punctualityText}`,
     strengths,
     underusedSuggestions,
     menuRecommendations,
@@ -140,12 +155,16 @@ module.exports = async function handler(req, res) {
   ].filter((m, idx, arr) => m && arr.indexOf(m) === idx);
 
   const prompt =
-    `Você é o Coach Comportamental gentil e perspicaz do aplicativo Re-Brain.\n` +
-    `Analise os dados reais de uso abaixo e ajude a pessoa a entender seus padrões, aproveitar melhor o app e simplificar seu menu lateral.\n` +
-    `Dados do usuário (JSON):\n${JSON.stringify(summary).slice(0, 6000)}\n\n` +
+    `Você é o Coach Comportamental gentil, analítico e prático do aplicativo Re-Brain.\n` +
+    `Analise os dados reais de uso abaixo prestando atenção especial a:\n` +
+    `1) Evolução da construção dos hábitos (semana atual vs. anterior, hábitos fortes vs. esquecidos/pulados).\n` +
+    `2) Pontualidade (se está registrando no próprio dia/prazo ou esquecendo e completando retroativamente no outro dia / tarefas atrasadas).\n` +
+    `3) Telas que NÃO estão sendo usadas (explique o valor real de cada uma ou sugira ocultar do menu lateral).\n` +
+    `Dados do usuário (JSON):\n${JSON.stringify(summary).slice(0, 7000)}\n\n` +
     `Responda EXCLUSIVAMENTE com JSON válido em português (pt-BR) neste formato exato:\n` +
     `{\n` +
     `  "headline": "Frase curta (máx 12 palavras) definindo o momento/perfil de uso",\n` +
+    `  "habitEvolutionSummary": "2-3 frases objetivas analisando a evolução dos hábitos e pontualidade (no prazo vs. retroativo/atrasos)",\n` +
     `  "strengths": ["3 observações específicas e encorajadoras baseadas nos dados reais"],\n` +
     `  "underusedSuggestions": [{"viewId": "id_da_tela", "label": "Nome da Tela", "why": "Como essa tela ajudaria especificamente esta pessoa"}],\n` +
     `  "menuRecommendations": [{"viewId": "id_da_tela", "label": "Nome da Tela", "action": "hide", "reason": "Por que ocultar ou manter no menu lateral"}],\n` +

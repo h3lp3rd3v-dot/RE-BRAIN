@@ -667,12 +667,24 @@
     if (!Array.isArray(state.xpMissionProofs.quizzes)) state.xpMissionProofs.quizzes = [];
     if (!Array.isArray(state.xpMissionProofs.weeklyGoalsAchieved)) state.xpMissionProofs.weeklyGoalsAchieved = [];
     if (!state.usageStats || typeof state.usageStats !== "object") {
-      state.usageStats = { viewsByScreen: {}, secondsByScreen: {}, transitions: [], totalSessions: 0, lastActiveDate: "" };
+      state.usageStats = { viewsByScreen: {}, secondsByScreen: {}, transitions: [], totalSessions: 0, lastActiveDate: "", onTimeChecks: 0, retroactiveChecks: 0 };
     }
     if (!state.usageStats.viewsByScreen || typeof state.usageStats.viewsByScreen !== "object") state.usageStats.viewsByScreen = {};
     if (!state.usageStats.secondsByScreen || typeof state.usageStats.secondsByScreen !== "object") state.usageStats.secondsByScreen = {};
     if (!Array.isArray(state.usageStats.transitions)) state.usageStats.transitions = [];
+    if (typeof state.usageStats.onTimeChecks !== "number") state.usageStats.onTimeChecks = 0;
+    if (typeof state.usageStats.retroactiveChecks !== "number") state.usageStats.retroactiveChecks = 0;
     if (!Array.isArray(state.hiddenMenuViews)) state.hiddenMenuViews = [];
+    if (!Array.isArray(state.hiddenScreenSections)) state.hiddenScreenSections = [];
+    if (!state.health || typeof state.health !== "object") {
+      state.health = { cycle: { lastStart: "", cycleLength: 28, periodLength: 5, logs: [] }, medications: [], medLogsByDate: {} };
+    }
+    if (!state.health.cycle || typeof state.health.cycle !== "object") {
+      state.health.cycle = { lastStart: "", cycleLength: 28, periodLength: 5, logs: [] };
+    }
+    if (!Array.isArray(state.health.cycle.logs)) state.health.cycle.logs = [];
+    if (!Array.isArray(state.health.medications)) state.health.medications = [];
+    if (!state.health.medLogsByDate || typeof state.health.medLogsByDate !== "object") state.health.medLogsByDate = {};
     if (state.reading && !Array.isArray(state.reading.sessions)) state.reading.sessions = [];
     // Migrate & sync rolling date-keyed minutes for Languages, Reading, Bible, and General Study
     const tKeyNow = todayKey();
@@ -2099,9 +2111,10 @@
     "biblia": { title: () => "Bíblia & Devocional", subtitle: () => "Registre capítulos, versículos lidos e suas reflexões devocionais." },
     "exercicios": { title: () => "Exercícios", subtitle: () => "Acompanhe seus treinos, duração e constância integrada aos hábitos." },
     "skincare": { title: () => "Skincare", subtitle: () => "Rotina da manhã e da noite com produtos, fotos e composição." },
+    "saude": { title: () => "Saúde · Ciclo & Medicamentos", subtitle: () => "Acompanhamento do ciclo menstrual, sintomas, medicamentos e suplementos." },
     "hobbies": { title: () => "Hobbies & Criatividade", subtitle: () => "Canto, Tarot e seus projetos pessoais — com cadernos, áudios, fotos e links." },
     "xp": { title: () => "XP, Níveis & Recompensas", subtitle: () => "Acompanhe sua evolução, entenda cada nível e troque seu XP por mimos pessoais." },
-    "insights": { title: () => "Mapa Obsidian, Coach IA & Terapia", subtitle: () => "Visualize suas conexões mentais, personalize o menu lateral e gere seu relatório emocional." },
+    "insights": { title: () => "Mapa de Conexões, Coach IA & Terapia", subtitle: () => "Visualize suas conexões mentais, personalize o menu lateral e gere seu relatório emocional." },
     "admin": { title: () => "Painel Administrativo", subtitle: () => "Saúde das APIs, uso de armazenamento, relatos de bugs e links operacionais do Re-Brain." },
     "financeiro": { title: () => "Registro Financeiro", subtitle: () => "Espaço reservado para seu futuro controle financeiro." },
     "configuracoes": { title: () => "Configurações", subtitle: () => "Perfil, metas diárias e semanais, tema, voz, IA e armazenamento." }
@@ -2205,6 +2218,9 @@
     }
     if (view === "skincare") {
       renderSkincare();
+    }
+    if (view === "saude" && typeof renderHealthView === "function") {
+      renderHealthView();
     }
     if (view === "hobbies") {
       renderHobbies();
@@ -2490,7 +2506,12 @@
       if (state.habits.skips && state.habits.skips[dateKey] && state.habits.skips[dateKey][habitId]) {
         delete state.habits.skips[dateKey][habitId];
       }
-      if (dateKey === todayKey()) addXP(15, 0);
+      if (dateKey === todayKey()) {
+        addXP(15, 0);
+        if (state.usageStats) state.usageStats.onTimeChecks = (Number(state.usageStats.onTimeChecks) || 0) + 1;
+      } else if (dateKey < todayKey()) {
+        if (state.usageStats) state.usageStats.retroactiveChecks = (Number(state.usageStats.retroactiveChecks) || 0) + 1;
+      }
     }
     // Sync Skincare Manhã / Noite bidirectionally with the Skincare tab
     const habitObj = (state.habits.items || []).find((h) => h.id === habitId);
@@ -20318,9 +20339,40 @@
     { id: "biblia", label: "Bíblia & Devocional", icon: "volunteer_activism", group: "Rotina" },
     { id: "exercicios", label: "Exercícios", icon: "fitness_center", group: "Rotina" },
     { id: "skincare", label: "Skincare", icon: "spa", group: "Rotina" },
+    { id: "saude", label: "Saúde", icon: "favorite", group: "Rotina" },
     { id: "hobbies", label: "Hobbies", icon: "palette", group: "Rotina" },
     { id: "financeiro", label: "Financeiro", icon: "account_balance_wallet", group: "Rotina" }
   ];
+
+  const CUSTOMIZABLE_SCREEN_SECTIONS = [
+    { key: "saude:ciclo", screen: "Saúde", label: "🩸 Ciclo Menstrual", desc: "Previsão de fases, fluxo e sintomas (opcional por perfil)" },
+    { key: "saude:medicamentos", screen: "Saúde", label: "💊 Medicamentos & Suplementos", desc: "Controle diário de doses, horários e adesão" },
+    { key: "visao:cronometro", screen: "Visão Geral", label: "⏱️ Cronômetro de Foco", desc: "Cronômetro universal rápido no início" },
+    { key: "visao:agenda", screen: "Visão Geral", label: "📅 Agenda de Hoje", desc: "Prévia dos compromissos do dia na Visão Geral" }
+  ];
+
+  function applyScreenSectionsVisibility() {
+    const hiddenSec = new Set(Array.isArray(state.hiddenScreenSections) ? state.hiddenScreenSections : []);
+    document.querySelectorAll("[data-screen-section]").forEach((el) => {
+      const k = el.dataset.screenSection;
+      el.hidden = hiddenSec.has(k);
+    });
+    document.querySelectorAll("[data-screen-section-toggle]").forEach((cb) => {
+      const k = cb.dataset.screenSectionToggle;
+      cb.checked = !hiddenSec.has(k);
+    });
+  }
+
+  function toggleScreenSection(sectionKey, isVisible) {
+    if (!Array.isArray(state.hiddenScreenSections)) state.hiddenScreenSections = [];
+    if (isVisible) {
+      state.hiddenScreenSections = state.hiddenScreenSections.filter((x) => x !== sectionKey);
+    } else if (!state.hiddenScreenSections.includes(sectionKey)) {
+      state.hiddenScreenSections.push(sectionKey);
+    }
+    applyScreenSectionsVisibility();
+    scheduleSave();
+  }
 
   function initPostHogClient(apiKey, apiHost) {
     if (!apiKey || posthogLoaded) return;
@@ -20355,6 +20407,7 @@
       const li = btn.closest("li");
       if (li) li.hidden = hiddenSet.has(navId);
     });
+    applyScreenSectionsVisibility();
   }
 
   function formatCompactDurationSec(sec) {
@@ -20799,24 +20852,59 @@
     obsidianSim.rafId = requestAnimationFrame(step);
   }
 
-  // --- Coach IA & Sidebar Menu Personalizer ---
+  // --- Coach IA, Raio-X de Hábitos/Pontualidade & Sidebar/Sections Personalizer ---
+  function getDateKeysOffsetRange(startDaysAgo, count) {
+    const set = new Set();
+    const now = new Date();
+    for (let i = startDaysAgo; i < startDaysAgo + count; i++) {
+      const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      set.add(`${y}-${m}-${d}`);
+    }
+    return set;
+  }
+
   function buildUsageBehaviorSummary() {
     const viewsMap = (state.usageStats && state.usageStats.viewsByScreen) || {};
     const secsMap = (state.usageStats && state.usageStats.secondsByScreen) || {};
     const ranked = CUSTOMIZABLE_MENU_ITEMS.map((m) => ({
       id: m.id,
       label: m.label,
+      icon: m.icon,
       visits: Number(viewsMap[m.id]) || 0,
       seconds: Number(secsMap[m.id]) || 0
     })).sort((a, b) => b.visits - a.visits || b.seconds - a.seconds);
 
-    const last7 = getLast7DateKeysSet();
+    const last7 = getDateKeysOffsetRange(0, 7);
+    const prev7 = getDateKeysOffsetRange(7, 7);
     const habitItems = (state.habits && state.habits.items) || [];
     let checks7 = 0;
+    let checksPrev7 = 0;
+    let skips7 = 0;
+    let activeDays7 = 0;
     last7.forEach((dk) => {
-      checks7 += ((state.habits && state.habits.completions && state.habits.completions[dk]) || []).length;
+      const c = ((state.habits && state.habits.completions && state.habits.completions[dk]) || []).length;
+      if (c > 0) activeDays7++;
+      checks7 += c;
+      skips7 += Object.keys((state.habits && state.habits.skips && state.habits.skips[dk]) || {}).length;
     });
-    const habitRate7d = habitItems.length ? Math.min(100, Math.round((checks7 / (habitItems.length * 7)) * 100)) : 0;
+    prev7.forEach((dk) => {
+      checksPrev7 += ((state.habits && state.habits.completions && state.habits.completions[dk]) || []).length;
+    });
+    const denom7 = Math.max(1, habitItems.length * 7);
+    const habitRate7d = habitItems.length ? Math.min(100, Math.round((checks7 / denom7) * 100)) : 0;
+    const habitRatePrev7d = habitItems.length ? Math.min(100, Math.round((checksPrev7 / denom7) * 100)) : 0;
+
+    // Punctuality: on-time vs retroactive habit marks + overdue agenda tasks
+    const onTimeChecks = Number(state.usageStats && state.usageStats.onTimeChecks) || 0;
+    const retroactiveChecks = Number(state.usageStats && state.usageStats.retroactiveChecks) || 0;
+    const totalTrackedChecks = onTimeChecks + retroactiveChecks;
+    const onTimePct = totalTrackedChecks > 0 ? Math.round((onTimeChecks / totalTrackedChecks) * 100) : 100;
+    const tk = todayKey();
+    const allTasks = [...(state.agendaTasks || []), ...(typeof gtasksCache !== "undefined" && Array.isArray(gtasksCache) ? gtasksCache : [])];
+    const overdueTasks = allTasks.filter((t) => t && !t.done && t.due && t.due < tk).length;
 
     return {
       userName: state.userName || "",
@@ -20824,6 +20912,11 @@
       topScreens: ranked.filter((x) => x.visits > 0).slice(0, 6),
       unusedScreens: ranked.filter((x) => x.visits <= 1),
       habitRate7d,
+      habitRatePrev7d,
+      habitDelta7d: habitRate7d - habitRatePrev7d,
+      activeDays7,
+      skips7,
+      punctuality: { onTimeChecks, retroactiveChecks, onTimePct, overdueTasks },
       journalCount: Object.keys((state.journal && state.journal.entries) || {}).length,
       notebooksCount: (state.notebooks || []).length,
       gamesCount: ((state.gameStats && state.gameStats.history) || []).length,
@@ -20842,7 +20935,8 @@
     out.innerHTML = `
       <div class="p-3.5 rounded-xl bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/35">
         <p class="font-headline text-headline-md text-light-primary dark:text-soft-neon-pink">${escapeHtml(analysis.headline || "Diagnóstico Comportamental")}</p>
-        ${analysis.nextStep ? `<p class="font-body text-[13px] mt-1"><strong>Próximo passo sugerido:</strong> ${escapeHtml(analysis.nextStep)}</p>` : ""}
+        ${analysis.habitEvolutionSummary ? `<p class="font-body text-[13px] mt-1">${escapeHtml(analysis.habitEvolutionSummary)}</p>` : ""}
+        ${analysis.nextStep ? `<p class="font-body text-[13px] mt-1.5"><strong>Próximo passo sugerido:</strong> ${escapeHtml(analysis.nextStep)}</p>` : ""}
       </div>
       ${
         strengths.length
@@ -20910,6 +21004,93 @@
 
   function renderCoachAndMenusTab() {
     const summary = buildUsageBehaviorSummary();
+
+    // 0. Raio-X de Evolução de Hábitos & Pontualidade
+    const xrayEl = document.getElementById("coach-habits-xray");
+    if (xrayEl) {
+      const deltaStr =
+        summary.habitRatePrev7d > 0
+          ? `${summary.habitDelta7d >= 0 ? "+" : ""}${summary.habitDelta7d}% vs. sem. ant.`
+          : `${summary.activeDays7}/7 dias ativos`;
+      const p = summary.punctuality;
+      const cards = [
+        {
+          lbl: "Evolução dos Hábitos (7d)",
+          val: `${summary.habitRate7d}%`,
+          sub: deltaStr,
+          accent: summary.habitDelta7d >= 0
+        },
+        {
+          lbl: "Pontualidade (no dia)",
+          val: `${p.onTimePct}%`,
+          sub: p.retroactiveChecks > 0 ? `${p.retroactiveChecks} marcação(ões) retroativa(s)` : "Registrando no próprio dia ✓",
+          accent: p.onTimePct >= 75
+        },
+        {
+          lbl: "Tarefas em Atraso / Pausas",
+          val: `${p.overdueTasks} / ${summary.skips7}`,
+          sub: `${p.overdueTasks} tarefa(s) vencida(s) · ${summary.skips7} pausa(s) 7d`,
+          accent: p.overdueTasks === 0
+        },
+        {
+          lbl: "Telas Pouco Exploradas",
+          val: `${summary.unusedScreens.length}`,
+          sub: `de ${CUSTOMIZABLE_MENU_ITEMS.length} módulos opcionais`,
+          accent: false
+        }
+      ];
+      xrayEl.innerHTML = cards
+        .map(
+          (c) => `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c.lbl}</p>
+            <p class="font-headline text-headline-md ${c.accent ? "text-success" : "text-light-primary dark:text-soft-neon-pink"}">${c.val}</p>
+            <p class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c.sub}</p>
+          </div>`
+        )
+        .join("");
+    }
+
+    // 0b. Detalhamento do que NÃO está sendo usado (com ação direta)
+    const unusedEl = document.getElementById("coach-unused-breakdown");
+    if (unusedEl) {
+      const hiddenSet = new Set(Array.isArray(state.hiddenMenuViews) ? state.hiddenMenuViews : []);
+      const visibleUnused = summary.unusedScreens.filter((u) => !hiddenSet.has(u.id));
+      if (visibleUnused.length) {
+        unusedEl.innerHTML = `
+          <p class="font-label text-label-sm">🔍 Telas paradas no seu menu (0–1 visita recente) — testar ou ocultar?</p>
+          <div class="flex flex-wrap gap-2">
+            ${visibleUnused
+              .slice(0, 8)
+              .map(
+                (u) => `<div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[12px]">
+                  <span class="material-symbols-outlined text-[15px] text-light-primary dark:text-soft-neon-pink">${u.icon || "apps"}</span>
+                  <span class="font-medium">${escapeHtml(u.label)}</span>
+                  <button type="button" data-unused-open="${escapeHtml(u.id)}" class="px-2 py-0.5 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container text-[11px] font-label cursor-pointer">Abrir</button>
+                  <button type="button" data-unused-hide="${escapeHtml(u.id)}" title="Ocultar do menu lateral" class="px-1.5 py-0.5 rounded border border-light-outline-variant dark:border-dark-outline-variant hover:text-error text-[11px] cursor-pointer">Ocultar</button>
+                </div>`
+              )
+              .join("")}
+          </div>`;
+        unusedEl.querySelectorAll("[data-unused-open]").forEach((b) =>
+          b.addEventListener("click", () => navigateTo(b.dataset.unusedOpen))
+        );
+        unusedEl.querySelectorAll("[data-unused-hide]").forEach((b) =>
+          b.addEventListener("click", () => {
+            if (!Array.isArray(state.hiddenMenuViews)) state.hiddenMenuViews = [];
+            if (!state.hiddenMenuViews.includes(b.dataset.unusedHide)) {
+              state.hiddenMenuViews.push(b.dataset.unusedHide);
+              applySidebarMenuVisibility();
+              scheduleSave();
+              renderCoachAndMenusTab();
+              showToast("Tela ocultada do menu lateral!");
+            }
+          })
+        );
+      } else {
+        unusedEl.innerHTML = `<p class="font-body text-[12px] text-success">✓ Você está usando (ou já organizou) praticamente todas as telas visíveis do seu menu!</p>`;
+      }
+    }
+
     const barsEl = document.getElementById("coach-usage-bars");
     if (barsEl) {
       const viewsMap = (state.usageStats && state.usageStats.viewsByScreen) || {};
@@ -20984,6 +21165,34 @@
         });
       });
     }
+
+    // Screen Sections Visibility toggles (Saúde: Ciclo/Medicamentos, Visão Geral: Cronômetro/Agenda)
+    const secGrid = document.getElementById("screen-sections-grid");
+    if (secGrid) {
+      const hiddenSec = new Set(Array.isArray(state.hiddenScreenSections) ? state.hiddenScreenSections : []);
+      secGrid.innerHTML = CUSTOMIZABLE_SCREEN_SECTIONS.map((s) => {
+        const visible = !hiddenSec.has(s.key);
+        return `<label class="flex items-start justify-between gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+          visible
+            ? "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+            : "bg-light-surface-container/40 dark:bg-dark-surface-container/40 border-light-outline-variant/60 opacity-65"
+        }">
+          <span class="min-w-0">
+            <span class="block font-label text-[13px]">${escapeHtml(s.label)}</span>
+            <span class="block font-mono text-[10px] text-light-primary dark:text-soft-neon-pink">Tela: ${escapeHtml(s.screen)}</span>
+            <span class="block font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(s.desc)}</span>
+          </span>
+          <input type="checkbox" data-sec-vis="${escapeHtml(s.key)}" ${visible ? "checked" : ""} class="mt-0.5 rounded text-vibrant-rose focus:ring-vibrant-rose shrink-0">
+        </label>`;
+      }).join("");
+
+      secGrid.querySelectorAll("[data-sec-vis]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          toggleScreenSection(cb.dataset.secVis, cb.checked);
+          renderCoachAndMenusTab();
+        });
+      });
+    }
   }
 
   async function runBehaviorCoachAI() {
@@ -21033,8 +21242,100 @@
     return set;
   }
 
-  function buildTherapyStatsPayload(daysCount = 30) {
-    const dateSet = getDateKeysWithinDays(daysCount);
+  function getTherapySelectedPeriod() {
+    const sel = document.getElementById("therapy-period-select");
+    const monthInp = document.getElementById("therapy-month-input");
+    const mode = (sel && sel.value) || "30";
+    if (mode === "month") {
+      if (monthInp) {
+        monthInp.hidden = false;
+        if (!monthInp.value) {
+          const now = new Date();
+          monthInp.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+        }
+      }
+      const ym = (monthInp && monthInp.value) || todayKey().slice(0, 7);
+      const [yStr, mStr] = ym.split("-");
+      const y = Number(yStr) || new Date().getFullYear();
+      const m = Number(mStr) || new Date().getMonth() + 1;
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const set = new Set();
+      for (let d = 1; d <= daysInMonth; d++) {
+        set.add(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+      }
+      const monthName = new Date(y, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+      return {
+        dateSet: set,
+        daysCount: daysInMonth,
+        periodLabel: monthName.charAt(0).toUpperCase() + monthName.slice(1)
+      };
+    }
+    if (monthInp) monthInp.hidden = true;
+    const days = Number(mode) || 30;
+    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
+    return { dateSet: getDateKeysWithinDays(days), daysCount: days, periodLabel };
+  }
+
+  const GAME_LABELS_PT = {
+    palavra: "Palavra Secreta",
+    conexoes: "Conexões",
+    sudoku: "Sudoku",
+    cruzadinha: "Cruzadinha",
+    "caca-palavras": "Caça-Palavras",
+    ordena: "Ordena",
+    expresso: "Expresso",
+    contexto: "Contexto",
+    razzle: "Razzle",
+    murdoku: "Murdoku",
+    stroop: "Stroop",
+    memoria: "Memória"
+  };
+
+  function computeCyclePhaseSummary() {
+    const cyc = (state.health && state.health.cycle) || {};
+    if (!cyc.lastStart) return null;
+    const startDt = new Date(`${cyc.lastStart}T00:00:00`);
+    if (isNaN(startDt.getTime())) return null;
+    const cycleLen = Math.max(20, Math.min(45, Number(cyc.cycleLength) || 28));
+    const periodLen = Math.max(2, Math.min(10, Number(cyc.periodLength) || 5));
+    const todayDt = new Date(`${todayKey()}T00:00:00`);
+    const diffDays = Math.floor((todayDt.getTime() - startDt.getTime()) / 86400000);
+    const dayInCycle = (((diffDays % cycleLen) + cycleLen) % cycleLen) + 1;
+    const daysToNext = cycleLen - dayInCycle + 1;
+    const nextStart = new Date(todayDt.getTime() + daysToNext * 86400000);
+    const ovulDay = Math.max(periodLen + 2, cycleLen - 14);
+    let phase = "Fase Lútea";
+    let emoji = "🌙";
+    let tip = "Momento ideal para reduzir sobrecarga, respeitar pausas e acolher oscilações de energia.";
+    if (dayInCycle <= periodLen) {
+      phase = "Fase Menstrual";
+      emoji = "🩸";
+      tip = "Priorize descanso, hidratação e metas leves — ótimo momento para diário e leituras calmas.";
+    } else if (dayInCycle < ovulDay - 2) {
+      phase = "Fase Folicular";
+      emoji = "🌱";
+      tip = "Energia e clareza em ascensão — ótimo período para novos hábitos, idiomas e estudos profundos.";
+    } else if (dayInCycle <= ovulDay + 2) {
+      phase = "Janela Ovulatória";
+      emoji = "✨";
+      tip = "Pico natural de comunicação e disposição — excelente para oratória, projetos e desafios.";
+    }
+    return {
+      dayInCycle,
+      cycleLen,
+      periodLen,
+      phase,
+      emoji,
+      tip,
+      daysToNext,
+      nextStartLabel: nextStart.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }),
+      fertileRange: `Dias ${Math.max(1, ovulDay - 4)} a ${Math.min(cycleLen, ovulDay + 1)}`
+    };
+  }
+
+  function buildTherapyStatsPayload(periodObj) {
+    const selPeriod = periodObj || getTherapySelectedPeriod();
+    const { dateSet, daysCount } = selPeriod;
     const entries = Object.entries((state.journal && state.journal.entries) || {})
       .filter(([dk]) => dateSet.has(dk))
       .sort((a, b) => b[0].localeCompare(a[0]));
@@ -21056,7 +21357,7 @@
       .map(([label, count]) => ({ label, count }))
       .sort((a, b) => b.count - a.count);
 
-    // Habits consistency + skip justifications
+    // Habits consistency + individual habit evolution + skip justifications
     const habitItems = (state.habits && state.habits.items) || [];
     const habitById = new Map(habitItems.map((h) => [h.id, h.name]));
     const doneByHabit = {};
@@ -21086,21 +21387,84 @@
       });
     });
 
-    const strongestHabits = habitItems
-      .map((h) => ({ name: h.name, count: doneByHabit[h.id] || 0 }))
-      .filter((x) => x.count > 0)
-      .sort((a, b) => b.count - a.count);
+    const habitBaseDays = Math.max(1, activeDays || Math.min(daysCount, 7));
+    const habitBreakdown = habitItems
+      .map((h) => {
+        const done = doneByHabit[h.id] || 0;
+        const skips = skippedByHabit[h.id] || 0;
+        return {
+          name: h.name,
+          done,
+          skips,
+          pct: Math.min(100, Math.round((done / habitBaseDays) * 100))
+        };
+      })
+      .sort((a, b) => b.done - a.done || a.skips - b.skips);
 
-    const mostSkippedHabits = habitItems
-      .map((h) => ({ name: h.name, skips: skippedByHabit[h.id] || 0, done: doneByHabit[h.id] || 0 }))
+    const strongestHabits = habitBreakdown.filter((x) => x.done > 0).map((x) => ({ name: x.name, count: x.done }));
+    const mostSkippedHabits = habitBreakdown
       .filter((x) => x.skips > 0 || x.done === 0)
       .sort((a, b) => b.skips - a.skips || a.done - b.done);
 
-    const denom = Math.max(1, habitItems.length * Math.max(1, activeDays || Math.min(daysCount, 7)));
+    const denom = Math.max(1, habitItems.length * habitBaseDays);
     const habitCompletionPct = Math.min(100, Math.round((totalChecks / denom) * 100));
 
     const workoutsCount = ((state.workouts && state.workouts.entries) || []).filter((w) => w && dateSet.has(w.date)).length;
-    const gamesWon = ((state.gameStats && state.gameStats.history) || []).filter((g) => g && dateSet.has(g.date) && g.won !== false).length;
+
+    // Detailed Cognitive Games breakdown in the selected period
+    const periodGames = ((state.gameStats && state.gameStats.history) || []).filter((g) => g && dateSet.has(g.date));
+    const gamesTotal = periodGames.length;
+    const gamesWon = periodGames.filter((g) => g.won !== false).length;
+    const gameDaysSet = new Set(periodGames.map((g) => g.date));
+    const gameTimesAll = periodGames.map((g) => Number(g.timeSec) || 0).filter((t) => t > 0);
+    const gamesAvgSec = gameTimesAll.length ? Math.round(gameTimesAll.reduce((a, b) => a + b, 0) / gameTimesAll.length) : 0;
+    const gamesById = {};
+    periodGames.forEach((g) => {
+      const id = g.gameId || "outro";
+      if (!gamesById[id]) gamesById[id] = { id, name: GAME_LABELS_PT[id] || g.name || id, plays: 0, wins: 0, secSum: 0, secCnt: 0, diffs: {} };
+      gamesById[id].plays++;
+      if (g.won !== false) gamesById[id].wins++;
+      if (Number(g.timeSec) > 0) {
+        gamesById[id].secSum += Number(g.timeSec);
+        gamesById[id].secCnt++;
+      }
+      const d = g.difficulty || "Médio";
+      gamesById[id].diffs[d] = (gamesById[id].diffs[d] || 0) + 1;
+    });
+    const gamesBreakdown = Object.values(gamesById)
+      .map((x) => ({
+        id: x.id,
+        name: x.name,
+        plays: x.plays,
+        wins: x.wins,
+        winRate: Math.round((x.wins / Math.max(1, x.plays)) * 100),
+        avgSec: x.secCnt ? Math.round(x.secSum / x.secCnt) : 0,
+        topDiff: Object.entries(x.diffs).sort((a, b) => b[1] - a[1])[0]?.[0] || "Médio"
+      }))
+      .sort((a, b) => b.plays - a.plays);
+
+    // Health context (Cycle + Medications)
+    const cyclePhaseObj = computeCyclePhaseSummary();
+    const periodCycleLogs = ((state.health && state.health.cycle && state.health.cycle.logs) || []).filter((l) => l && dateSet.has(l.date));
+    const symptomCounts = {};
+    periodCycleLogs.forEach((l) => {
+      (l.symptoms || []).forEach((s) => {
+        symptomCounts[s] = (symptomCounts[s] || 0) + 1;
+      });
+    });
+    const topSymptoms = Object.entries(symptomCounts).sort((a, b) => b[1] - a[1]).map(([s, c]) => `${s} (${c}x)`);
+    const meds = (state.health && state.health.medications) || [];
+    let medDosesTaken = 0;
+    let medDaysTracked = 0;
+    if (meds.length) {
+      dateSet.forEach((dk) => {
+        const arr = (state.health && state.health.medLogsByDate && state.health.medLogsByDate[dk]) || [];
+        if (arr.length > 0) medDaysTracked++;
+        medDosesTaken += arr.length;
+      });
+    }
+    const medAdherencePct = meds.length && medDaysTracked > 0 ? Math.min(100, Math.round((medDosesTaken / (meds.length * Math.max(1, medDaysTracked))) * 100)) : null;
+
     const behavior = buildUsageBehaviorSummary();
 
     const readMins = ((state.reading && state.reading.weeklyMinutes) || []).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -21117,12 +21481,26 @@
       habitCompletionPct,
       totalChecks,
       topMoods,
+      habitBreakdown,
       strongestHabits: strongestHabits.slice(0, 6),
       mostSkippedHabits: mostSkippedHabits.slice(0, 5),
       skipJustifications: skipJustifications.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15),
       diaryHighlights: diaryHighlights.slice(0, 10),
       workoutsCount,
+      gamesTotal,
       gamesWon,
+      gamesActiveDays: gameDaysSet.size,
+      gamesAvgSec,
+      gamesBreakdown,
+      punctuality: behavior.punctuality,
+      healthSummary: {
+        cyclePhase: cyclePhaseObj ? `${cyclePhaseObj.phase} (Dia ${cyclePhaseObj.dayInCycle}/${cyclePhaseObj.cycleLen})` : "",
+        cycleLogsCount: periodCycleLogs.length,
+        topSymptoms,
+        medsCount: meds.length,
+        medDosesTaken,
+        medAdherencePct
+      },
       totalFocusMinutes: Math.round(readMins + studyMins + langMins),
       topScreens: behavior.topScreens.slice(0, 5)
     };
@@ -21165,10 +21543,9 @@
   }
 
   function renderTherapyReportTab() {
-    const sel = document.getElementById("therapy-period-select");
-    const days = Number(sel && sel.value) || 30;
-    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
-    const stats = buildTherapyStatsPayload(days);
+    const selPeriod = getTherapySelectedPeriod();
+    const { periodLabel } = selPeriod;
+    const stats = buildTherapyStatsPayload(selPeriod);
 
     const metaEl = document.getElementById("therapy-report-meta");
     if (metaEl) {
@@ -21178,11 +21555,12 @@
 
     const kpiEl = document.getElementById("therapy-kpi-row");
     if (kpiEl) {
+      const winPct = stats.gamesTotal ? Math.round((stats.gamesWon / stats.gamesTotal) * 100) : 0;
       const cards = [
         { lbl: "Dias no Diário", val: `${stats.journalDays}`, sub: "registros emocionais" },
-        { lbl: "Constância Hábitos", val: `${stats.habitCompletionPct}%`, sub: `${stats.activeHabitDays} dia(s) ativos` },
-        { lbl: "Exercícios", val: `${stats.workoutsCount}`, sub: "treinos no período" },
-        { lbl: "Jogos Cognitivos", val: `${stats.gamesWon}`, sub: "partidas concluídas" }
+        { lbl: "Constância Hábitos", val: `${stats.habitCompletionPct}%`, sub: `${stats.activeHabitDays} dia(s) · ${stats.totalChecks} marcações` },
+        { lbl: "Jogos Cognitivos", val: `${stats.gamesTotal}`, sub: `${stats.gamesWon} vitórias (${winPct}%) · ${stats.gamesBreakdown.length} jogos` },
+        { lbl: "Exercícios & Pontual.", val: `${stats.workoutsCount} · ${stats.punctuality.onTimePct}%`, sub: "treinos · registros no dia" }
       ];
       kpiEl.innerHTML = cards
         .map(
@@ -21227,9 +21605,76 @@
         : "Começando a mapear uso";
       behEl.innerHTML = `
         <p><strong>Hábitos mais consistentes:</strong> ${strongHtml}</p>
+        <p><strong>Pontualidade:</strong> ${stats.punctuality.onTimePct}% no dia certo (${stats.punctuality.retroactiveChecks} retroativo(s) · ${stats.punctuality.overdueTasks} tarefa(s) vencida(s))</p>
         <p><strong>Áreas mais acessadas no app:</strong> ${screensHtml}</p>
         <p><strong>Tempo de foco recente:</strong> ~${stats.totalFocusMinutes} min (estudos, leitura e idiomas)</p>
       `;
+    }
+
+    // Detailed Cognitive Games Breakdown
+    const gamesEl = document.getElementById("therapy-games-detail");
+    if (gamesEl) {
+      if (stats.gamesBreakdown.length) {
+        const avgPerDay = (stats.gamesTotal / Math.max(1, stats.gamesActiveDays)).toFixed(1);
+        gamesEl.innerHTML = `
+          <p class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            ${stats.gamesTotal} partidas em ${stats.gamesActiveDays} dia(s) (~${avgPerDay}/dia) · Tempo médio: ${fmtGameSec(stats.gamesAvgSec)}
+          </p>
+          <div class="flex flex-col gap-1.5">
+            ${stats.gamesBreakdown
+              .map(
+                (g) => `<div class="p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2 text-[12px]">
+                  <div class="min-w-0">
+                    <span class="font-medium">${escapeHtml(g.name)}</span>
+                    <span class="block font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${g.wins}/${g.plays} vitórias (${g.winRate}%) · Dif.: ${escapeHtml(g.topDiff)}</span>
+                  </div>
+                  <span class="font-mono text-[11px] font-semibold text-light-primary dark:text-soft-neon-pink shrink-0">${g.avgSec ? fmtGameSec(g.avgSec) : "—"}</span>
+                </div>`
+              )
+              .join("")}
+          </div>`;
+      } else {
+        gamesEl.innerHTML = `<p class="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma partida registrada neste período.</p>`;
+      }
+    }
+
+    // Individual Habit Evolution Breakdown
+    const habitsDetEl = document.getElementById("therapy-habits-detail");
+    if (habitsDetEl) {
+      habitsDetEl.innerHTML = stats.habitBreakdown.length
+        ? stats.habitBreakdown
+            .slice(0, 10)
+            .map(
+              (h) => `<div class="flex flex-col gap-0.5">
+                <div class="flex justify-between gap-2 text-[12px]">
+                  <span class="font-medium truncate">${escapeHtml(h.name)}</span>
+                  <span class="font-mono text-[11px] shrink-0">${h.done}x (${h.pct}%)${h.skips ? ` · ${h.skips} pausa(s)` : ""}</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
+                  <div class="h-full rounded-full ${h.pct >= 70 ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${h.pct}%"></div>
+                </div>
+              </div>`
+            )
+            .join("")
+        : `<p class="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Sem hábitos registrados neste período.</p>`;
+    }
+
+    // Health Context Card (Cycle + Medications)
+    const healthCard = document.getElementById("therapy-health-card");
+    const healthDet = document.getElementById("therapy-health-detail");
+    const hs = stats.healthSummary || {};
+    const hasHealthInfo = Boolean(hs.cyclePhase || hs.cycleLogsCount || hs.medsCount);
+    if (healthCard) healthCard.hidden = !hasHealthInfo;
+    if (healthDet && hasHealthInfo) {
+      const parts = [];
+      if (hs.cyclePhase) parts.push(`<p><strong>Fase atual do ciclo:</strong> ${escapeHtml(hs.cyclePhase)}</p>`);
+      if (hs.topSymptoms && hs.topSymptoms.length) {
+        parts.push(`<p><strong>Sintomas registrados no período:</strong> ${escapeHtml(hs.topSymptoms.slice(0, 6).join(" · "))}</p>`);
+      }
+      if (hs.medsCount) {
+        parts.push(`<p><strong>Medicamentos/suplementos ativos:</strong> ${hs.medsCount} item(ns) · ${hs.medDosesTaken} dose(s) marcada(s)${hs.medAdherencePct != null ? ` (adesão ~${hs.medAdherencePct}%)` : ""}</p>`);
+      }
+      healthDet.innerHTML = parts.join("");
     }
 
     const skipsEl = document.getElementById("therapy-skips-list");
@@ -21272,14 +21717,12 @@
   async function generateTherapyReportAI() {
     const btn = document.getElementById("therapy-generate-ai-btn");
     const bodyEl = document.getElementById("therapy-ai-body");
-    const sel = document.getElementById("therapy-period-select");
-    const days = Number(sel && sel.value) || 30;
-    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
-    const stats = buildTherapyStatsPayload(days);
+    const selPeriod = getTherapySelectedPeriod();
+    const stats = buildTherapyStatsPayload(selPeriod);
 
     if (btn) btn.disabled = true;
     if (bodyEl) {
-      bodyEl.innerHTML = `<div class="flex items-center gap-2 text-[13px]"><span class="material-symbols-outlined animate-spin text-light-primary">progress_activity</span><span>Consolidando emoções, justificativas e padrões comportamentais...</span></div>`;
+      bodyEl.innerHTML = `<div class="flex items-center gap-2 text-[13px]"><span class="material-symbols-outlined animate-spin text-light-primary">progress_activity</span><span>Consolidando emoções, jogos, saúde, justificativas e padrões comportamentais...</span></div>`;
     }
     try {
       const headers = { "Content-Type": "application/json" };
@@ -21288,7 +21731,7 @@
         method: "POST",
         headers,
         body: JSON.stringify({
-          periodLabel,
+          periodLabel: selPeriod.periodLabel,
           userName: state.userName || "Paciente",
           stats
         })
@@ -21311,22 +21754,25 @@
   }
 
   function copyTherapyReportText() {
-    const sel = document.getElementById("therapy-period-select");
-    const days = Number(sel && sel.value) || 30;
-    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
-    const stats = buildTherapyStatsPayload(days);
+    const selPeriod = getTherapySelectedPeriod();
+    const stats = buildTherapyStatsPayload(selPeriod);
     const ai = state.lastTherapyReport;
     const lines = [
       `RELATÓRIO DE DESENVOLVIMENTO & SAÚDE EMOCIONAL — RE-BRAIN`,
-      `Nome: ${state.userName || "Paciente"} | Período: ${periodLabel} | Data: ${new Date().toLocaleDateString("pt-BR")}`,
+      `Nome: ${state.userName || "Paciente"} | Período: ${selPeriod.periodLabel} | Data: ${new Date().toLocaleDateString("pt-BR")}`,
       ``,
       `📊 INDICADORES`,
       `- Dias registrados no Diário: ${stats.journalDays}`,
-      `- Constância em hábitos: ${stats.habitCompletionPct}% (${stats.activeHabitDays} dias ativos)`,
-      `- Exercícios: ${stats.workoutsCount} | Jogos cognitivos: ${stats.gamesWon}`,
+      `- Constância em hábitos: ${stats.habitCompletionPct}% (${stats.activeHabitDays} dias ativos · pontualidade ${stats.punctuality.onTimePct}%)`,
+      `- Exercícios: ${stats.workoutsCount} | Jogos cognitivos: ${stats.gamesWon}/${stats.gamesTotal} vitórias`,
       `- Emoções mais frequentes: ${stats.topMoods.slice(0, 5).map((m) => `${m.label} (${m.count}x)`).join(", ") || "Sem registros"}`,
       ``
     ];
+    if (stats.gamesBreakdown.length) {
+      lines.push(`🎮 DETALHAMENTO DOS JOGOS`);
+      stats.gamesBreakdown.forEach((g) => lines.push(`- ${g.name}: ${g.plays} partida(s), ${g.wins} vitória(s) (${g.winRate}%), média ${fmtGameSec(g.avgSec)}`));
+      lines.push(``);
+    }
     if (stats.skipJustifications.length) {
       lines.push(`📝 JUSTIFICATIVAS DE PAUSAS / NÃO FEITO`);
       stats.skipJustifications.slice(0, 8).forEach((s) => lines.push(`- [${s.date}] ${s.habit}: ${s.reason}`));
@@ -21602,15 +22048,26 @@
     if (restoreMenusBtn) {
       restoreMenusBtn.addEventListener("click", () => {
         state.hiddenMenuViews = [];
+        state.hiddenScreenSections = [];
         applySidebarMenuVisibility();
         scheduleSave();
         renderCoachAndMenusTab();
-        showToast("Todas as telas foram restauradas no menu lateral!");
+        showToast("Todas as telas e seções foram restauradas!");
       });
     }
 
+    document.querySelectorAll("[data-screen-section-toggle]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        toggleScreenSection(cb.dataset.screenSectionToggle, cb.checked);
+        if (activeView === "insights" && activeInsightsTab === "coach") renderCoachAndMenusTab();
+      });
+    });
+
     const therapyPeriod = document.getElementById("therapy-period-select");
     if (therapyPeriod) therapyPeriod.addEventListener("change", renderTherapyReportTab);
+
+    const therapyMonthInp = document.getElementById("therapy-month-input");
+    if (therapyMonthInp) therapyMonthInp.addEventListener("change", renderTherapyReportTab);
 
     const therapyAiBtn = document.getElementById("therapy-generate-ai-btn");
     if (therapyAiBtn) therapyAiBtn.addEventListener("click", generateTherapyReportAI);
@@ -21632,8 +22089,287 @@
     const adminBugsBtn = document.getElementById("admin-open-bugs-btn");
     if (adminBugsBtn) {
       adminBugsBtn.addEventListener("click", () => {
-        const trigger = document.getElementById("header-bug-report-btn");
+        const trigger = document.getElementById("open-bug-drawer-btn");
         if (trigger) trigger.click();
+      });
+    }
+  }
+
+  // ==================== ISSUE #14 + MEDICAMENTOS: TELA SAÚDE ====================
+  const CYCLE_SYMPTOM_OPTIONS = [
+    "Cólica",
+    "Dor de cabeça",
+    "Cansaço",
+    "Inchaço",
+    "Sensibilidade",
+    "TPM",
+    "Acne",
+    "Dor lombar",
+    "Alta energia",
+    "Boa disposição"
+  ];
+  let selectedCycleSymptoms = new Set();
+
+  function renderCycleSymptomChips() {
+    const wrap = document.getElementById("cycle-symptoms-chips");
+    if (!wrap) return;
+    wrap.innerHTML = CYCLE_SYMPTOM_OPTIONS.map((sym) => {
+      const active = selectedCycleSymptoms.has(sym);
+      return `<button type="button" data-cycle-sym="${escapeHtml(sym)}" class="px-2.5 py-1 rounded-full text-[11px] font-label border transition-colors cursor-pointer ${
+        active
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-vibrant-rose"
+          : "bg-light-surface dark:bg-dark-surface border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose"
+      }">${escapeHtml(sym)}</button>`;
+    }).join("");
+    wrap.querySelectorAll("[data-cycle-sym]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sym = btn.dataset.cycleSym;
+        if (selectedCycleSymptoms.has(sym)) selectedCycleSymptoms.delete(sym);
+        else selectedCycleSymptoms.add(sym);
+        renderCycleSymptomChips();
+      });
+    });
+  }
+
+  function renderHealthView() {
+    applyScreenSectionsVisibility();
+    if (!state.health) {
+      state.health = { cycle: { lastStart: "", cycleLength: 28, periodLength: 5, logs: [] }, medications: [], medLogsByDate: {} };
+    }
+    const cyc = state.health.cycle;
+
+    // 1. Cycle config inputs
+    const lastStartInp = document.getElementById("cycle-last-start");
+    const lenInp = document.getElementById("cycle-length-days");
+    const perInp = document.getElementById("cycle-period-days");
+    const logDateInp = document.getElementById("cycle-log-date");
+    if (lastStartInp) lastStartInp.value = cyc.lastStart || "";
+    if (lenInp) lenInp.value = cyc.cycleLength || 28;
+    if (perInp) perInp.value = cyc.periodLength || 5;
+    if (logDateInp && !logDateInp.value) logDateInp.value = todayKey();
+    renderCycleSymptomChips();
+
+    // 2. Cycle Phase Banner
+    const phasePill = document.getElementById("cycle-phase-pill");
+    const bannerEl = document.getElementById("cycle-summary-banner");
+    const phase = computeCyclePhaseSummary();
+    if (phase) {
+      if (phasePill) phasePill.textContent = `${phase.emoji} ${phase.phase} · Dia ${phase.dayInCycle}/${phase.cycleLen}`;
+      if (bannerEl) {
+        bannerEl.innerHTML = `
+          <div>
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Fase Atual Estimada</p>
+            <p class="font-headline text-headline-md text-light-primary dark:text-soft-neon-pink">${phase.emoji} ${escapeHtml(phase.phase)}</p>
+            <p class="font-mono text-[11px] mt-0.5">Dia ${phase.dayInCycle} de ${phase.cycleLen}</p>
+          </div>
+          <div>
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Previsões</p>
+            <p class="font-body text-[13px] font-medium">Próxima menstruação: <strong>${phase.nextStartLabel}</strong> (em ${phase.daysToNext}d)</p>
+            <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Janela fértil: ${phase.fertileRange}</p>
+          </div>
+          <div>
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Dica de Rotina</p>
+            <p class="font-body text-[12px] leading-snug">${escapeHtml(phase.tip)}</p>
+          </div>`;
+      }
+    } else {
+      if (phasePill) phasePill.textContent = "Configure seu ciclo";
+      if (bannerEl) {
+        bannerEl.innerHTML = `<p class="md:col-span-3 font-body text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Informe abaixo a <strong>data de início da sua última menstruação</strong> para calcular automaticamente sua fase atual, previsão do próximo ciclo e janela fértil.</p>`;
+      }
+    }
+
+    // 3. Cycle Recent Logs
+    const logsEl = document.getElementById("cycle-logs-list");
+    if (logsEl) {
+      const logs = (cyc.logs || []).slice().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+      const flowLabels = { nenhum: "Sem fluxo", leve: "Fluxo leve", moderado: "Fluxo moderado", intenso: "Fluxo intenso" };
+      logsEl.innerHTML = logs.length
+        ? logs
+            .slice(0, 12)
+            .map((l) => {
+              const dt = l.date ? l.date.split("-").reverse().join("/") : "";
+              return `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start justify-between gap-2">
+                <div class="min-w-0 flex flex-col gap-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-mono text-[11px] font-semibold text-light-primary dark:text-soft-neon-pink">${dt}</span>
+                    <span class="font-label text-[11px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">${flowLabels[l.flow] || "Sem fluxo"}</span>
+                  </div>
+                  ${l.symptoms && l.symptoms.length ? `<p class="font-body text-[12px]">Sintomas: ${escapeHtml(l.symptoms.join(", "))}</p>` : ""}
+                  ${l.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(l.note)}</p>` : ""}
+                </div>
+                <button type="button" data-del-cycle-log="${escapeHtml(l.id)}" title="Excluir registro" class="text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">close</span>
+                </button>
+              </div>`;
+            })
+            .join("")
+        : `<p class="font-body text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhum registro de ciclo salvo ainda.</p>`;
+
+      logsEl.querySelectorAll("[data-del-cycle-log]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.health.cycle.logs = (state.health.cycle.logs || []).filter((x) => x.id !== btn.dataset.delCycleLog);
+          scheduleSave();
+          renderHealthView();
+        });
+      });
+    }
+
+    // 4. Medications & Supplements List
+    const meds = state.health.medications || [];
+    const tk = todayKey();
+    const takenToday = new Set((state.health.medLogsByDate && state.health.medLogsByDate[tk]) || []);
+    const medsPill = document.getElementById("meds-today-pill");
+    if (medsPill) medsPill.textContent = `${takenToday.size}/${meds.length} tomados hoje`;
+
+    const medsListEl = document.getElementById("meds-list");
+    if (medsListEl) {
+      const last7 = getLast7DateKeysSet();
+      medsListEl.innerHTML = meds.length
+        ? meds
+            .map((m) => {
+              const isTaken = takenToday.has(m.id);
+              let count7 = 0;
+              last7.forEach((dk) => {
+                const arr = (state.health.medLogsByDate && state.health.medLogsByDate[dk]) || [];
+                if (arr.includes(m.id)) count7++;
+              });
+              const pct7 = Math.round((count7 / 7) * 100);
+              return `<div class="p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
+                isTaken
+                  ? "bg-success/10 border-success/40"
+                  : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+              }">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <h3 class="font-title text-title-md">${escapeHtml(m.name)}</h3>
+                      ${m.dose ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">${escapeHtml(m.dose)}</span>` : ""}
+                      ${m.time ? `<span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">⏰ ${escapeHtml(m.time)}</span>` : ""}
+                    </div>
+                    ${m.note ? `<p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(m.note)}</p>` : ""}
+                  </div>
+                  <button type="button" data-del-med="${escapeHtml(m.id)}" title="Remover medicamento" class="text-light-on-surface-variant hover:text-error cursor-pointer shrink-0">
+                    <span class="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between text-[11px] font-mono">
+                    <span class="text-light-on-surface-variant dark:text-dark-on-surface-variant">Últimos 7 dias: ${count7}/7 (${pct7}%)</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
+                    <div class="h-full rounded-full ${isTaken ? "bg-success" : "bg-light-primary dark:bg-dark-primary"}" style="width:${pct7}%"></div>
+                  </div>
+                  <button type="button" data-toggle-med="${escapeHtml(m.id)}" class="mt-1 w-full py-1.5 px-3 rounded-md font-label text-label-sm transition-colors cursor-pointer ${
+                isTaken
+                  ? "bg-success text-white hover:opacity-90"
+                  : "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90"
+              }">${isTaken ? "✓ Tomado hoje" : "Marcar como tomado hoje"}</button>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="col-span-full font-body text-[13px] text-light-on-surface-variant dark:text-dark-on-surface-variant py-3 text-center">Nenhum medicamento ou suplemento cadastrado ainda. Adicione acima!</p>`;
+
+      medsListEl.querySelectorAll("[data-toggle-med]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mid = btn.dataset.toggleMed;
+          if (!state.health.medLogsByDate) state.health.medLogsByDate = {};
+          const arr = Array.isArray(state.health.medLogsByDate[tk]) ? state.health.medLogsByDate[tk] : [];
+          const idx = arr.indexOf(mid);
+          if (idx >= 0) {
+            arr.splice(idx, 1);
+          } else {
+            arr.push(mid);
+            const medObj = (state.health.medications || []).find((x) => x.id === mid);
+            addXP(10, 0, `Saúde · ${medObj ? medObj.name : "Medicamento"}`);
+          }
+          state.health.medLogsByDate[tk] = arr;
+          scheduleSave();
+          renderHealthView();
+        });
+      });
+
+      medsListEl.querySelectorAll("[data-del-med]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.health.medications = (state.health.medications || []).filter((x) => x.id !== btn.dataset.delMed);
+          scheduleSave();
+          renderHealthView();
+          showToast("Item removido de Medicamentos.");
+        });
+      });
+    }
+  }
+
+  function initHealthView() {
+    const cfgForm = document.getElementById("cycle-config-form");
+    if (cfgForm) {
+      cfgForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!state.health) state.health = { cycle: { lastStart: "", cycleLength: 28, periodLength: 5, logs: [] }, medications: [], medLogsByDate: {} };
+        state.health.cycle.lastStart = (document.getElementById("cycle-last-start")?.value || "").trim();
+        state.health.cycle.cycleLength = Math.max(20, Math.min(45, Number(document.getElementById("cycle-length-days")?.value) || 28));
+        state.health.cycle.periodLength = Math.max(2, Math.min(10, Number(document.getElementById("cycle-period-days")?.value) || 5));
+        scheduleSave();
+        renderHealthView();
+        showToast("Configurações do ciclo atualizadas! 🩸");
+      });
+    }
+
+    const logForm = document.getElementById("cycle-log-form");
+    if (logForm) {
+      logForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!state.health) state.health = { cycle: { lastStart: "", cycleLength: 28, periodLength: 5, logs: [] }, medications: [], medLogsByDate: {} };
+        const date = (document.getElementById("cycle-log-date")?.value || todayKey()).trim();
+        const flow = (document.getElementById("cycle-log-flow")?.value || "nenhum").trim();
+        const note = (document.getElementById("cycle-log-note")?.value || "").trim();
+        const symptoms = Array.from(selectedCycleSymptoms);
+        const existingIdx = (state.health.cycle.logs || []).findIndex((x) => x && x.date === date);
+        const entry = {
+          id: existingIdx >= 0 ? state.health.cycle.logs[existingIdx].id : "cyc_" + uid(),
+          date,
+          flow,
+          symptoms,
+          note
+        };
+        if (existingIdx >= 0) state.health.cycle.logs[existingIdx] = entry;
+        else state.health.cycle.logs.unshift(entry);
+        // If user logged menstrual flow and has no lastStart (or this is a newer cycle start), help keep lastStart handy
+        if (flow !== "nenhum" && (!state.health.cycle.lastStart || date > state.health.cycle.lastStart)) {
+          const prevDay = new Date(`${date}T00:00:00`);
+          prevDay.setDate(prevDay.getDate() - 1);
+          const prevKey = `${prevDay.getFullYear()}-${String(prevDay.getMonth() + 1).padStart(2, "0")}-${String(prevDay.getDate()).padStart(2, "0")}`;
+          const hadFlowYesterday = (state.health.cycle.logs || []).some((x) => x.date === prevKey && x.flow !== "nenhum");
+          if (!hadFlowYesterday && (!state.health.cycle.lastStart || (new Date(`${date}T00:00:00`) - new Date(`${state.health.cycle.lastStart}T00:00:00`)) / 86400000 >= 18)) {
+            state.health.cycle.lastStart = date;
+          }
+        }
+        selectedCycleSymptoms.clear();
+        const noteEl = document.getElementById("cycle-log-note");
+        if (noteEl) noteEl.value = "";
+        addXP(15, 0, "Registro de Saúde · Ciclo");
+        scheduleSave();
+        renderHealthView();
+        showToast("Registro do ciclo salvo! 🩸");
+      });
+    }
+
+    const medForm = document.getElementById("med-add-form");
+    if (medForm) {
+      medForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = (document.getElementById("med-name")?.value || "").trim();
+        if (!name) return;
+        const dose = (document.getElementById("med-dose")?.value || "").trim();
+        const time = (document.getElementById("med-time")?.value || "").trim();
+        const note = (document.getElementById("med-note")?.value || "").trim();
+        if (!state.health) state.health = { cycle: { lastStart: "", cycleLength: 28, periodLength: 5, logs: [] }, medications: [], medLogsByDate: {} };
+        state.health.medications.push({ id: "med_" + uid(), name, dose, time, note });
+        medForm.reset();
+        scheduleSave();
+        renderHealthView();
+        showToast(`"${name}" adicionado em Medicamentos 💊`);
       });
     }
   }
@@ -21649,6 +22385,7 @@
   initXpRedeemModal();
   initMissionChallengeModals();
   initInsightsAndAdmin();
+  initHealthView();
   initWelcomeSplashAndDailyFocus();
   initTypingTrainer();
   initSudoku();
