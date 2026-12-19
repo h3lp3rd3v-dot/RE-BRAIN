@@ -1393,3 +1393,47 @@ body > div.min-h-screen {
 .palavra-row-shake {
   animation: palavraRowShake 320ms ease;
 }
+
+/* ==================== ISSUE #5: OBSIDIAN KNOWLEDGE & BEHAVIOR GRAPH ==================== */
+.obsidian-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 440px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, rgba(139, 92, 246, 0.14), rgba(15, 16, 24, 0.96) 72%);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+}
+.obsidian-canvas-wrap canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+.obsidian-canvas-wrap canvas:active {
+  cursor: grabbing;
+}
+
+/* ==================== ISSUE #15: PRINT-CLEAN THERAPY REPORT (PDF) ==================== */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #therapy-report-printable,
+  #therapy-report-printable * {
+    visibility: visible !important;
+  }
+  #therapy-report-printable {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 12mm !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

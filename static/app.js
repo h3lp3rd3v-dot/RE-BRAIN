@@ -433,6 +433,7 @@
   let activeLangSubtab = "idiomas";
   let saveDebounce = null;
   let serverOnline = false;
+  let lastServerStatus = null;
   let runtimeMode = "local"; // "local" | "vercel"
   let whisperAvailable = false;
   let geminiCloudReady = false;
@@ -665,6 +666,13 @@
     if (!Array.isArray(state.xpMissionProofs.learnings)) state.xpMissionProofs.learnings = [];
     if (!Array.isArray(state.xpMissionProofs.quizzes)) state.xpMissionProofs.quizzes = [];
     if (!Array.isArray(state.xpMissionProofs.weeklyGoalsAchieved)) state.xpMissionProofs.weeklyGoalsAchieved = [];
+    if (!state.usageStats || typeof state.usageStats !== "object") {
+      state.usageStats = { viewsByScreen: {}, secondsByScreen: {}, transitions: [], totalSessions: 0, lastActiveDate: "" };
+    }
+    if (!state.usageStats.viewsByScreen || typeof state.usageStats.viewsByScreen !== "object") state.usageStats.viewsByScreen = {};
+    if (!state.usageStats.secondsByScreen || typeof state.usageStats.secondsByScreen !== "object") state.usageStats.secondsByScreen = {};
+    if (!Array.isArray(state.usageStats.transitions)) state.usageStats.transitions = [];
+    if (!Array.isArray(state.hiddenMenuViews)) state.hiddenMenuViews = [];
     if (state.reading && !Array.isArray(state.reading.sessions)) state.reading.sessions = [];
     // Migrate & sync rolling date-keyed minutes for Languages, Reading, Bible, and General Study
     const tKeyNow = todayKey();
@@ -1308,12 +1316,16 @@
       const stRes = await fetch("/api/status");
       if (stRes.ok) {
         const stData = await stRes.json();
+        lastServerStatus = stData;
         serverOnline = true;
         runtimeMode = stData.mode === "vercel" ? "vercel" : "local";
         whisperAvailable = !!stData.fasterWhisperAvailable;
         geminiCloudReady = !!stData.geminiConfigured;
         populateSettingsForm(stData.settings || {});
         updateWhisperBadge();
+        if (stData.posthogKey && typeof initPostHogClient === "function") {
+          initPostHogClient(stData.posthogKey, stData.posthogHost || "https://us.i.posthog.com");
+        }
 
         // Vercel + Supabase mode
         if (runtimeMode === "vercel" && stData.supabaseConfigured && window.supabase) {
@@ -2089,11 +2101,54 @@
     "skincare": { title: () => "Skincare", subtitle: () => "Rotina da manhã e da noite com produtos, fotos e composição." },
     "hobbies": { title: () => "Hobbies & Criatividade", subtitle: () => "Canto, Tarot e seus projetos pessoais — com cadernos, áudios, fotos e links." },
     "xp": { title: () => "XP, Níveis & Recompensas", subtitle: () => "Acompanhe sua evolução, entenda cada nível e troque seu XP por mimos pessoais." },
+    "insights": { title: () => "Mapa Obsidian, Coach IA & Terapia", subtitle: () => "Visualize suas conexões mentais, personalize o menu lateral e gere seu relatório emocional." },
+    "admin": { title: () => "Painel Administrativo", subtitle: () => "Saúde das APIs, uso de armazenamento, relatos de bugs e links operacionais do Re-Brain." },
     "financeiro": { title: () => "Registro Financeiro", subtitle: () => "Espaço reservado para seu futuro controle financeiro." },
     "configuracoes": { title: () => "Configurações", subtitle: () => "Perfil, metas diárias e semanais, tema, voz, IA e armazenamento." }
   };
 
+  let lastViewEnterMs = Date.now();
+  let lastTrackedView = "visao-geral";
+
+  function trackScreenTransition(nextView) {
+    try {
+      const now = Date.now();
+      const elapsedSec = Math.min(1800, Math.max(0, Math.round((now - lastViewEnterMs) / 1000)));
+      if (!state.usageStats || typeof state.usageStats !== "object") {
+        state.usageStats = { viewsByScreen: {}, secondsByScreen: {}, transitions: [], totalSessions: 0, lastActiveDate: "" };
+      }
+      if (!state.usageStats.viewsByScreen) state.usageStats.viewsByScreen = {};
+      if (!state.usageStats.secondsByScreen) state.usageStats.secondsByScreen = {};
+      if (!Array.isArray(state.usageStats.transitions)) state.usageStats.transitions = [];
+
+      if (lastTrackedView && elapsedSec >= 2) {
+        state.usageStats.secondsByScreen[lastTrackedView] =
+          (Number(state.usageStats.secondsByScreen[lastTrackedView]) || 0) + elapsedSec;
+      }
+      state.usageStats.viewsByScreen[nextView] = (Number(state.usageStats.viewsByScreen[nextView]) || 0) + 1;
+
+      const tk = todayKey();
+      if (state.usageStats.lastActiveDate !== tk) {
+        state.usageStats.lastActiveDate = tk;
+        state.usageStats.totalSessions = (Number(state.usageStats.totalSessions) || 0) + 1;
+      }
+      if (lastTrackedView && lastTrackedView !== nextView) {
+        state.usageStats.transitions.unshift({ from: lastTrackedView, to: nextView, date: tk });
+        state.usageStats.transitions = state.usageStats.transitions.slice(0, 120);
+      }
+
+      lastTrackedView = nextView;
+      lastViewEnterMs = now;
+      if (window.posthog && typeof window.posthog.capture === "function") {
+        window.posthog.capture("screen_view", { screen: nextView, prev_screen: lastTrackedView });
+      }
+    } catch {
+      // Telemetry must never break navigation
+    }
+  }
+
   function navigateTo(view, opts = {}) {
+    trackScreenTransition(view);
     activeView = view;
     document.querySelectorAll(".app-view").forEach((el) => el.classList.add("hidden"));
     const target = document.getElementById(`view-${view}`);
@@ -2159,6 +2214,12 @@
     }
     if (view === "xp" && typeof renderXPView === "function") {
       renderXPView();
+    }
+    if (view === "insights" && typeof renderInsightsView === "function") {
+      renderInsightsView(opts.subtab);
+    }
+    if (view === "admin" && typeof renderAdminView === "function") {
+      renderAdminView();
     }
     if (view === "configuracoes") {
       renderProfileGoalsForm();
@@ -17116,6 +17177,7 @@
     renderGamesHub();
     refreshTypingLessonSelect();
     renderTypingHistory();
+    if (typeof applySidebarMenuVisibility === "function") applySidebarMenuVisibility();
     navigateTo(activeView);
   }
 
@@ -17518,6 +17580,37 @@
           scheduleSave();
         }
 
+        // Issue #9: trigger automatic email (Resend) + GitHub Issue creation in background
+        let notifyHint = "";
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+          const notifyRes = await fetch("/api/report-bug", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              reporterName,
+              reporterEmail,
+              screen,
+              description,
+              suggestion,
+              screenshotUrl: pendingScreenshotDataUrl
+            })
+          });
+          if (notifyRes.ok) {
+            const nr = await notifyRes.json().catch(() => ({}));
+            if (nr.githubIssueNumber && nr.emailSent) {
+              notifyHint = ` (E-mail enviado & Issue #${nr.githubIssueNumber} aberta!)`;
+            } else if (nr.githubIssueNumber) {
+              notifyHint = ` (Issue #${nr.githubIssueNumber} criada!)`;
+            } else if (nr.emailSent) {
+              notifyHint = ` (Notificação enviada!)`;
+            }
+          }
+        } catch (notifyErr) {
+          console.warn("Bug report notify skipped:", notifyErr);
+        }
+
         if (descInp) descInp.value = "";
         if (sugInp) sugInp.value = "";
         clearScreenshot();
@@ -17528,7 +17621,7 @@
         }
 
         await fetchBugReports();
-        showToast("Relato enviado! Obrigada por ajudar a melhorar o Re-Brain 🐞");
+        showToast(`Relato enviado! Obrigada por ajudar a melhorar o Re-Brain 🐞${notifyHint}`);
       });
     }
 
@@ -20208,6 +20301,1343 @@
     });
   }
 
+  // ==================== ISSUE #5: POSTHOG + OBSIDIAN GRAPH + COACH IA + MENU PERSONALIZER ====================
+  let activeInsightsTab = "obsidian";
+  let posthogLoaded = false;
+
+  const CUSTOMIZABLE_MENU_ITEMS = [
+    { id: "agenda", label: "Agenda", icon: "calendar_month", group: "Principal" },
+    { id: "habitos", label: "Hábitos", icon: "task_alt", group: "Principal" },
+    { id: "diario", label: "Diário", icon: "edit_calendar", group: "Principal" },
+    { id: "cadernos", label: "Cadernos", icon: "menu_book", group: "Principal" },
+    { id: "temas", label: "Temas & Oratória", icon: "record_voice_over", group: "Práticas" },
+    { id: "jogos", label: "Hub de Jogos", icon: "extension", group: "Práticas" },
+    { id: "idiomas", label: "Idiomas", icon: "translate", group: "Práticas" },
+    { id: "leitura", label: "Leitura de Livros", icon: "auto_stories", group: "Práticas" },
+    { id: "digitacao", label: "Digitação", icon: "keyboard", group: "Práticas" },
+    { id: "biblia", label: "Bíblia & Devocional", icon: "volunteer_activism", group: "Rotina" },
+    { id: "exercicios", label: "Exercícios", icon: "fitness_center", group: "Rotina" },
+    { id: "skincare", label: "Skincare", icon: "spa", group: "Rotina" },
+    { id: "hobbies", label: "Hobbies", icon: "palette", group: "Rotina" },
+    { id: "financeiro", label: "Financeiro", icon: "account_balance_wallet", group: "Rotina" }
+  ];
+
+  function initPostHogClient(apiKey, apiHost) {
+    if (!apiKey || posthogLoaded) return;
+    posthogLoaded = true;
+    try {
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = "https://us-assets.i.posthog.com/static/array.js";
+      s.onload = () => {
+        if (window.posthog && typeof window.posthog.init === "function") {
+          window.posthog.init(apiKey, {
+            api_host: apiHost || "https://us.i.posthog.com",
+            person_profiles: "identified_only",
+            capture_pageview: true
+          });
+          if (currentUser && currentUser.id) {
+            window.posthog.identify(currentUser.id, { name: state.userName || "" });
+          }
+        }
+      };
+      document.head.appendChild(s);
+    } catch {
+      // Optional analytics
+    }
+  }
+
+  function applySidebarMenuVisibility() {
+    const hiddenSet = new Set(Array.isArray(state.hiddenMenuViews) ? state.hiddenMenuViews : []);
+    document.querySelectorAll("#sidebar nav button[data-nav]").forEach((btn) => {
+      const navId = btn.dataset.nav;
+      if (!navId || navId === "visao-geral" || navId === "insights") return;
+      const li = btn.closest("li");
+      if (li) li.hidden = hiddenSet.has(navId);
+    });
+  }
+
+  function formatCompactDurationSec(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (s < 60) return `${s}s`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return `${h}h ${rem}m`;
+  }
+
+  // --- Obsidian Interactive Force-Directed Graph ---
+  let obsidianSim = {
+    nodes: [],
+    edges: [],
+    rafId: null,
+    draggingNode: null,
+    selectedNodeId: null,
+    hoveredNodeId: null,
+    bound: false
+  };
+
+  function buildObsidianGraphData() {
+    const enabledKinds = new Set(
+      Array.from(document.querySelectorAll(".obsidian-filter-cb:checked")).map((cb) => cb.value)
+    );
+    const nodes = [];
+    const edges = [];
+    const nodeMap = new Map();
+
+    const addNode = (n) => {
+      if (nodeMap.has(n.id)) return nodeMap.get(n.id);
+      nodes.push(n);
+      nodeMap.set(n.id, n);
+      return n;
+    };
+    const addEdge = (a, b, strength = 1) => {
+      if (!nodeMap.has(a) || !nodeMap.has(b) || a === b) return;
+      edges.push({ source: a, target: b, strength });
+    };
+
+    const viewsMap = (state.usageStats && state.usageStats.viewsByScreen) || {};
+    const secsMap = (state.usageStats && state.usageStats.secondsByScreen) || {};
+
+    // Center hub
+    addNode({
+      id: "hub_rebrain",
+      kind: "screen",
+      label: state.userName ? `Re-Brain · ${state.userName}` : "Re-Brain",
+      color: "#ec4899",
+      r: 18,
+      nav: "visao-geral",
+      desc: `Nível ${computeLevelProgress(state.xp || 0).level} · ${(state.xp || 0).toLocaleString("pt-BR")} XP acumulados.`
+    });
+
+    if (enabledKinds.has("screen")) {
+      CUSTOMIZABLE_MENU_ITEMS.forEach((m) => {
+        const visits = Number(viewsMap[m.id]) || 0;
+        const secs = Number(secsMap[m.id]) || 0;
+        if (visits > 0 || ["habitos", "diario", "cadernos", "jogos", "agenda"].includes(m.id)) {
+          addNode({
+            id: `scr_${m.id}`,
+            kind: "screen",
+            label: m.label,
+            color: "#f472b6",
+            r: Math.min(16, 7 + Math.round(Math.sqrt(visits) * 2.2)),
+            nav: m.id,
+            desc: `${visits} visita(s) registrada(s) · Tempo acumulado: ${formatCompactDurationSec(secs)}.`
+          });
+          addEdge("hub_rebrain", `scr_${m.id}`, 0.7);
+        }
+      });
+
+      // Connect real frequent screen-to-screen transitions
+      const transCount = {};
+      ((state.usageStats && state.usageStats.transitions) || []).forEach((t) => {
+        if (!t || !t.from || !t.to) return;
+        const k = `${t.from}->${t.to}`;
+        transCount[k] = (transCount[k] || 0) + 1;
+      });
+      Object.entries(transCount)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 14)
+        .forEach(([k, cnt]) => {
+          const [from, to] = k.split("->");
+          addEdge(`scr_${from}`, `scr_${to}`, Math.min(2, 0.5 + cnt * 0.25));
+        });
+    }
+
+    if (enabledKinds.has("notebook")) {
+      (state.notebooks || []).slice(0, 18).forEach((nb) => {
+        const nid = `nb_${nb.id}`;
+        addNode({
+          id: nid,
+          kind: "notebook",
+          label: (nb.title || "Caderno").slice(0, 22),
+          color: "#a78bfa",
+          r: 8 + Math.min(5, Math.floor(((nb.notes || "").length + (nb.aiSummary || "").length) / 400)),
+          nav: "cadernos",
+          notebookId: nb.id,
+          desc: `Caderno (${nb.category || "Geral"}) · ${(nb.recordings || []).length} áudio(s).`
+        });
+        addEdge(nodeMap.has("scr_cadernos") ? "scr_cadernos" : "hub_rebrain", nid, 0.9);
+      });
+    }
+
+    if (enabledKinds.has("habit")) {
+      ((state.habits && state.habits.items) || []).slice(0, 14).forEach((h) => {
+        const hid = `hab_${h.id}`;
+        let checks = 0;
+        Object.values((state.habits && state.habits.completions) || {}).forEach((arr) => {
+          if (Array.isArray(arr) && arr.includes(h.id)) checks++;
+        });
+        addNode({
+          id: hid,
+          kind: "habit",
+          label: (h.name || "Hábito").slice(0, 20),
+          color: "#34d399",
+          r: Math.min(14, 6 + Math.round(Math.sqrt(checks) * 1.8)),
+          nav: h.nav || "habitos",
+          desc: `Hábito · ${checks} dia(s) concluído(s) no histórico.`
+        });
+        addEdge(nodeMap.has("scr_habitos") ? "scr_habitos" : "hub_rebrain", hid, 0.8);
+        if (h.nav && nodeMap.has(`scr_${h.nav}`)) {
+          addEdge(hid, `scr_${h.nav}`, 0.6);
+        }
+      });
+    }
+
+    if (enabledKinds.has("mood")) {
+      const moodCounts = {};
+      Object.values((state.journal && state.journal.entries) || {}).forEach((e) => {
+        if (!e) return;
+        const arr = Array.isArray(e.moods) && e.moods.length ? e.moods : e.mood ? [e.mood] : [];
+        arr.forEach((m) => {
+          const clean = String(m || "").trim();
+          if (clean) moodCounts[clean] = (moodCounts[clean] || 0) + 1;
+        });
+      });
+      Object.entries(moodCounts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 10)
+        .forEach(([mood, cnt]) => {
+          const mid = `mood_${mood}`;
+          addNode({
+            id: mid,
+            kind: "mood",
+            label: mood.slice(0, 18),
+            color: "#fbbf24",
+            r: Math.min(15, 7 + cnt * 1.4),
+            nav: "diario",
+            desc: `Emoção registrada ${cnt}x no Diário.`
+          });
+          addEdge(nodeMap.has("scr_diario") ? "scr_diario" : "hub_rebrain", mid, 0.85);
+        });
+    }
+
+    if (enabledKinds.has("goal")) {
+      ((state.reading && state.reading.books) || []).slice(0, 8).forEach((b) => {
+        const bid = `book_${b.id}`;
+        addNode({
+          id: bid,
+          kind: "goal",
+          label: (b.title || "Livro").slice(0, 20),
+          color: "#38bdf8",
+          r: 8,
+          nav: "leitura",
+          desc: `Livro (${b.status === "concluido" ? "Concluído" : b.status === "lendo" ? "Lendo agora" : "Quero ler"}).`
+        });
+        addEdge(nodeMap.has("scr_leitura") ? "scr_leitura" : "hub_rebrain", bid, 0.8);
+      });
+      ((state.yearlyGoals && state.yearlyGoals.current) || []).slice(0, 6).forEach((g) => {
+        const gid = `goal_${g.id}`;
+        addNode({
+          id: gid,
+          kind: "goal",
+          label: (g.title || "Meta").slice(0, 22),
+          color: "#0ea5e9",
+          r: 10,
+          nav: "configuracoes",
+          desc: `Meta anual · ${g.done ? "Concluída ✓" : "Em andamento"}`
+        });
+        addEdge("hub_rebrain", gid, 0.75);
+      });
+    }
+
+    return { nodes, edges };
+  }
+
+  function updateObsidianInspector(node) {
+    const kindEl = document.getElementById("obsidian-sel-kind");
+    const titleEl = document.getElementById("obsidian-sel-title");
+    const descEl = document.getElementById("obsidian-sel-desc");
+    const linksEl = document.getElementById("obsidian-sel-links");
+    const openBtn = document.getElementById("obsidian-sel-open-btn");
+    const footerEl = document.getElementById("obsidian-stats-footer");
+
+    if (footerEl) {
+      footerEl.textContent = `${obsidianSim.nodes.length} nós · ${obsidianSim.edges.length} conexões mapeadas`;
+    }
+    if (!node) return;
+    const kindLabels = { screen: "Tela do Sistema", notebook: "Caderno", habit: "Hábito", mood: "Emoção", goal: "Livro / Meta" };
+    if (kindEl) kindEl.textContent = kindLabels[node.kind] || "Nó";
+    if (titleEl) titleEl.textContent = node.label;
+    if (descEl) descEl.textContent = node.desc || "";
+
+    const neighborIds = new Set();
+    obsidianSim.edges.forEach((e) => {
+      if (e.source === node.id) neighborIds.add(e.target);
+      else if (e.target === node.id) neighborIds.add(e.source);
+    });
+    const neighbors = obsidianSim.nodes.filter((n) => neighborIds.has(n.id));
+    if (linksEl) {
+      linksEl.innerHTML = neighbors.length
+        ? neighbors
+            .slice(0, 10)
+            .map(
+              (nb) => `<button type="button" data-obs-focus="${escapeHtml(nb.id)}" class="px-2 py-0.5 rounded-full text-[11px] bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose cursor-pointer">${escapeHtml(nb.label)}</button>`
+            )
+            .join("")
+        : `<span class="text-[11px] text-light-on-surface-variant">Sem conexões diretas visíveis.</span>`;
+      linksEl.querySelectorAll("[data-obs-focus]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const found = obsidianSim.nodes.find((x) => x.id === b.dataset.obsFocus);
+          if (found) {
+            obsidianSim.selectedNodeId = found.id;
+            updateObsidianInspector(found);
+          }
+        });
+      });
+    }
+    if (openBtn) {
+      if (node.nav) {
+        openBtn.hidden = false;
+        openBtn.textContent = node.notebookId ? "Abrir este caderno →" : `Ir para ${node.label} →`;
+        openBtn.onclick = () => {
+          if (node.notebookId) activeNotebookId = node.notebookId;
+          navigateTo(node.nav);
+        };
+      } else {
+        openBtn.hidden = true;
+      }
+    }
+  }
+
+  function startObsidianGraph() {
+    const canvas = document.getElementById("obsidian-graph-canvas");
+    if (!canvas) return;
+    if (obsidianSim.rafId) {
+      cancelAnimationFrame(obsidianSim.rafId);
+      obsidianSim.rafId = null;
+    }
+
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(300, Math.round(rect.width || 640));
+    const h = Math.max(320, Math.round(rect.height || 440));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const { nodes, edges } = buildObsidianGraphData();
+    const cx = w / 2;
+    const cy = h / 2;
+    nodes.forEach((n, idx) => {
+      if (n.id === "hub_rebrain") {
+        n.x = cx;
+        n.y = cy;
+      } else {
+        const angle = (idx / Math.max(1, nodes.length - 1)) * Math.PI * 2;
+        const rad = Math.min(w, h) * (0.22 + (idx % 3) * 0.11);
+        n.x = cx + Math.cos(angle) * rad + (Math.random() - 0.5) * 24;
+        n.y = cy + Math.sin(angle) * rad + (Math.random() - 0.5) * 24;
+      }
+      n.vx = 0;
+      n.vy = 0;
+    });
+
+    obsidianSim.nodes = nodes;
+    obsidianSim.edges = edges;
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    if (!obsidianSim.selectedNodeId || !nodeById.has(obsidianSim.selectedNodeId)) {
+      obsidianSim.selectedNodeId = nodes[0] ? nodes[0].id : null;
+    }
+    if (obsidianSim.selectedNodeId) updateObsidianInspector(nodeById.get(obsidianSim.selectedNodeId));
+
+    const getPointerPos = (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+      const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+      return { x: clientX - r.left, y: clientY - r.top };
+    };
+    const hitNode = (px, py) => {
+      for (let i = obsidianSim.nodes.length - 1; i >= 0; i--) {
+        const n = obsidianSim.nodes[i];
+        const dx = px - n.x;
+        const dy = py - n.y;
+        if (dx * dx + dy * dy <= (n.r + 7) * (n.r + 7)) return n;
+      }
+      return null;
+    };
+
+    if (!obsidianSim.bound) {
+      obsidianSim.bound = true;
+      canvas.addEventListener("pointerdown", (ev) => {
+        const { x, y } = getPointerPos(ev);
+        const hit = hitNode(x, y);
+        if (hit) {
+          obsidianSim.draggingNode = hit;
+          obsidianSim.selectedNodeId = hit.id;
+          updateObsidianInspector(hit);
+        }
+      });
+      canvas.addEventListener("pointermove", (ev) => {
+        const { x, y } = getPointerPos(ev);
+        if (obsidianSim.draggingNode) {
+          obsidianSim.draggingNode.x = Math.max(20, Math.min(w - 20, x));
+          obsidianSim.draggingNode.y = Math.max(20, Math.min(h - 20, y));
+          obsidianSim.draggingNode.vx = 0;
+          obsidianSim.draggingNode.vy = 0;
+        } else {
+          const hit = hitNode(x, y);
+          obsidianSim.hoveredNodeId = hit ? hit.id : null;
+          canvas.style.cursor = hit ? "pointer" : "grab";
+        }
+      });
+      window.addEventListener("pointerup", () => {
+        obsidianSim.draggingNode = null;
+      });
+    }
+
+    let ticks = 0;
+    const step = () => {
+      if (activeView !== "insights" || activeInsightsTab !== "obsidian") {
+        obsidianSim.rafId = null;
+        return;
+      }
+      ticks++;
+      const ns = obsidianSim.nodes;
+      const es = obsidianSim.edges;
+      const map = new Map(ns.map((n) => [n.id, n]));
+
+      // Gentle force simulation (cools down smoothly while still reacting to drag)
+      const alpha = obsidianSim.draggingNode ? 0.35 : Math.max(0.02, 0.38 * Math.pow(0.985, ticks));
+      for (let i = 0; i < ns.length; i++) {
+        const a = ns[i];
+        for (let j = i + 1; j < ns.length; j++) {
+          const b = ns[j];
+          const dx = b.x - a.x || 0.1;
+          const dy = b.y - a.y || 0.1;
+          const dist2 = dx * dx + dy * dy + 120;
+          const force = (1300 / dist2) * alpha;
+          const fx = dx * force * 0.04;
+          const fy = dy * force * 0.04;
+          if (a !== obsidianSim.draggingNode) { a.vx -= fx; a.vy -= fy; }
+          if (b !== obsidianSim.draggingNode) { b.vx += fx; b.vy += fy; }
+        }
+      }
+      es.forEach((e) => {
+        const a = map.get(e.source);
+        const b = map.get(e.target);
+        if (!a || !b) return;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+        const ideal = a.id === "hub_rebrain" || b.id === "hub_rebrain" ? 115 : 85;
+        const diff = (dist - ideal) * 0.018 * alpha;
+        const fx = (dx / dist) * diff;
+        const fy = (dy / dist) * diff;
+        if (a !== obsidianSim.draggingNode) { a.vx += fx; a.vy += fy; }
+        if (b !== obsidianSim.draggingNode) { b.vx -= fx; b.vy -= fy; }
+      });
+      ns.forEach((n) => {
+        if (n === obsidianSim.draggingNode) return;
+        // Soft pull to center
+        n.vx += (cx - n.x) * 0.0022 * alpha;
+        n.vy += (cy - n.y) * 0.0022 * alpha;
+        n.vx *= 0.82;
+        n.vy *= 0.82;
+        n.x = Math.max(24, Math.min(w - 24, n.x + n.vx));
+        n.y = Math.max(24, Math.min(h - 24, n.y + n.vy));
+      });
+
+      // Draw frame
+      ctx.clearRect(0, 0, w, h);
+      const focusId = obsidianSim.hoveredNodeId || obsidianSim.selectedNodeId;
+      const connected = new Set();
+      if (focusId) {
+        connected.add(focusId);
+        es.forEach((e) => {
+          if (e.source === focusId) connected.add(e.target);
+          if (e.target === focusId) connected.add(e.source);
+        });
+      }
+
+      es.forEach((e) => {
+        const a = map.get(e.source);
+        const b = map.get(e.target);
+        if (!a || !b) return;
+        const active = !focusId || (e.source === focusId || e.target === focusId);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.strokeStyle = active ? "rgba(196, 181, 253, 0.55)" : "rgba(148, 163, 184, 0.14)";
+        ctx.lineWidth = active ? 1.4 : 0.8;
+        ctx.stroke();
+      });
+
+      ns.forEach((n) => {
+        const isFocus = n.id === focusId;
+        const isAdj = !focusId || connected.has(n.id);
+        ctx.save();
+        ctx.globalAlpha = isAdj ? 1 : 0.25;
+        if (isFocus) {
+          ctx.shadowColor = n.color;
+          ctx.shadowBlur = 16;
+        }
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, isFocus ? n.r + 2.5 : n.r, 0, Math.PI * 2);
+        ctx.fillStyle = n.color;
+        ctx.fill();
+        ctx.lineWidth = isFocus ? 2 : 1;
+        ctx.strokeStyle = isFocus ? "#ffffff" : "rgba(255,255,255,0.4)";
+        ctx.stroke();
+        ctx.restore();
+
+        if (isAdj || n.r >= 11) {
+          ctx.save();
+          ctx.globalAlpha = isAdj ? 0.95 : 0.3;
+          ctx.font = `${isFocus ? "600 12px" : "500 10.5px"} "Plus Jakarta Sans", system-ui, sans-serif`;
+          ctx.fillStyle = "#f1f5f9";
+          ctx.textAlign = "center";
+          ctx.fillText(n.label, n.x, n.y + n.r + 13);
+          ctx.restore();
+        }
+      });
+
+      obsidianSim.rafId = requestAnimationFrame(step);
+    };
+    obsidianSim.rafId = requestAnimationFrame(step);
+  }
+
+  // --- Coach IA & Sidebar Menu Personalizer ---
+  function buildUsageBehaviorSummary() {
+    const viewsMap = (state.usageStats && state.usageStats.viewsByScreen) || {};
+    const secsMap = (state.usageStats && state.usageStats.secondsByScreen) || {};
+    const ranked = CUSTOMIZABLE_MENU_ITEMS.map((m) => ({
+      id: m.id,
+      label: m.label,
+      visits: Number(viewsMap[m.id]) || 0,
+      seconds: Number(secsMap[m.id]) || 0
+    })).sort((a, b) => b.visits - a.visits || b.seconds - a.seconds);
+
+    const last7 = getLast7DateKeysSet();
+    const habitItems = (state.habits && state.habits.items) || [];
+    let checks7 = 0;
+    last7.forEach((dk) => {
+      checks7 += ((state.habits && state.habits.completions && state.habits.completions[dk]) || []).length;
+    });
+    const habitRate7d = habitItems.length ? Math.min(100, Math.round((checks7 / (habitItems.length * 7)) * 100)) : 0;
+
+    return {
+      userName: state.userName || "",
+      level: computeLevelProgress(state.xp || 0).level,
+      topScreens: ranked.filter((x) => x.visits > 0).slice(0, 6),
+      unusedScreens: ranked.filter((x) => x.visits <= 1),
+      habitRate7d,
+      journalCount: Object.keys((state.journal && state.journal.entries) || {}).length,
+      notebooksCount: (state.notebooks || []).length,
+      gamesCount: ((state.gameStats && state.gameStats.history) || []).length,
+      booksCount: ((state.reading && state.reading.books) || []).length,
+      hiddenMenus: state.hiddenMenuViews || []
+    };
+  }
+
+  function renderCoachAnalysisHTML(analysis) {
+    const out = document.getElementById("coach-ai-output");
+    if (!out || !analysis) return;
+    const strengths = Array.isArray(analysis.strengths) ? analysis.strengths : [];
+    const underused = Array.isArray(analysis.underusedSuggestions) ? analysis.underusedSuggestions : [];
+    const menuRecs = Array.isArray(analysis.menuRecommendations) ? analysis.menuRecommendations : [];
+
+    out.innerHTML = `
+      <div class="p-3.5 rounded-xl bg-light-primary-container/35 dark:bg-dark-primary-container/30 border border-vibrant-rose/35">
+        <p class="font-headline text-headline-md text-light-primary dark:text-soft-neon-pink">${escapeHtml(analysis.headline || "Diagnóstico Comportamental")}</p>
+        ${analysis.nextStep ? `<p class="font-body text-[13px] mt-1"><strong>Próximo passo sugerido:</strong> ${escapeHtml(analysis.nextStep)}</p>` : ""}
+      </div>
+      ${
+        strengths.length
+          ? `<div class="flex flex-col gap-1.5">
+              <p class="font-label text-label-sm">✨ O que já está funcionando muito bem</p>
+              <ul class="list-disc pl-5 text-[13px] flex flex-col gap-1 text-light-on-surface dark:text-dark-on-surface">
+                ${strengths.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}
+              </ul>
+            </div>`
+          : ""
+      }
+      ${
+        underused.length
+          ? `<div class="flex flex-col gap-1.5">
+              <p class="font-label text-label-sm">🧭 Recursos que podem te ajudar mais</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${underused
+                  .map(
+                    (u) => `<div class="p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between gap-1.5">
+                      <div>
+                        <p class="font-label text-[12px] font-semibold">${escapeHtml(u.label || u.viewId)}</p>
+                        <p class="font-body text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(u.why || "")}</p>
+                      </div>
+                      ${u.viewId ? `<button type="button" data-coach-open="${escapeHtml(u.viewId)}" class="self-start text-[11px] font-label text-light-primary dark:text-soft-neon-pink hover:underline cursor-pointer">Testar agora →</button>` : ""}
+                    </div>`
+                  )
+                  .join("")}
+              </div>
+            </div>`
+          : ""
+      }
+      ${
+        menuRecs.length
+          ? `<div class="flex flex-col gap-1.5">
+              <p class="font-label text-label-sm">🧹 Sugestão de limpeza do menu lateral</p>
+              <div class="flex flex-wrap gap-2">
+                ${menuRecs
+                  .map(
+                    (r) => `<button type="button" data-coach-hide="${escapeHtml(r.viewId)}" title="${escapeHtml(r.reason || "")}" class="px-2.5 py-1 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container hover:border-vibrant-rose text-[11px] font-label cursor-pointer">Ocultar "${escapeHtml(r.label || r.viewId)}"</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>`
+          : ""
+      }
+    `;
+
+    out.querySelectorAll("[data-coach-open]").forEach((btn) => {
+      btn.addEventListener("click", () => navigateTo(btn.dataset.coachOpen));
+    });
+    out.querySelectorAll("[data-coach-hide]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const vid = btn.dataset.coachHide;
+        if (!Array.isArray(state.hiddenMenuViews)) state.hiddenMenuViews = [];
+        if (!state.hiddenMenuViews.includes(vid)) {
+          state.hiddenMenuViews.push(vid);
+          applySidebarMenuVisibility();
+          scheduleSave();
+          renderCoachAndMenusTab();
+          showToast("Tela ocultada do menu lateral (você pode reativar abaixo quando quiser).");
+        }
+      });
+    });
+  }
+
+  function renderCoachAndMenusTab() {
+    const summary = buildUsageBehaviorSummary();
+    const barsEl = document.getElementById("coach-usage-bars");
+    if (barsEl) {
+      const viewsMap = (state.usageStats && state.usageStats.viewsByScreen) || {};
+      const secsMap = (state.usageStats && state.usageStats.secondsByScreen) || {};
+      const all = CUSTOMIZABLE_MENU_ITEMS.map((m) => ({
+        ...m,
+        visits: Number(viewsMap[m.id]) || 0,
+        secs: Number(secsMap[m.id]) || 0
+      })).sort((a, b) => b.visits - a.visits || b.secs - a.secs);
+      const maxV = Math.max(1, all[0] ? all[0].visits : 1);
+
+      barsEl.innerHTML = all
+        .slice(0, 10)
+        .map((item) => {
+          const pct = Math.round((item.visits / maxV) * 100);
+          return `<div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[12px]">
+              <span class="font-medium inline-flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[15px] text-light-primary dark:text-soft-neon-pink">${item.icon}</span>
+                <span>${escapeHtml(item.label)}</span>
+              </span>
+              <span class="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${item.visits}x · ${formatCompactDurationSec(item.secs)}</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden">
+              <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary" style="width:${Math.max(item.visits ? 6 : 0, pct)}%"></div>
+            </div>
+          </div>`;
+        })
+        .join("");
+    }
+
+    if (state.lastCoachAnalysis) {
+      renderCoachAnalysisHTML(state.lastCoachAnalysis);
+    }
+
+    // Sidebar Menu Visibility toggles
+    const gridEl = document.getElementById("menu-visibility-grid");
+    if (gridEl) {
+      const hiddenSet = new Set(Array.isArray(state.hiddenMenuViews) ? state.hiddenMenuViews : []);
+      const viewsMap = (state.usageStats && state.usageStats.viewsByScreen) || {};
+      gridEl.innerHTML = CUSTOMIZABLE_MENU_ITEMS.map((item) => {
+        const visible = !hiddenSet.has(item.id);
+        const visits = Number(viewsMap[item.id]) || 0;
+        return `<label class="flex items-center justify-between gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+          visible
+            ? "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+            : "bg-light-surface-container/40 dark:bg-dark-surface-container/40 border-light-outline-variant/60 opacity-65"
+        }">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-soft-neon-pink shrink-0">${item.icon}</span>
+            <span class="min-w-0">
+              <span class="block font-label text-[13px] truncate">${escapeHtml(item.label)}</span>
+              <span class="block font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${item.group} · ${visits} visita(s)</span>
+            </span>
+          </span>
+          <input type="checkbox" data-menu-vis="${escapeHtml(item.id)}" ${visible ? "checked" : ""} class="rounded text-vibrant-rose focus:ring-vibrant-rose shrink-0">
+        </label>`;
+      }).join("");
+
+      gridEl.querySelectorAll("[data-menu-vis]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const vid = cb.dataset.menuVis;
+          if (!Array.isArray(state.hiddenMenuViews)) state.hiddenMenuViews = [];
+          if (cb.checked) {
+            state.hiddenMenuViews = state.hiddenMenuViews.filter((x) => x !== vid);
+          } else if (!state.hiddenMenuViews.includes(vid)) {
+            state.hiddenMenuViews.push(vid);
+          }
+          applySidebarMenuVisibility();
+          scheduleSave();
+          renderCoachAndMenusTab();
+        });
+      });
+    }
+  }
+
+  async function runBehaviorCoachAI() {
+    const btn = document.getElementById("coach-run-ai-btn");
+    const out = document.getElementById("coach-ai-output");
+    if (btn) btn.disabled = true;
+    if (out) {
+      out.innerHTML = `<div class="p-4 rounded-lg bg-light-surface-container dark:bg-dark-surface-container flex items-center gap-2 text-[13px]"><span class="material-symbols-outlined animate-spin text-light-primary">progress_activity</span><span>Analisando seu comportamento e padrões no Re-Brain...</span></div>`;
+    }
+    try {
+      const summary = buildUsageBehaviorSummary();
+      const headers = { "Content-Type": "application/json" };
+      if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+      const res = await fetch("/api/behavior-coach", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ summary })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.analysis) {
+        state.lastCoachAnalysis = data.analysis;
+        scheduleSave();
+        renderCoachAnalysisHTML(data.analysis);
+        showToast("Análise do Coach IA atualizada! ✨");
+      } else {
+        showToast("Não foi possível atualizar a análise agora. Tente novamente em instantes.");
+      }
+    } catch (err) {
+      console.warn("Behavior coach error:", err);
+      showToast("Não foi possível atualizar a análise agora. Tente novamente.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  // ==================== ISSUE #15: RELATÓRIO DE DESENVOLVIMENTO & SAÚDE EMOCIONAL (PSICÓLOGA) ====================
+  function getDateKeysWithinDays(daysCount) {
+    const set = new Set();
+    const now = new Date();
+    for (let i = 0; i < daysCount; i++) {
+      const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, "0");
+      const d = String(dt.getDate()).padStart(2, "0");
+      set.add(`${y}-${m}-${d}`);
+    }
+    return set;
+  }
+
+  function buildTherapyStatsPayload(daysCount = 30) {
+    const dateSet = getDateKeysWithinDays(daysCount);
+    const entries = Object.entries((state.journal && state.journal.entries) || {})
+      .filter(([dk]) => dateSet.has(dk))
+      .sort((a, b) => b[0].localeCompare(a[0]));
+
+    const moodMap = {};
+    const diaryHighlights = [];
+    entries.forEach(([dk, e]) => {
+      if (!e) return;
+      const moods = Array.isArray(e.moods) && e.moods.length ? e.moods : e.mood ? [e.mood] : [];
+      moods.forEach((m) => {
+        const clean = String(m || "").trim();
+        if (clean) moodMap[clean] = (moodMap[clean] || 0) + 1;
+      });
+      const snippet = (e.highlight || e.title || (e.body || "").slice(0, 140)).trim();
+      if (snippet) diaryHighlights.push({ date: dk, moods, text: snippet });
+    });
+
+    const topMoods = Object.entries(moodMap)
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count);
+
+    // Habits consistency + skip justifications
+    const habitItems = (state.habits && state.habits.items) || [];
+    const habitById = new Map(habitItems.map((h) => [h.id, h.name]));
+    const doneByHabit = {};
+    const skippedByHabit = {};
+    const skipJustifications = [];
+    let totalChecks = 0;
+    let activeDays = 0;
+
+    dateSet.forEach((dk) => {
+      const doneArr = (state.habits && state.habits.completions && state.habits.completions[dk]) || [];
+      if (doneArr.length > 0) activeDays++;
+      totalChecks += doneArr.length;
+      doneArr.forEach((hid) => {
+        doneByHabit[hid] = (doneByHabit[hid] || 0) + 1;
+      });
+      const skipObj = (state.habits && state.habits.skips && state.habits.skips[dk]) || {};
+      Object.entries(skipObj).forEach(([hid, info]) => {
+        skippedByHabit[hid] = (skippedByHabit[hid] || 0) + 1;
+        const reason = typeof info === "string" ? info : info && info.reason ? info.reason : "";
+        if (reason && reason.trim()) {
+          skipJustifications.push({
+            date: dk,
+            habit: habitById.get(hid) || "Atividade",
+            reason: reason.trim()
+          });
+        }
+      });
+    });
+
+    const strongestHabits = habitItems
+      .map((h) => ({ name: h.name, count: doneByHabit[h.id] || 0 }))
+      .filter((x) => x.count > 0)
+      .sort((a, b) => b.count - a.count);
+
+    const mostSkippedHabits = habitItems
+      .map((h) => ({ name: h.name, skips: skippedByHabit[h.id] || 0, done: doneByHabit[h.id] || 0 }))
+      .filter((x) => x.skips > 0 || x.done === 0)
+      .sort((a, b) => b.skips - a.skips || a.done - b.done);
+
+    const denom = Math.max(1, habitItems.length * Math.max(1, activeDays || Math.min(daysCount, 7)));
+    const habitCompletionPct = Math.min(100, Math.round((totalChecks / denom) * 100));
+
+    const workoutsCount = ((state.workouts && state.workouts.entries) || []).filter((w) => w && dateSet.has(w.date)).length;
+    const gamesWon = ((state.gameStats && state.gameStats.history) || []).filter((g) => g && dateSet.has(g.date) && g.won !== false).length;
+    const behavior = buildUsageBehaviorSummary();
+
+    const readMins = ((state.reading && state.reading.weeklyMinutes) || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const studyMins = (state.weeklyMinutes || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const langMins = ((state.languages && state.languages.profiles) || []).reduce(
+      (s, p) => s + ((p && Array.isArray(p.weeklyMinutes) ? p.weeklyMinutes.reduce((a, b) => a + (Number(b) || 0), 0) : 0)),
+      0
+    );
+
+    return {
+      daysCount,
+      journalDays: entries.length,
+      activeHabitDays: activeDays,
+      habitCompletionPct,
+      totalChecks,
+      topMoods,
+      strongestHabits: strongestHabits.slice(0, 6),
+      mostSkippedHabits: mostSkippedHabits.slice(0, 5),
+      skipJustifications: skipJustifications.sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15),
+      diaryHighlights: diaryHighlights.slice(0, 10),
+      workoutsCount,
+      gamesWon,
+      totalFocusMinutes: Math.round(readMins + studyMins + langMins),
+      topScreens: behavior.topScreens.slice(0, 5)
+    };
+  }
+
+  function renderTherapyAIHTML(report) {
+    const bodyEl = document.getElementById("therapy-ai-body");
+    const badgeEl = document.getElementById("therapy-ai-badge");
+    if (!bodyEl || !report) return;
+    if (badgeEl) badgeEl.textContent = "Síntese atualizada ✓";
+    const topics = Array.isArray(report.therapyTopics) ? report.therapyTopics : [];
+    bodyEl.innerHTML = `
+      <div>
+        <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink mb-0.5">Panorama Geral do Período</p>
+        <p>${escapeHtml(report.executiveSummary || "")}</p>
+      </div>
+      <div>
+        <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink mb-0.5">Padrões Emocionais</p>
+        <p>${escapeHtml(report.emotionalPatterns || "")}</p>
+      </div>
+      <div>
+        <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink mb-0.5">Gatilhos, Barreiras &amp; Pausas</p>
+        <p>${escapeHtml(report.triggersAndBarriers || "")}</p>
+      </div>
+      <div>
+        <p class="font-label text-label-sm text-light-primary dark:text-soft-neon-pink mb-0.5">Pontos Fortes &amp; Evolução</p>
+        <p>${escapeHtml(report.strengthsAndGrowth || "")}</p>
+      </div>
+      ${
+        topics.length
+          ? `<div class="p-3 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+              <p class="font-label text-label-sm mb-1.5">💬 Tópicos &amp; Perguntas Sugeridas para a Sessão</p>
+              <ul class="list-disc pl-5 flex flex-col gap-1">
+                ${topics.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+              </ul>
+            </div>`
+          : ""
+      }
+    `;
+  }
+
+  function renderTherapyReportTab() {
+    const sel = document.getElementById("therapy-period-select");
+    const days = Number(sel && sel.value) || 30;
+    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
+    const stats = buildTherapyStatsPayload(days);
+
+    const metaEl = document.getElementById("therapy-report-meta");
+    if (metaEl) {
+      const todayStr = new Date().toLocaleDateString("pt-BR");
+      metaEl.textContent = `${state.userName || "Paciente"} · Período: ${periodLabel} · Gerado em ${todayStr}`;
+    }
+
+    const kpiEl = document.getElementById("therapy-kpi-row");
+    if (kpiEl) {
+      const cards = [
+        { lbl: "Dias no Diário", val: `${stats.journalDays}`, sub: "registros emocionais" },
+        { lbl: "Constância Hábitos", val: `${stats.habitCompletionPct}%`, sub: `${stats.activeHabitDays} dia(s) ativos` },
+        { lbl: "Exercícios", val: `${stats.workoutsCount}`, sub: "treinos no período" },
+        { lbl: "Jogos Cognitivos", val: `${stats.gamesWon}`, sub: "partidas concluídas" }
+      ];
+      kpiEl.innerHTML = cards
+        .map(
+          (c) => `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c.lbl}</p>
+            <p class="font-headline text-headline-md text-light-primary dark:text-soft-neon-pink">${c.val}</p>
+            <p class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${c.sub}</p>
+          </div>`
+        )
+        .join("");
+    }
+
+    const emoEl = document.getElementById("therapy-emotions-bars");
+    if (emoEl) {
+      const maxM = Math.max(1, stats.topMoods[0] ? stats.topMoods[0].count : 1);
+      emoEl.innerHTML = stats.topMoods.length
+        ? stats.topMoods
+            .slice(0, 7)
+            .map((m) => {
+              const pct = Math.round((m.count / maxM) * 100);
+              return `<div class="flex flex-col gap-0.5">
+                <div class="flex justify-between text-[12px]">
+                  <span class="font-medium">${escapeHtml(m.label)}</span>
+                  <span class="font-mono text-[11px]">${m.count}x</span>
+                </div>
+                <div class="w-full h-1.5 rounded-full bg-light-surface dark:bg-dark-surface overflow-hidden">
+                  <div class="h-full rounded-full bg-light-primary dark:bg-dark-primary" style="width:${pct}%"></div>
+                </div>
+              </div>`;
+            })
+            .join("")
+        : `<p class="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma emoção registrada no Diário neste período.</p>`;
+    }
+
+    const behEl = document.getElementById("therapy-behavior-summary");
+    if (behEl) {
+      const strongHtml = stats.strongestHabits.length
+        ? stats.strongestHabits.slice(0, 4).map((h) => `${escapeHtml(h.name)} (${h.count}x)`).join(" · ")
+        : "Sem marcações ainda";
+      const screensHtml = stats.topScreens.length
+        ? stats.topScreens.slice(0, 4).map((s) => `${escapeHtml(s.label)} (${s.visits}x)`).join(" · ")
+        : "Começando a mapear uso";
+      behEl.innerHTML = `
+        <p><strong>Hábitos mais consistentes:</strong> ${strongHtml}</p>
+        <p><strong>Áreas mais acessadas no app:</strong> ${screensHtml}</p>
+        <p><strong>Tempo de foco recente:</strong> ~${stats.totalFocusMinutes} min (estudos, leitura e idiomas)</p>
+      `;
+    }
+
+    const skipsEl = document.getElementById("therapy-skips-list");
+    if (skipsEl) {
+      skipsEl.innerHTML = stats.skipJustifications.length
+        ? stats.skipJustifications
+            .slice(0, 8)
+            .map((s) => {
+              const dt = s.date ? s.date.split("-").reverse().slice(0, 2).join("/") : "";
+              return `<div class="p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-mono text-[10px] text-light-primary dark:text-soft-neon-pink">${dt} · ${escapeHtml(s.habit)}</span>
+                <p class="text-[12px] mt-0.5">"${escapeHtml(s.reason)}"</p>
+              </div>`;
+            })
+            .join("")
+        : `<p class="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Nenhuma justificativa de "não feito" registrada neste período.</p>`;
+    }
+
+    const highEl = document.getElementById("therapy-diary-highlights");
+    if (highEl) {
+      highEl.innerHTML = stats.diaryHighlights.length
+        ? stats.diaryHighlights
+            .slice(0, 6)
+            .map((d) => {
+              const dt = d.date ? d.date.split("-").reverse().slice(0, 2).join("/") : "";
+              return `<div class="p-2 rounded-md bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant">
+                <span class="font-mono text-[10px] text-light-on-surface-variant">${dt}${d.moods.length ? ` · ${escapeHtml(d.moods.join(", "))}` : ""}</span>
+                <p class="text-[12px] mt-0.5">${escapeHtml(d.text)}</p>
+              </div>`;
+            })
+            .join("")
+        : `<p class="text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">Sem destaques salvos no Diário neste período.</p>`;
+    }
+
+    if (state.lastTherapyReport) {
+      renderTherapyAIHTML(state.lastTherapyReport);
+    }
+  }
+
+  async function generateTherapyReportAI() {
+    const btn = document.getElementById("therapy-generate-ai-btn");
+    const bodyEl = document.getElementById("therapy-ai-body");
+    const sel = document.getElementById("therapy-period-select");
+    const days = Number(sel && sel.value) || 30;
+    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
+    const stats = buildTherapyStatsPayload(days);
+
+    if (btn) btn.disabled = true;
+    if (bodyEl) {
+      bodyEl.innerHTML = `<div class="flex items-center gap-2 text-[13px]"><span class="material-symbols-outlined animate-spin text-light-primary">progress_activity</span><span>Consolidando emoções, justificativas e padrões comportamentais...</span></div>`;
+    }
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (currentAccessToken) headers["Authorization"] = `Bearer ${currentAccessToken}`;
+      const res = await fetch("/api/therapy-report", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          periodLabel,
+          userName: state.userName || "Paciente",
+          stats
+        })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.report) {
+        state.lastTherapyReport = data.report;
+        scheduleSave();
+        renderTherapyAIHTML(data.report);
+        showToast("Relatório para Psicóloga gerado com sucesso! ✨");
+      } else {
+        showToast("Não foi possível gerar a síntese agora. Tente novamente.");
+      }
+    } catch (err) {
+      console.warn("Therapy report error:", err);
+      showToast("Não foi possível gerar a síntese agora. Tente novamente.");
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function copyTherapyReportText() {
+    const sel = document.getElementById("therapy-period-select");
+    const days = Number(sel && sel.value) || 30;
+    const periodLabel = days === 7 ? "Últimos 7 dias" : days === 90 ? "Últimos 90 dias" : days === 365 ? "Último ano" : "Últimos 30 dias";
+    const stats = buildTherapyStatsPayload(days);
+    const ai = state.lastTherapyReport;
+    const lines = [
+      `RELATÓRIO DE DESENVOLVIMENTO & SAÚDE EMOCIONAL — RE-BRAIN`,
+      `Nome: ${state.userName || "Paciente"} | Período: ${periodLabel} | Data: ${new Date().toLocaleDateString("pt-BR")}`,
+      ``,
+      `📊 INDICADORES`,
+      `- Dias registrados no Diário: ${stats.journalDays}`,
+      `- Constância em hábitos: ${stats.habitCompletionPct}% (${stats.activeHabitDays} dias ativos)`,
+      `- Exercícios: ${stats.workoutsCount} | Jogos cognitivos: ${stats.gamesWon}`,
+      `- Emoções mais frequentes: ${stats.topMoods.slice(0, 5).map((m) => `${m.label} (${m.count}x)`).join(", ") || "Sem registros"}`,
+      ``
+    ];
+    if (stats.skipJustifications.length) {
+      lines.push(`📝 JUSTIFICATIVAS DE PAUSAS / NÃO FEITO`);
+      stats.skipJustifications.slice(0, 8).forEach((s) => lines.push(`- [${s.date}] ${s.habit}: ${s.reason}`));
+      lines.push(``);
+    }
+    if (ai) {
+      lines.push(`✨ SÍNTESE REFLEXIVA`);
+      lines.push(`Resumo: ${ai.executiveSummary || ""}`);
+      lines.push(`Padrões Emocionais: ${ai.emotionalPatterns || ""}`);
+      lines.push(`Barreiras & Gatilhos: ${ai.triggersAndBarriers || ""}`);
+      lines.push(`Pontos Fortes: ${ai.strengthsAndGrowth || ""}`);
+      if (Array.isArray(ai.therapyTopics) && ai.therapyTopics.length) {
+        lines.push(``, `💬 TÓPICOS PARA A SESSÃO`);
+        ai.therapyTopics.forEach((t, i) => lines.push(`${i + 1}. ${t}`));
+      }
+    }
+    navigator.clipboard
+      .writeText(lines.join("\n"))
+      .then(() => showToast("Relatório copiado! Pronto para colar ou enviar 📋"))
+      .catch(() => showToast("Não foi possível copiar automaticamente."));
+  }
+
+  function setInsightsSubtab(tab) {
+    activeInsightsTab = tab || "obsidian";
+    ["obsidian", "coach", "terapia"].forEach((t) => {
+      const panel = document.getElementById(`insights-panel-${t}`);
+      if (panel) panel.hidden = t !== activeInsightsTab;
+    });
+    document.querySelectorAll(".insights-tab-btn").forEach((btn) => {
+      const active = btn.dataset.insightsTab === activeInsightsTab;
+      btn.className = active
+        ? "insights-tab-btn px-3.5 py-2 rounded-lg font-label text-label-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary cursor-pointer"
+        : "insights-tab-btn px-3.5 py-2 rounded-lg font-label text-label-sm hover:bg-light-surface-container dark:hover:bg-dark-surface-container cursor-pointer";
+    });
+    if (activeInsightsTab === "obsidian") {
+      setTimeout(startObsidianGraph, 30);
+    } else if (activeInsightsTab === "coach") {
+      renderCoachAndMenusTab();
+    } else if (activeInsightsTab === "terapia") {
+      renderTherapyReportTab();
+    }
+  }
+
+  function renderInsightsView(forcedTab) {
+    const pill = document.getElementById("insights-telemetry-pill");
+    if (pill) {
+      const phActive = Boolean(lastServerStatus && lastServerStatus.integrations && lastServerStatus.integrations.posthog);
+      const totalVisits = Object.values((state.usageStats && state.usageStats.viewsByScreen) || {}).reduce(
+        (s, v) => s + (Number(v) || 0),
+        0
+      );
+      pill.textContent = phActive
+        ? `PostHog + Telemetria ativa (${totalVisits} acessos)`
+        : `Telemetria ativa (${totalVisits} acessos mapeados)`;
+    }
+    setInsightsSubtab(forcedTab || activeInsightsTab || "obsidian");
+  }
+
+  // ==================== ISSUE #18: PAINEL ADMINISTRATIVO INTEGRADO ====================
+  const ADMIN_LINK_BLOCKS = [
+    {
+      title: "1. Banco, Usuários & Storage",
+      icon: "database",
+      links: [
+        { label: "Supabase Dashboard", url: "https://supabase.com/dashboard", hint: "Projeto, Tabelas, Auth e Storage" },
+        { label: "Uso & Limites (500MB DB / 1GB Storage)", url: "https://supabase.com/dashboard/org/_/usage", hint: "Cota gratuita mensal" }
+      ]
+    },
+    {
+      title: "2. Hospedagem, Logs & Performance",
+      icon: "rocket_launch",
+      links: [
+        { label: "Vercel · Visão Geral & Deploys", url: "https://vercel.com/me-56cf/re-brain", hint: "Deploys automáticos da main" },
+        { label: "Vercel · Logs em Tempo Real", url: "https://vercel.com/me-56cf/re-brain/logs", hint: "Erros nas APIs /api/*" },
+        { label: "Vercel · Uso do Plano Gratuito", url: "https://vercel.com/me-56cf/~/usage", hint: "Banda e execuções" },
+        { label: "Vercel · Variáveis de Ambiente", url: "https://vercel.com/me-56cf/re-brain/settings/environment-variables", hint: "Chaves e segredos" },
+        { label: "Google PageSpeed / Lighthouse", url: "https://pagespeed.web.dev/analysis?url=https%3A%2F%2Fre-brain-eight.vercel.app%2F", hint: "Auditoria de velocidade e PWA" }
+      ]
+    },
+    {
+      title: "3. Consumo da IA (Gemini)",
+      icon: "auto_awesome",
+      links: [
+        { label: "Google AI Studio · Chaves", url: "https://aistudio.google.com/apikey", hint: "Gerenciar GEMINI_API_KEY" },
+        { label: "Google AI Studio · Cotas & Uso", url: "https://aistudio.google.com/usage", hint: "Limites por minuto e dia" }
+      ]
+    },
+    {
+      title: "4. Integrações Google (Agenda & Tarefas)",
+      icon: "calendar_month",
+      links: [
+        { label: "Google Cloud · Painel de APIs", url: "https://console.cloud.google.com/apis/dashboard", hint: "Tráfego Calendar + Tasks" },
+        { label: "Credenciais OAuth", url: "https://console.cloud.google.com/apis/credentials", hint: "Client ID e Secret" },
+        { label: "Público / Usuários de Teste OAuth", url: "https://console.cloud.google.com/auth/audience", hint: "Liberar novos e-mails" }
+      ]
+    },
+    {
+      title: "5. Código, Roadmap & Produção",
+      icon: "code",
+      links: [
+        { label: "App em Produção", url: "https://re-brain-eight.vercel.app/", hint: "re-brain-eight.vercel.app" },
+        { label: "Repositório GitHub", url: "https://github.com/h3lp3rd3v-dot/RE-BRAIN", hint: "h3lp3rd3v-dot/RE-BRAIN" },
+        { label: "Issues & Roadmap", url: "https://github.com/h3lp3rd3v-dot/RE-BRAIN/issues", hint: "Pendências e ideias" }
+      ]
+    },
+    {
+      title: "6. Expansão (PostHog, Resend & R2)",
+      icon: "hub",
+      links: [
+        { label: "PostHog Analytics", url: "https://posthog.com", hint: "Env: POSTHOG_KEY (1M eventos grátis)" },
+        { label: "Resend (E-mail de Bugs #9)", url: "https://resend.com", hint: "Env: RESEND_API_KEY + BUG_REPORT_EMAIL" },
+        { label: "Cloudflare R2 (Storage Extra)", url: "https://dash.cloudflare.com", hint: "10 GB/mês grátis sem custo de saída" }
+      ]
+    }
+  ];
+
+  async function renderAdminView(forceRefresh = false) {
+    if (forceRefresh || !lastServerStatus) {
+      try {
+        const res = await fetch("/api/status");
+        if (res.ok) lastServerStatus = await res.json();
+      } catch {
+        // ignore
+      }
+    }
+
+    const st = lastServerStatus || {};
+    const integ = st.integrations || {};
+
+    const healthEl = document.getElementById("admin-health-grid");
+    if (healthEl) {
+      const checks = [
+        {
+          name: "Supabase (Banco & Auth)",
+          ok: Boolean(integ.supabase || st.supabaseConfigured),
+          detail: currentUser && currentUser.email ? `Logado: ${currentUser.email}` : "Modo nuvem / local"
+        },
+        {
+          name: "IA Gemini (Voz, Quiz, Coach)",
+          ok: Boolean(integ.gemini || st.geminiConfigured),
+          detail: st.geminiModel ? `Modelo: ${st.geminiModel}` : "Fallback local ativo"
+        },
+        {
+          name: "Google Agenda & Tarefas",
+          ok: Boolean(integ.googleRefresh || getGoogleCalendarToken()),
+          detail: integ.googleRefresh ? "Renovação automática ativa ✓" : "Configurar Client ID/Secret na Vercel"
+        },
+        {
+          name: "E-mail Automático de Bugs (#9)",
+          ok: Boolean(integ.resendEmail),
+          detail: integ.resendEmail ? "Resend conectado ✓" : "Opcional: adicione RESEND_API_KEY na Vercel"
+        },
+        {
+          name: "Issue Automática no GitHub (#9)",
+          ok: Boolean(integ.githubAutoIssue),
+          detail: integ.githubAutoIssue ? "GitHub Token ativo ✓" : "Opcional: adicione GITHUB_TOKEN na Vercel"
+        },
+        {
+          name: "Analytics Comportamental (#5)",
+          ok: true,
+          detail: integ.posthog ? "PostHog + Telemetria interna ativos ✓" : "Telemetria interna ativa (PostHog opcional)"
+        }
+      ];
+      healthEl.innerHTML = checks
+        .map(
+          (c) => `<div class="p-3 rounded-lg border flex items-start justify-between gap-2 ${
+            c.ok
+              ? "bg-success/10 border-success/35"
+              : "bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant"
+          }">
+            <div class="min-w-0">
+              <p class="font-label text-[13px] font-semibold">${escapeHtml(c.name)}</p>
+              <p class="font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">${escapeHtml(c.detail)}</p>
+            </div>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded-full shrink-0 ${
+              c.ok ? "bg-success/20 text-success font-semibold" : "bg-warning/20 text-warning"
+            }">${c.ok ? "Ativo ✓" : "Pendente"}</span>
+          </div>`
+        )
+        .join("");
+    }
+
+    // Account & Storage Snapshot
+    const metricsEl = document.getElementById("admin-account-metrics");
+    if (metricsEl) {
+      const nbCount = (state.notebooks || []).length;
+      const audioCount = (state.notebooks || []).reduce((s, n) => s + ((n && Array.isArray(n.recordings) ? n.recordings.length : 0)), 0);
+      const bookCovers = ((state.reading && state.reading.books) || []).filter((b) => b && b.coverStoragePath).length;
+      const skinPhotos = ((state.skincare && state.skincare.products) || []).filter((p) => p && p.imageStoragePath).length;
+      const imgCount = bookCovers + skinPhotos + (state.profile && state.profile.avatarStoragePath ? 1 : 0);
+      const stateKb = Math.max(1, Math.round(JSON.stringify(state).length / 1024));
+      const estMediaMb = ((audioCount * 0.35) + (imgCount * 0.09)).toFixed(1);
+      const journalCount = Object.keys((state.journal && state.journal.entries) || {}).length;
+      const totalViews = Object.values((state.usageStats && state.usageStats.viewsByScreen) || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+
+      const items = [
+        { k: "JSON do Estado", v: `${stateKb} KB`, s: "Limite DB: 500 MB" },
+        { k: "Mídia estimada", v: `~${estMediaMb} MB`, s: `${audioCount} áudios · ${imgCount} fotos` },
+        { k: "Cadernos", v: `${nbCount}`, s: "estudos & hobbies" },
+        { k: "Diário", v: `${journalCount}`, s: "dias registrados" },
+        { k: "Jogos jogados", v: `${((state.gameStats && state.gameStats.history) || []).length}`, s: "histórico total" },
+        { k: "Acessos mapeados", v: `${totalViews}`, s: "eventos de navegação" }
+      ];
+      metricsEl.innerHTML = items
+        .map(
+          (i) => `<div class="p-3 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <p class="font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${i.k}</p>
+            <p class="font-headline text-headline-md text-light-primary dark:text-soft-neon-pink">${i.v}</p>
+            <p class="font-mono text-[10px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${i.s}</p>
+          </div>`
+        )
+        .join("");
+    }
+
+    // Bug Reports summary
+    const bugsEl = document.getElementById("admin-bugs-summary");
+    if (bugsEl) {
+      const localBugs = Array.isArray(state.bugReports) ? state.bugReports : [];
+      const openCount = localBugs.filter((b) => b && b.status !== "resolved").length;
+      bugsEl.innerHTML = `
+        <p><strong>Relatos locais em cache:</strong> ${localBugs.length} (${openCount} em aberto) — clique em <strong>Abrir relatos</strong> para ver também todos os relatos compartilhados do Supabase.</p>
+        <div class="p-2.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-[12px] flex flex-col gap-1">
+          <p class="font-label">Para ativar alertas automáticos (Issue #9) na Vercel:</p>
+          <p class="font-mono text-[11px]">• E-mail: <code>RESEND_API_KEY</code> + <code>BUG_REPORT_EMAIL</code></p>
+          <p class="font-mono text-[11px]">• GitHub Issue: <code>GITHUB_TOKEN</code> (permissão <em>Issues: Write</em>)</p>
+        </div>
+      `;
+    }
+
+    // 6 Admin Link Blocks
+    const linksEl = document.getElementById("admin-links-grid");
+    if (linksEl) {
+      linksEl.innerHTML = ADMIN_LINK_BLOCKS.map(
+        (blk) => `<div class="p-4 rounded-xl bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2.5">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[20px] text-light-primary dark:text-soft-neon-pink">${blk.icon}</span>
+            <h3 class="font-title text-title-md">${escapeHtml(blk.title)}</h3>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            ${blk.links
+              .map(
+                (lk) => `<a href="${escapeHtml(lk.url)}" target="_blank" rel="noopener noreferrer" class="group flex items-start justify-between gap-2 p-2 rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant hover:border-vibrant-rose transition-colors">
+                  <span class="min-w-0">
+                    <span class="block font-label text-[12px] group-hover:text-light-primary dark:group-hover:text-soft-neon-pink">${escapeHtml(lk.label)}</span>
+                    <span class="block font-body text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant">${escapeHtml(lk.hint)}</span>
+                  </span>
+                  <span class="material-symbols-outlined text-[15px] text-light-on-surface-variant shrink-0 mt-0.5">open_in_new</span>
+                </a>`
+              )
+              .join("")}
+          </div>
+        </div>`
+      ).join("");
+    }
+  }
+
+  function initInsightsAndAdmin() {
+    document.querySelectorAll(".insights-tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setInsightsSubtab(btn.dataset.insightsTab));
+    });
+    document.querySelectorAll(".obsidian-filter-cb").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        if (activeView === "insights" && activeInsightsTab === "obsidian") startObsidianGraph();
+      });
+    });
+    const relayoutBtn = document.getElementById("obsidian-relayout-btn");
+    if (relayoutBtn) relayoutBtn.addEventListener("click", startObsidianGraph);
+
+    const coachBtn = document.getElementById("coach-run-ai-btn");
+    if (coachBtn) coachBtn.addEventListener("click", runBehaviorCoachAI);
+
+    const restoreMenusBtn = document.getElementById("menu-restore-all-btn");
+    if (restoreMenusBtn) {
+      restoreMenusBtn.addEventListener("click", () => {
+        state.hiddenMenuViews = [];
+        applySidebarMenuVisibility();
+        scheduleSave();
+        renderCoachAndMenusTab();
+        showToast("Todas as telas foram restauradas no menu lateral!");
+      });
+    }
+
+    const therapyPeriod = document.getElementById("therapy-period-select");
+    if (therapyPeriod) therapyPeriod.addEventListener("change", renderTherapyReportTab);
+
+    const therapyAiBtn = document.getElementById("therapy-generate-ai-btn");
+    if (therapyAiBtn) therapyAiBtn.addEventListener("click", generateTherapyReportAI);
+
+    const therapyCopyBtn = document.getElementById("therapy-copy-btn");
+    if (therapyCopyBtn) therapyCopyBtn.addEventListener("click", copyTherapyReportText);
+
+    const therapyPrintBtn = document.getElementById("therapy-print-btn");
+    if (therapyPrintBtn) therapyPrintBtn.addEventListener("click", () => window.print());
+
+    const adminRefreshBtn = document.getElementById("admin-refresh-health-btn");
+    if (adminRefreshBtn) {
+      adminRefreshBtn.addEventListener("click", async () => {
+        await renderAdminView(true);
+        showToast("Status das integrações atualizado ✓");
+      });
+    }
+
+    const adminBugsBtn = document.getElementById("admin-open-bugs-btn");
+    if (adminBugsBtn) {
+      adminBugsBtn.addEventListener("click", () => {
+        const trigger = document.getElementById("header-bug-report-btn");
+        if (trigger) trigger.click();
+      });
+    }
+  }
+
   // Boot
   populateCategoryDatalist();
   bindEvents();
@@ -20218,6 +21648,7 @@
   initXPRewardsView();
   initXpRedeemModal();
   initMissionChallengeModals();
+  initInsightsAndAdmin();
   initWelcomeSplashAndDailyFocus();
   initTypingTrainer();
   initSudoku();
